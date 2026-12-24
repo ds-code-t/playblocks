@@ -1,3 +1,3 @@
 chat: build-6b14-1224
 since: 2026-12-24T13:35:01Z
-touches: src/steps: repeat.ts, run.ts (repeatEach, loopPasses), src/data/definitions.ts (setLoopPass); docs/plan.md, docs/open-items.md (6b-14's lines); to be narrowed once read
+touches: src/steps: passes.ts (new: a loop as it runs, whoever wrote it: its pass, and the limits on loops), loop.ts (loopPasses, the loop of runPlan, startPass, LoopSide.repeatEach), repeat.ts, run.ts (forEachItem's passes, repeatEach, stopIfLate's step of a row, inTrigger moves to triggers.ts), ondriver.ts (repeatEach, eachMember), triggers.ts (inTrigger); src/data/definitions.ts (the pass a loop is on) and index.ts; src/settings/table.ts (whenever, session); their tests, one e2e file, READMEs, guide; docs/plan.md, docs/open-items.md (6b-14's lines). Beside 5dv, 5en, 6b-3b, 6c-15 in run.ts and ondriver.ts: other functions, the second to push keeps both sides
