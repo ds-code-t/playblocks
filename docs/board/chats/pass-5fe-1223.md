@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5fe of docs/plan.md: the second pass of step 5ed (long values read whole)
 started: 2026-12-24T04:24:10Z
-last seen: 2026-12-24T04:24:12Z
+last seen: 2026-12-24T04:37:04Z
 inbox mark: 2026-12-24T04:24:10Z
 
 ## Log
 - 2026-12-24T04:24:10Z started: Take step 5fe of docs/plan.md: the second pass of step 5ed (long values read whole)
 - 2026-12-24T04:24:12Z claimed step-5fe
+- 2026-12-24T04:37:04Z 5fe: guards green, the named put-backs run (six names of WHOLE_ATTRIBUTE unnoticed), lines on a page right; the past by an XPath stops where the beginning tells; secrets, sessions, windows and costs next
