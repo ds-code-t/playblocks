@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5go of docs/plan.md, urgent but for the hover rules: what the pass of 5dz found, a drawing a frame shows as a page of its own, and hover rules as Tailwind 4, nested styles and :is(a, b) write them, to completion
 started: 2026-12-24T12:07:41Z
-last seen: 2026-12-24T16:00:52Z
+last seen: 2026-12-24T16:06:02Z
 inbox mark: 2026-12-24T15:54:39Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T15:54:39Z
 - 2026-12-24T12:34:09Z changed what step-5go touches
 - 2026-12-24T13:00:30Z all parts built (the drag is 6b-12's), guards written and green; neighbours on Chrome run now
 - 2026-12-24T14:34:36Z the whole of npm run check runs on 6b-12's tree; put-backs all noticed but two, whose guards are sharpened
+- 2026-12-24T16:06:02Z released step-5go: done, on main (64ec14de8)
