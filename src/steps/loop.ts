@@ -4,7 +4,17 @@
 // times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
 // `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
 // `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
-import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '../data/index.ts';
+import {
+  data,
+  EndSignal,
+  inPhrases,
+  lookUp,
+  parsePath,
+  phraseBegins,
+  tellRun,
+  useRow,
+  ValueMap,
+} from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import { inLine } from '../driver/index.ts';
@@ -415,7 +425,8 @@ export const runPlan = <C>(
   c: C,
   nested = false,
   follows?: Follows,
-): Promise<unknown> => inLine((begins) => runPhrases(actions, side, c, nested, follows, begins));
+): Promise<unknown> =>
+  inPhrases(() => inLine((begins) => runPhrases(actions, side, c, nested, follows, begins)));
 
 async function runPhrases<C>(
   actions: StepAction[],
@@ -439,6 +450,7 @@ async function runPhrases<C>(
     if (inIf) side.branched?.(taken, c);
   };
   for (let i = 0; i < actions.length; i++) {
+    phraseBegins();
     let a = actions[i] === unopened ? { ...actions[i], unopened: true as const } : actions[i];
     begins(goesOn(a), !!actions[i + 1] && goesOn(actions[i + 1]!));
     /** The phrase after gave its answer, so it is done, or no Dialog came for it. */

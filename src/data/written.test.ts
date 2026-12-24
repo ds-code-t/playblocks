@@ -2,6 +2,8 @@
 // form, whatever the locale there; a kept element with what it held.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { tempDir } from '../../scripts/testkit.ts';
 import { convert, readAsOf, textOf, TypedValue, typeOf, useLocale } from '../lexicon/index.ts';
 // The readers of JSON, YAML and XML, and what seals a masked text.
@@ -97,6 +99,24 @@ test('a kept element is written with what it held, and is itself again in the pr
   assert.equal(thingKept(far).key, undefined);
   assert.equal(`${far}`, 'Ada $40');
   assert.equal(kept.description, 'the 2nd Row');
+});
+
+test('a written element is itself for as long as its page is, though nothing else keeps what it is found by', async () => {
+  setFlagsFromString('--expose-gc');
+  const clear = runInNewContext('gc') as () => void;
+  const pages: object[] = [{}];
+  const write = (where: object) =>
+    toJson(new NamedElement({ type: 'Row', description: 'the Row', value: '', parts: {}, key: { where } }))!;
+  const written = write(pages[0]!);
+  const lost = write({});
+  const itself = (text: string) => thingKept(fromJson(text) as NamedElement).key?.where;
+  // What this turn made is let go in one after it.
+  for (let i = 0; i < 3; i++) {
+    await new Promise((r) => setTimeout(r, 1));
+    clear();
+  }
+  assert.equal(itself(written), pages[0]);
+  assert.equal(itself(lost), undefined, 'its page has gone');
 });
 
 test('the run map and a large value keep them so', () => {

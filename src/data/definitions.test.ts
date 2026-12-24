@@ -1,19 +1,28 @@
 // Caching in definitions, generators, and a step's own definitions (written in a spec as given lines).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolve, resolveAsync } from '../template/index.ts';
+import { resolve, resolveAsync, settling } from '../template/index.ts';
 import {
+  attemptRead,
   cache,
+  type Definition,
   type DefinitionContext,
+  type DefinitionUsed,
   currentScope,
   data,
   defineValue,
   generate,
+  inPhrases,
+  keptTogether,
   markLoop,
+  namedElement,
   onDefinitionUse,
+  phraseBegins,
   setLoopPass,
   undefineValue,
+  useCall,
   defines,
+  withDefinitionsReady,
   withScope,
 } from './index.ts';
 
@@ -161,7 +170,6 @@ test('an async definition (a subflow) is worked out when reached, nothing runs t
 });
 
 test('an async definition held for a phrase is read synchronously, once made', async () => {
-  const { withDefinitionsReady } = await import('./index.ts');
   await withScope('step', 'held', async () => {
     let calls = 0;
     defines({
@@ -189,4 +197,61 @@ test('an async definition held for a phrase is read synchronously, once made', a
       assert.equal(resolve('{{order.id}}'), 'O-3', 'the next phrase asks the definition again');
     });
   });
+});
+
+test('only asked, a definition is worked out for whoever reads it first, and once for a phrase', async () => {
+  let n = 0;
+  await withScope('step', 'asked', async () => {
+    defines({ next: () => ++n, late: async () => ++n, all: () => ({ next: data.step.get('next') }) });
+    // On its own a question works it out, as a read does.
+    assert.equal(data.step.has('next'), true);
+    assert.equal(resolve('{{next}}'), 2);
+    await inPhrases(async () => {
+      phraseBegins();
+      assert.equal(data.step.has('next'), true);
+      assert.equal(namedElement('next'), undefined);
+      assert.equal(n, 3);
+      assert.equal(resolve('{{next}} {{next}}'), '3 4');
+      assert.equal(keptTogether('next'), undefined);
+      assert.equal(n, 4, 'what it gave last says it');
+      assert.equal(resolve('{{next}}'), 5);
+      // What one phrase asked and did not read is nothing to the next, and what a definition reads is read.
+      phraseBegins();
+      assert.equal(data.step.has('next'), true);
+      phraseBegins();
+      assert.equal(data.step.has('all.next'), true);
+      assert.equal(n, 7);
+      assert.equal(resolve('{{next}}'), 8);
+      assert.equal(namedElement('late'), undefined, 'one that has to be waited for keeps nothing before');
+      assert.equal(n, 8);
+    });
+  });
+});
+
+test('a call of a function is worked out as a definition is, told from others by what it is given', async () => {
+  const seen: string[] = [];
+  const call = (of: number) =>
+    useCall('$f()', `f ${of}`, () => {
+      seen.push(`f ${of}`);
+      return Promise.resolve(of * 10);
+    });
+  let plain = 0;
+  const count = () => useCall('$n()', 'n', () => ++plain);
+  assert.throws(() => call(1), /\$f\(\)\}\} is worked out by an async definition/);
+  assert.equal(
+    await settling(() => `${count()} ${call(1)} ${call(2)} ${call(1)} ${count()}`),
+    '1 10 20 10 2',
+  );
+  assert.deepEqual(seen, ['f 1', 'f 1', 'f 2', 'f 1']);
+  await withDefinitionsReady(async (ready) => {
+    const read = () => attemptRead([], () => `${count()} ${call(1)}`);
+    const { uses, needs } = read() as { uses: DefinitionUsed[]; needs: Definition };
+    ready.ahead(uses);
+    await ready.settle([needs]);
+    assert.equal(call(1), 10);
+    assert.equal(call(1), 10, 'one value for all of a phrase');
+    assert.equal(count(), 3, 'what it gave ahead is handed back');
+    assert.equal(count(), 4);
+  });
+  assert.equal(seen.length, 5);
 });

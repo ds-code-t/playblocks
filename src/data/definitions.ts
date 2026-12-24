@@ -77,6 +77,8 @@ export interface Definition {
   made: number;
   /** A promise made by a read that could not wait for it (settleDefinition awaits it). */
   pending?: Promise<unknown>;
+  /** The one call of a function that it works out (`useCall`): the function and what it was given. */
+  call?: string;
 }
 
 const ids = new WeakMap<Scope, number>();
@@ -180,15 +182,46 @@ export function onDefinitionUse(fn: (e: { name: string; cached: boolean }) => vo
   useListeners.push(fn);
 }
 
+/** What each definition gave last to the phrase that is being done, and whether something read it since it was made. */
+type Had = Map<Definition, { value: unknown; read: boolean }>;
+const phrases = new AsyncLocalStorage<Had>();
+/** Do what is phrases one after the other (`phraseBegins`): what one had of a definition is nothing to the next. */
+export const inPhrases = <T>(run: () => T): T => phrases.run(new Map(), run);
+export const phraseBegins = (): void => phrases.getStore()?.clear();
+
+let asks = false;
+/**
+ * Only ask of what a name holds (whether it is there, whether it is a kept thing), which is no use of it: a definition
+ * that gave this phrase nothing yet is worked out for whoever reads it first, and else says what it gave last.
+ */
+export function onlyAsked<T>(read: () => T): T {
+  const around = asks;
+  asks = true;
+  try {
+    return read();
+  } finally {
+    asks = around;
+  }
+}
+
 /** Use a definition now: run its function, which decides to keep its last value or make a new one. */
 export function useDefinition(def: Definition, from: Scope = currentScope()): DefinitionUse {
+  const had = phrases.getStore();
+  const asked = asks && !!had;
+  const held = readyHere((r) => r.held.get(def));
+  const was = had?.get(def);
+  if (asked) {
+    const has = held ?? readyHere((r) => r.ahead.get(def)?.[0]) ?? was;
+    if (has) return { value: has.value, cached: true };
+  }
   let value: unknown;
   let cached = false;
   let told: boolean | undefined;
-  const held = readyHere((r) => r.held.get(def));
   const again = held
     ? undefined
-    : (attempt?.again.get(def)?.shift() ?? readyHere((r) => r.ahead.get(def)?.shift()));
+    : (attempt?.again.get(def)?.shift() ??
+      readyHere((r) => r.ahead.get(def)?.shift()) ??
+      (was && !was.read ? { value: was.value, told: true } : undefined));
   if (held) {
     value = held.value;
     cached = held.used;
@@ -199,7 +232,7 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
     // A known async definition is never started by a synchronous read.
     if (def.async) throw new AsyncDefinitionNeeded(def);
     const use = usedIn(def, from);
-    const out = def.fn(use.ctx);
+    const out = reading(() => def.fn(use.ctx));
     if (out instanceof Promise) {
       out.catch(() => {});
       def.pending = out;
@@ -209,10 +242,37 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
     cached = out instanceof Again;
     value = out instanceof Again ? out.value : noteMade(def, use, out);
   }
+  if (!def.call) had?.set(def, { value, read: !asked });
   // Whoever has it handed back later is told of it no more.
-  attempt?.uses.push({ def, value, told: true });
-  if (!told) for (const fn of useListeners) fn({ name: def.name, cached });
+  if (!asked) attempt?.uses.push({ def, value, told: true });
+  if (!told && !def.call) for (const fn of useListeners) fn({ name: def.name, cached });
   return { value, cached };
+}
+
+/**
+ * What a call of a function gives, worked out as a definition is: waited for by whoever can where it has to be, and
+ * handed back to who reads again, the call told from others by `call`. The trace says nothing of it.
+ */
+export function useCall(name: string, call: string, fn: () => unknown): unknown {
+  let def = attempt?.calls.get(call) ?? readyHere((r) => r.calls.get(call));
+  if (!def) {
+    def = { ...workedOut(name, fn), call };
+    attempt?.calls.set(call, def);
+  }
+  return useDefinition(def).value;
+}
+const callsOf = (defs: Iterable<Definition>): Map<string, Definition> =>
+  new Map([...defs].flatMap((d) => (d.call === undefined ? [] : [[d.call, d] as const])));
+
+/** What a definition's own code reads is read, whoever asks for what it gives. */
+function reading<T>(run: () => T): T {
+  const around = asks;
+  asks = false;
+  try {
+    return run();
+  } finally {
+    asks = around;
+  }
 }
 
 /** Thrown when a template reads an async definition (a subflow) that is not settled yet; `told` where it has a better reason. */
@@ -238,7 +298,9 @@ export interface DefinitionUsed {
   told?: true;
 }
 /** An attempt at something that reads without waiting: what each definition gave it, and what they give it again. */
-let attempt: { uses: DefinitionUsed[]; again: Map<Definition, DefinitionUsed[]> } | undefined;
+let attempt:
+  | { uses: DefinitionUsed[]; again: Map<Definition, DefinitionUsed[]>; calls: Map<string, Definition> }
+  | undefined;
 
 /**
  * Read once without waiting. What definitions gave an attempt before this one (`given`) they give again, in the
@@ -252,7 +314,7 @@ export function attemptRead<T>(
   const around = attempt;
   const again = new Map<Definition, DefinitionUsed[]>();
   for (const u of given) again.set(u.def, [...(again.get(u.def) ?? []), u]);
-  const { uses } = (attempt = { uses: [], again });
+  const { uses } = (attempt = { uses: [], again, calls: callsOf(again.keys()) });
   try {
     return { uses, got: read() };
   } catch (e) {
@@ -389,6 +451,8 @@ interface Ready {
   held: Map<Definition, { value: unknown; used: boolean }>;
   /** Values made before the phrase came to them, each for one read, in turn. */
   ahead: Map<Definition, DefinitionUsed[]>;
+  /** The calls among these. */
+  calls: Map<string, Definition>;
 }
 /** What the phrases around this place have ready, the innermost first. */
 const readyFor = new AsyncLocalStorage<readonly Ready[]>();
@@ -422,21 +486,25 @@ export async function withDefinitionsReady<T>(
   run: (ready: MakeReady) => Promise<T>,
   from: Scope = currentScope(),
 ): Promise<T> {
-  const own: Ready = { held: new Map(), ahead: new Map() };
+  const own: Ready = { held: new Map(), ahead: new Map(), calls: new Map() };
   const isHeld = (def: Definition) => !!readyHere((r) => r.held.get(def));
+  const add = <T>(to: Map<Definition, T>, def: Definition, has: T) => {
+    to.set(def, has);
+    if (def.call !== undefined) own.calls.set(def.call, def);
+  };
   const ready: MakeReady = {
     async settle(defs) {
       for (const d of new Set(defs)) {
         const def = typeof d === 'string' ? findDefinition(d, from) : d;
         if (def && !isHeld(def) && (def.async || def.pending))
-          own.held.set(def, { value: await settleDefinition(def, from), used: false });
+          add(own.held, def, { value: await settleDefinition(def, from), used: false });
       }
     },
     hold(uses) {
-      for (const { def, value } of uses) if (!isHeld(def)) own.held.set(def, { value, used: false });
+      for (const { def, value } of uses) if (!isHeld(def)) add(own.held, def, { value, used: false });
     },
     ahead(uses) {
-      for (const u of uses) if (!isHeld(u.def)) own.ahead.set(u.def, [...(own.ahead.get(u.def) ?? []), u]);
+      for (const u of uses) if (!isHeld(u.def)) add(own.ahead, u.def, [...(own.ahead.get(u.def) ?? []), u]);
     },
   };
   try {
@@ -444,6 +512,7 @@ export async function withDefinitionsReady<T>(
   } finally {
     own.held.clear();
     own.ahead.clear();
+    own.calls.clear();
   }
 }
 

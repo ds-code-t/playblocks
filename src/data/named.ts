@@ -2,6 +2,7 @@
 // holds, is in `element.ts`.
 import { PbError } from '../registry/index.ts';
 import { currentScope, withScope } from './context.ts';
+import { AsyncDefinitionNeeded, onlyAsked } from './definitions.ts';
 import { NamedElement, thingKept } from './element.ts';
 import { lookUpAlong, mapHolding } from './lookup.ts';
 import { ValueMap } from './map.ts';
@@ -27,7 +28,7 @@ export function namedElement(
   from: Scope = currentScope(),
   layers?: readonly string[],
 ): NamedElement | undefined {
-  const { found, rest: path } = lookUpAlong(name, from, { layers });
+  const { found, rest: path } = asked(name, from, layers);
   const [at] = path;
   let v = gives(found?.value, at);
   if (typeof at === 'number') {
@@ -38,6 +39,15 @@ export function namedElement(
   }
   v = within(v, path);
   return v instanceof NamedElement ? v : undefined;
+}
+/** What a name holds, only asked. One that has to be waited for keeps nothing before it is there. */
+function asked(name: string, from: Scope, layers?: readonly string[]): ReturnType<typeof lookUpAlong> {
+  try {
+    return onlyAsked(() => lookUpAlong(name, from, { layers }));
+  } catch (e) {
+    if (e instanceof AsyncDefinitionNeeded) return { rest: [] };
+    throw e;
+  }
 }
 /** What a name on its own reads, or by a place in it: of what ran under it, what that gave. */
 const gives = (value: unknown, part: PathPart | undefined): unknown =>
@@ -61,7 +71,7 @@ export function keptTogether(
   scope: Scope = currentScope(),
   layers?: readonly string[],
 ): { values: unknown[]; from: number } | undefined {
-  const { found, rest: path } = lookUpAlong(name, scope, { layers });
+  const { found, rest: path } = asked(name, scope, layers);
   const value = within(gives(found?.value, path[0]), path);
   if (Array.isArray(value)) return { values: value, from: 0 };
   const from = path.length ? undefined : found?.together;

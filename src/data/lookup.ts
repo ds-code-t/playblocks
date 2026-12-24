@@ -6,7 +6,13 @@
 import { masked } from '../registry/index.ts';
 import { currentScope } from './context.ts';
 import { catalogKeys, fileValue } from './catalog.ts';
-import { definitionNames, globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
+import {
+  definitionNames,
+  globalDefinition,
+  onlyAsked,
+  scopeDefinition,
+  useDefinition,
+} from './definitions.ts';
 import { overrideNames, overrideValue } from './layers.ts';
 import { ledgerMap } from './ledger.ts';
 import { returned, ValueMap } from './map.ts';
@@ -266,5 +272,5 @@ useLookUp({
     const v = readFrom(path, from);
     return isMissing(v) ? undefined : v;
   },
-  has: (path, from) => !isMissing(readFrom(path, from)),
+  has: (path, from) => onlyAsked(() => !isMissing(readFrom(path, from))),
 });

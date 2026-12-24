@@ -206,6 +206,13 @@ test('what a tab asks as it opens, and its own address, ten times over', async (
   for (let i = 0; i < 10; i++) await pb('click the "Next" Link, then switch to the next Tab, then ' + asks);
 });
 
+test('a wait alone on its line, over a page that asks by itself', async ({ page }) => {
+  profile({ waitTime: 3000 });
+  await page.evaluate(() => void setInterval(() => fetch('/api/tick'), 200));
+  await pb('wait for the "/api/tick" Request, then save it as "tick"');
+  expect(resolve('{{tick.body.at}}')).toBe('/api/tick');
+});
+
 test('what came before another phrase worked the page is not waited for', async () => {
   profile({ waitTime: 1500 });
   expect(await failure('click the "Now" Button, then wait for "1 second", then click the "Report" Button, then wait for the "now.csv" Download')).toMatch(/Download "now.csv" did not come[^]*it came before click the "Report" Button/);
@@ -222,5 +229,5 @@ test('the hook that waits for loading waits before each phrase', async () => {
 `,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed, s.flaky], [17, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [18, 0, 0], JSON.stringify(s.failures, null, 1));
 });

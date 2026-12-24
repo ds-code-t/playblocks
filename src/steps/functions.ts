@@ -3,7 +3,7 @@
 // in and what comes back are read as those kinds: a value that is none stops the step, naming the
 // function and the input. Its code is imported when a run first needs it; a tool reads it and never
 // runs it.
-import { AsyncDefinitionNeeded, type Inputs } from '../data/index.ts';
+import { AsyncDefinitionNeeded, type Inputs, toJson, useCall } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
 import { ofProfiles, PbError } from '../registry/index.ts';
 import { useProjectFunctions } from '../template/index.ts';
@@ -51,10 +51,24 @@ const inForce = ofProfiles('template function', (defs: readonly HeldDefinition[]
   return {
     says: new Map(on.map(({ h, says }) => [h.key, says])),
     called: Object.fromEntries(on.map(({ h, says }) => [h.key, callOf(h, says)])),
+    ids: new Map(on.map(({ h }) => [h.key, idOf(h)])),
   };
 });
 export const projectFunctions = (): ReadonlyMap<string, FunctionSays> => inForce().says;
 useProjectFunctions(() => inForce().called);
+
+/** Whether what a function gives has to be waited for, by its code: the first call tells, and each after it. */
+const waits = new Map<string, boolean>();
+/** Which function a definition is, whatever profile it is read in. */
+const idOf = (h: HeldDefinition): string => `${h.own.path} ${h.key}`;
+/** Whether a reference calls a function that has to be waited for, or may: one nothing called yet. */
+export function callsWait(ref: string): boolean {
+  const { ids } = inForce();
+  return [...ref.matchAll(/\$(\w+)/g)].some(([, name]) => {
+    const id = ids.get(name!);
+    return id !== undefined && waits.get(id) !== false;
+  });
+}
 
 function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...args: unknown[]) => unknown {
   const run = liveCode(h, 'run') as (given: Record<string, unknown>) => unknown;
@@ -91,12 +105,15 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
       throw e;
     };
     const read = (v: unknown) => (gives === undefined ? v : asKind(v, gives, `${said} gives`, true));
-    let out: unknown;
-    try {
-      out = run(given);
-    } catch (e) {
-      failed(e);
-    }
-    return out instanceof Promise ? out.then(read, failed) : read(out);
+    return useCall(`${said}()`, `${idOf(h)} ${toJson(given)}`, () => {
+      let out: unknown;
+      try {
+        out = run(given);
+      } catch (e) {
+        failed(e);
+      }
+      waits.set(idOf(h), out instanceof Promise);
+      return out instanceof Promise ? out.then(read, failed) : read(out);
+    });
   };
 }
