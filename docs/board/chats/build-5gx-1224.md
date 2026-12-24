@@ -1,9 +1,9 @@
 # Chat "build-5gx-1224"
 
-status: active
+status: ended
 purpose: Take step 5gx of docs/plan.md, urgent: a kept thing in a list drawn anew is itself, and what else the pass of 5dv found, to completion
 started: 2026-12-24T09:20:08Z
-last seen: 2026-12-24T13:04:24Z
+last seen: 2026-12-24T13:04:29Z
 inbox mark: 2026-12-24T13:01:45Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-24T13:01:45Z
 - 2026-12-24T12:34:43Z neighbours green but for reloadlist 3 (red now and then on main, step 5dh); rebasing on 5gu, then the whole check
 - 2026-12-24T12:50:33Z the whole check runs
 - 2026-12-24T13:04:24Z released step-5gx: on main (f7c52a5fa), with 5gy: a kept thing in a list drawn anew or with no keys is itself or nothing; a list is looked for in no text anywhere
+- 2026-12-24T13:04:29Z ended: Step 5gx, with 5gy, is on main (f7c52a5fa), checks green; ten calls listed for review
