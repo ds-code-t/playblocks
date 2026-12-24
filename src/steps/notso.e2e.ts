@@ -277,6 +277,74 @@ pairs(
    <details><summary>More</summary>Shut <b>words</b></details>`,
 );
 
+pairs(
+  'what a style draws beside the words of a thing is asked where every one is, as where none is',
+  [
+    ['ensure any Text contains "kg"', 'ensure every Text does not contain "kg"'],
+    ['ensure any Text is "42 kg"', 'ensure every Text is not "42 kg"'],
+    ['ensure any Text ends with "kg"', 'ensure every Text does not end with "kg"'],
+    ['ensure any Text contains /k./', 'ensure every Text does not contain /k./'],
+    ['ensure every Text does not contain "lb"', 'ensure every Text contains none of ("kg" and "lb")'],
+    [
+      'ensure the "Orders" Heading contains a number',
+      'ensure the "Orders" Heading does not contain a number',
+    ],
+    [
+      'get "kg", then ensure any Text contains it and is visible',
+      'get "kg", then ensure every Text does not contain it and is visible',
+    ],
+    ['ensure exactly 3 Texts contain "kg"', 'ensure the Texts do not contain "kg"'],
+    ['ensure the 2nd Text contains "kg"', 'ensure the 2nd Text does not contain "kg"'],
+    ['get the 2nd Text, then ensure it is "42 kg"', 'for every Text, ensure it does not contain "kg"'],
+    [
+      'if any Text contains "kg" then log "y", else fail the test with "else"',
+      'if every Text does not contain "kg" then log "y", else fail the test with "else"',
+    ],
+    ['ensure any Element contains "kg"', 'ensure every Element does not contain "kg"'],
+    ['ensure the 1st Cell is "7 kg"', 'ensure no Cell contains "kg"'],
+    [
+      'ensure the Cell containing "kg" is the 1st Cell',
+      'ensure the Cell not containing "kg" is the 1st Cell',
+    ],
+    ['ensure any Row contains "7 kg"', 'ensure every Row does not contain "kg"'],
+    ['ensure the "Orders" Heading contains "5 new"', 'ensure the "Orders" Heading does not contain "5 new"'],
+    ['ensure any Button contains "9 new"', 'ensure no Button contains "9 new"'],
+    ['ensure the Page contains "42 kg"', 'ensure the Page does not contain "42 kg"'],
+    [
+      'get "kg", then ensure the 2nd Text contains it',
+      'get "kg", then ensure the 2nd Text does not contain it',
+    ],
+    // A value stays the words of the page: what is read, counted with and saved.
+    ['ensure the 2nd Text is "42"', 'ensure the 2nd Text is not "42"'],
+    ['ensure the 2nd Text is shorter than 4', 'ensure the 2nd Text is longer than 4'],
+    ['ensure the 2nd Text is greater than 41', 'ensure the 2nd Text is less than 42'],
+    ['ensure the 1st Cell number is 7', 'ensure the 1st Cell text is "7 kg"'],
+    [
+      'save the 2nd Text as "w", then ensure {{w}} is "42"',
+      'save the 2nd Text as "w", then ensure {{w}} is "42 kg"',
+    ],
+    // Nothing is empty for having no value.
+    ['ensure no Text is ""', 'ensure any Text is ""'],
+  ],
+  `<style>.kg::after { content: " kg" } .new::after { content: " " attr(data-n) " new" }</style>
+   <h2 class="new" data-n="5">Orders</h2><p class="kg">42</p><table><tr><td class="kg">7</td><td>Plums</td></tr></table>
+   <button class="new" data-n="9">Mail</button><label class="kg">Town <input value="Rome"></label>`,
+);
+
+const PART = 'role="spinbutton" contenteditable tabindex="0"';
+pairs(
+  'what stands in a field is what is typed there, whatever its style draws beside it',
+  [
+    ['ensure the "Town" Textbox does not contain "km"', 'ensure the "Town" Textbox contains "km"'],
+    ['ensure the "Day" Textbox contains "2026"', 'ensure the "Day" Textbox does not contain "2026"'],
+    ['ensure the "Day" Textbox does not contain "km"', 'ensure the "Day" Textbox contains "km"'],
+  ],
+  `<style>.km::after { content: " km" }</style><label class="km">Town <input value="Rome"></label>
+   <p id="day">Day</p><div role="group" class="km" aria-labelledby="day"><span ${PART} aria-label="month" aria-valuemin="1"
+   aria-valuemax="12" aria-valuenow="1">01</span>/<span ${PART} aria-label="day" aria-valuemin="1" aria-valuemax="31"
+   aria-valuenow="2">02</span>/<span ${PART} aria-label="year" aria-valuemin="0" aria-valuemax="9999" aria-valuenow="2026">2026</span></div>`,
+);
+
 pairs('a value by itself is judged by its truth', [
   ['ensure {{yes}}', 'ensure {{no}}'],
   ['ensure "x"', 'ensure {{nobody}}'],

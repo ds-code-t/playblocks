@@ -15,7 +15,7 @@ import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, shown, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { readAsOf, standsFor } from './kept.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
-import { lineOf, notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
+import { isNotComparable, lineOf, notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
 
 export interface CompareOptions {
   /** The adverb the comparison names (`loosely`), else the default in force. */
@@ -347,6 +347,27 @@ export function compare(word: string, have: unknown, want: unknown, o: CompareOp
   const lines = typeof want === 'string' && hasLineBreak(want);
   const [h, t] = [seeText(have, o.adverb, lines, o.at), seeText(want, o.adverb, lines, o.at)];
   return m.sees ? by(h, t) : m(h, t, w, by);
+}
+
+/**
+ * Of the ways a thing's words are read, the first of which a comparison holds. The first of them is what the thing
+ * holds: where nothing can be compared with that, and none of the others says so, it stops as that one does.
+ */
+export function wayThat(
+  ways: readonly unknown[],
+  holds: (have: unknown) => boolean,
+): { have: unknown } | undefined {
+  let off: unknown;
+  for (const [i, have] of ways.entries())
+    try {
+      if (holds(have)) return { have };
+    } catch (e) {
+      if (i && isNotComparable(e)) continue;
+      if (!isNotComparable(e)) throw e;
+      off = e;
+    }
+  if (off) throw off;
+  return undefined;
 }
 
 /** Is a value between two others, the ends included: amounts by size, dates and times by which comes first? */

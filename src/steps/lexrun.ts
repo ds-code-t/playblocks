@@ -64,7 +64,6 @@ import {
   type SNode,
   thingQuery,
   waysCalled,
-  wordsIn,
 } from '../snapshot/index.ts';
 import {
   forUse,
@@ -227,6 +226,8 @@ const inOrder = (nodes: PageNode[]): PageNode[] => {
 function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   /** The words of an element: what is typed or chosen in a field, else its text. */
   const words = (n: PageNode, type?: string) => String(seenOf(n.snap, n.node).holds('contains', type) ?? '');
+  /** Each way a claim of its words is asked of it. */
+  const says = (n: PageNode, word: string, type?: string) => seenOf(n.snap, n.node).says(word, type);
   /** The rows a page marks of those words: none, too, where it marks nothing as one. */
   const rowsThere = (row: Description): Promise<number> =>
     deps.find({ ...row, every: true }).then(
@@ -270,10 +271,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     nests: (type) => nests(getCategory(type ?? '')),
     words(n, type, now) {
       if (now && !showsNow(n.node)) return [];
-      return [words(n, type), ...(isItsWords(type) ? wordsIn(n.snap, n.node) : [])];
+      return says(n, 'contains', type).map((way) => String(way ?? ''));
     },
     called: (n, type) =>
-      isItsWords(type) ? [words(n, type), ...wordsIn(n.snap, n.node)] : waysCalled(n.snap, n.node, type),
+      isItsWords(type) ? says(n, 'contains', type).map(String) : waysCalled(n.snap, n.node, type),
     saying(type, { within, by, query: named, first, row }) {
       const cat = getCategory(type ?? '');
       // A Text is told by each way its words are read.
@@ -383,6 +384,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     // it, a dropdown the options chosen (their words, not their codes), a box whether it is ticked, and
     // anything else its text.
     holds: async (n, word, type) => seenOf(n.snap, n.node).holds(word, type),
+    says,
     async read(n, as, type) {
       // An element no words of the line named (`its description`) is described as a step would name it.
       if (readsMember(as)?.member === 'description') return nameElement(n.snap, n.node).thing;

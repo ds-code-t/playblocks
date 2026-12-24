@@ -450,6 +450,7 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
     tag: '',
     text,
     holds: () => text,
+    says: () => [text],
     why: async () => undefined,
     // It is a Text, by the words drawn there.
     isA: (types) => types.find((type) => /^text$/i.test(type)),

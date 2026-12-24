@@ -20,6 +20,7 @@ import {
   kindsHeld,
   noListInText,
   ORDER_WORDS,
+  wayThat,
 } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
 import { standsFor } from './kept.ts';
@@ -156,6 +157,11 @@ export interface Adapter<N> {
    * else. Undefined where it holds nothing that can be told, which is no part of any text.
    */
   holds?(n: N, word: string, type?: string): Promise<unknown>;
+  /**
+   * Each way what a line says of an element's words is asked of it, what it holds first: a person may read more
+   * there than that (a unit a style draws). With none, what it holds alone.
+   */
+  says?(n: N, word: string, type?: string): unknown[];
   /** What an element is read as: a member of it (`memberRead`), its value or its text; for a value type, its value. */
   read?(n: N, as?: string, type?: string): Promise<unknown>;
   /** How a type defines a member: the kind of value it is, and whether it is a list. */
@@ -685,15 +691,20 @@ export class Evaluator<N> {
 
   /** The last comparison made with what a claim is held against, for a failure to say more of. */
   #compared: Compared | undefined;
-  /** What was read, held against each of what an object gave. */
+  /**
+   * What was read, in each of the `ways` it is, held against each of what an object gave. A failure says of it the
+   * way that says one of them, else what the thing holds.
+   */
   private each(
     word: string,
-    have: unknown,
+    ways: readonly unknown[],
     wants: unknown[],
     how: CompareOptions,
     of: Operand | Fixed<N>,
   ): boolean[] {
-    const each = wants.map((w) => this.answer(() => compare(word, have, w, how)));
+    const said = wants.map((w) => wayThat(ways, (have) => this.answer(() => compare(word, have, w, how))));
+    const [have] = [...said.flatMap((way) => (way ? [way.have] : [])), ways[0]];
+    const each = said.map((way) => !!way);
     this.#compared = { word, have, wants, each, how, ...(of.kind === 'list' ? { list: of } : {}) };
     return each;
   }
@@ -1649,21 +1660,33 @@ export class Evaluator<N> {
     return { all, ask };
   }
 
-  /** What a comparing word asks of a text, what it is held against read once for all that are asked. */
+  /**
+   * What a comparing word asks of a text, what it is held against read once for all that are asked: of one that is
+   * read in several `ways`, each thing it is held against, whether one of them says it.
+   */
   async asked(
     word: string,
     object: Operand | Fixed<N>,
     scope?: N,
     type?: string,
     lost?: Lost,
-  ): Promise<(have: unknown) => Promise<boolean>> {
+  ): Promise<(...ways: unknown[]) => Promise<boolean>> {
     const by = word === 'with' ? 'contains' : word;
     const how = this.compareOpts(object, type);
     if ((object.kind === 'value' || object.kind === 'list') && hasKind(object))
-      return async (have) =>
-        this.objectHolds(object, await this.kindResults(by, have, object, how, scope, lost), lost);
+      return async (have, ...more) => {
+        const results = await this.kindResults(by, have, object, how, scope, lost);
+        for (const way of more) {
+          const also = await this.kindResults(by, way, object, how, scope).catch((e) => {
+            if (!isNotComparable(e)) throw e;
+            return [];
+          });
+          for (const [i, r] of also.entries()) results[i] ||= r;
+        }
+        return this.objectHolds(object, results, lost);
+      };
     const wants = await this.wants(by, object, scope, lost);
-    return async (have) => this.objectHolds(object, this.each(by, have, wants, how, object), lost);
+    return async (...ways) => this.objectHolds(object, this.each(by, ways, wants, how, object), lost);
   }
 
   /**
@@ -1836,6 +1859,23 @@ export class Evaluator<N> {
   /** What an element holds, as a word compares it with a value. */
   async holds(n: N, word: string, type?: string): Promise<unknown> {
     return this.a.holds ? this.a.holds(n, word, type) : this.a.text(n);
+  }
+
+  /** Each way what a word asks of an element's words is asked of it; a word that puts values in order asks what it holds. */
+  private async ways(n: N, word: string, type?: string): Promise<unknown[]> {
+    const ofWords = word === 'is' || !!TEXT_WORDS[word];
+    return (ofWords && this.a.says?.(n, word, type)) || [await this.holds(n, word, type)];
+  }
+
+  /** What an element says, as a failure of a claim of its words shows it: the way it is read that says so, else its words. */
+  private async shownOf(n: N, c: Claim, type?: string): Promise<unknown> {
+    if (c.kind !== 'couple') return this.a.text(n);
+    const object = c.object.kind === 'list' ? { ...c.object, how: { word: 'any' as const } } : c.object;
+    const said: Claim = { ...c, not: false, object };
+    for (const way of await this.ways(n, c.is ? 'is' : c.word, type))
+      if ((await this.tryHolds(way, (value) => this.claim({ value }, said, undefined, type))) === true)
+        return way;
+    return this.a.text(n);
   }
 
   /** How many a set has to be done on at least where it is acted on: as many as its number says, and one of any other. */
@@ -2095,7 +2135,7 @@ export class Evaluator<N> {
     // A value read off a thing is a text to hold against, and no thing to look for in this one.
     if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object)))
       return (await this.asked(word, object, scope, type ?? (await this.typeSaying(n, word)), lost))(
-        await this.holds(n, word, type),
+        ...(await this.ways(n, word, type)),
       );
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
@@ -2114,9 +2154,9 @@ export class Evaluator<N> {
         for (const x of await this.set(object, scope))
           if ('node' in x && (await this.a.relate(x.node, 'in', n))) return true;
           else if ('value' in x) {
-            const have = await this.holds(n, word, type);
-            if (this.answer(() => compare('contains', have, x.value, this.compareOpts(object, type))))
-              return true;
+            const how = this.compareOpts(object, type);
+            const has = (have: unknown) => this.answer(() => compare('contains', have, x.value, how));
+            if (wayThat(await this.ways(n, word, type), has)) return true;
           }
         return false;
       }
@@ -2232,7 +2272,7 @@ export class Evaluator<N> {
             r = await this.listed(it.value as unknown[], said, scope, type, lost);
           } else {
             const wants = await this.wants('is', c.object, scope, lost);
-            r = this.objectHolds(c.object, this.each('is', it.value, wants, held, c.object), lost);
+            r = this.objectHolds(c.object, this.each('is', [it.value], wants, held, c.object), lost);
           }
           break;
         }
@@ -2277,7 +2317,7 @@ export class Evaluator<N> {
           const by = c.is ? 'is' : c.word;
           const how = { ...typed, ...this.compareOpts(c.object, type) };
           const wants = await this.wants(by, c.object, scope, lost);
-          r = this.objectHolds(c.object, this.each(by, it.value, wants, how, c.object), lost);
+          r = this.objectHolds(c.object, this.each(by, [it.value], wants, how, c.object), lost);
         }
         break;
     }
@@ -2493,7 +2533,8 @@ export class Evaluator<N> {
     for (const m of pass ? [] : members)
       if (held.includes(m) !== tooMany) continue;
       else if ('value' in m) saw.push(...(m.none ? [] : [m.value]));
-      else if (!stand && saw.length < SAW && asksWords(claim)) saw.push(await this.a.text(m.node));
+      else if (!stand && saw.length < SAW && asksWords(claim))
+        saw.push(await this.shownOf(m.node, claim, type));
     return {
       pass,
       members: n && (few || n),

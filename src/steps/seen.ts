@@ -27,6 +27,7 @@ import {
   opensOf,
   query,
   readings,
+  readWithDrawn,
   refuseDropped,
   showsDots,
   showsNow,
@@ -37,6 +38,7 @@ import {
   thingQuery,
   tickedPartly,
   wordsDrawn,
+  wordsIn,
   wordsRead,
   wordsUnseen,
   writtenOf,
@@ -125,6 +127,8 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     if (is === undefined) throw cannotTell(snap, word, n);
     return is;
   };
+  /** Whether a word asks if it is ticked, and not what stands on it. */
+  const asTicked = (word: string, type?: string): boolean => !asksPart(word) && isTicked(n, type);
   // Words nobody sees are none that a person reads on it.
   const read = !wordsUnseen(n.el) || readings(snap, n.el).some(Boolean);
   return {
@@ -142,13 +146,20 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     },
     holds(word, type) {
       if (dotsAlone(n, type)) return '';
-      if (!asksPart(word) && isTicked(n, type)) return ticked(n);
+      if (asTicked(word, type)) return ticked(n);
       // A box and a radio button say what stands in their label, as they are found by it. A control that is no
       // field and shows no words (a color picker) holds the value the app has.
       const beside = () =>
         ticks(n) ? !isItsWords(type) && labelRead(snap, n) : n.tag === 'input' && this.value;
       const words = this.held ?? (this.text || beside() || '');
       return words || !DRAWN.has(n.role) ? words : undefined;
+    },
+    says(word, type) {
+      if (isItsWords(type)) return [this.holds('contains', type), ...wordsIn(snap, n).filter(Boolean)];
+      const holds = this.holds(word, type);
+      // What is typed, chosen or ticked is that, whatever its style draws.
+      const drawn = this.held === undefined && !asTicked(word, type) ? readWithDrawn(snap, n.el) : undefined;
+      return drawn ? [holds, drawn] : [holds];
     },
     ...(n.states.includes('expanded')
       ? { expanded: true }

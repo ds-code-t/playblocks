@@ -67,6 +67,14 @@ test('a Text is called by the words its styles draw, with its own words and alon
     await run('ensure the Text containing "3" is "3 new"');
     await run('ensure the 1st Cell is "none"');
     await run('ensure the "42 kg" Text is "42"');
+    // A claim of its words is asked of them as a person reads them there, too, and a failure says how that is.
+    for (const [line, why] of [
+      ['ensure the "42" Text does not contain "kg"', /shows "42 kg"/],
+      ['ensure the "42" Text is not "42 kg"', /is "42 kg"/],
+      ['ensure every Text does not end with "kg"', /it is "42 kg"/],
+      ['ensure the "Orders" Heading does not contain "5 new"', /shows "Orders5 new"/],
+    ] as const)
+      await assert.rejects(run(line), why, `${way}: ${line}`);
     await run('ensure the "Orders" Heading is "Orders"');
     await run('ensure the "Remove it" Text is visible');
     await run('click the "3 new" Text');
@@ -137,7 +145,7 @@ test('the words a style drew are told in a check of the past', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    'drawn.spec.ts': `import { pb, test } from 'playblocks';
+    'drawn.spec.ts': `import { expect, pb, test } from 'playblocks';
 const PAGE = ${JSON.stringify(`${PAGE}
 <style>.busy .state::after { content: "Saving"; } #tip { display: inline-block; } #tip:hover::after { content: attr(data-tip); }</style>
 <div id="box">State <b class="state"></b></div>
@@ -186,6 +194,30 @@ test('a unit that went, and a hint', async ({ page }) => {
   await page.waitForTimeout(200);
   await pb('ensure the "42 kg" Text is not visible');
   await seen('42 kg'); await seen('42'); await seen('Click me');
+});
+test('what several did not say, none of them said', async ({ page }) => {
+  const then = (line) => pb('ensure ' + line + ' in the last 30 seconds', { timeout: 300 });
+  await pb('click the "Save" Button');
+  await pb('click the "Bare" Button');
+  await page.waitForTimeout(500);
+  for (const [holds, fails] of [
+    ['no Text contained "Nowhere"', 'no Text contained "Saving"'],
+    ['every Text did not contain "Nowhere"', 'every Text did not contain "Saving"'],
+    ['the Texts did not contain "Nowhere"', 'the Texts did not contain "Saving"'],
+    ['every Text did not end with "Nowhere"', 'every Text did not end with "Saving"'],
+    ['every "Nowhere" Text was not visible', 'every "Saving" Text was not visible'],
+    ['(the "City" Text and the "42" Text) did not contain "Saving"', '(the "City" Text and the "42" Text) did not contain "kg"'],
+    ['all of (the "City" Text and the "42" Text) did not start with "Sav"', 'all of (the "City" Text and the "42" Text) did not start with "42 k"'],
+    ['the "42" Text did not contain "lb"', 'the "42" Text did not contain "kg"'],
+    ['every Cell did not contain "Late"', 'every Cell did not contain "Row"'],
+  ]) {
+    await then(holds);
+    await expect(then(fails), fails).rejects.toThrow(/no, it did/);
+  }
+  await pb('get every Cell, then ensure they did not start with "Late" in the last 30 seconds');
+  await expect(pb('get every Cell, then ensure they did not start with "Row" in the last 30 seconds', { timeout: 300 })).rejects.toThrow(/no, it did/);
+  await pb('save every Cell as "cells", then ensure all of {{cells}} did not contain "Late" in the last 30 seconds');
+  await expect(pb('ensure all of {{cells}} did not contain "Row" in the last 30 seconds', { timeout: 300 })).rejects.toThrow(/no, it did/);
 });
 `,
   });

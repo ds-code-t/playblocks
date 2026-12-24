@@ -74,6 +74,11 @@ export interface Seen {
    * a box. Undefined for what is drawn with no words (a picture), whose value nothing tells.
    */
   holds(word: string, type?: string): unknown;
+  /**
+   * Each way a claim of its words is asked of it, what it holds first: what no field is says too what a person
+   * reads there with the words its style draws (`42 kg`), and a Text says all that it is called by.
+   */
+  says(word: string, type?: string): unknown[];
   /** A disclosure's state: open (true) or shut (false); undefined when it is none. */
   expanded?: boolean;
   /** The app's own window: nothing above it is a window (a desktop's). */

@@ -10,7 +10,7 @@ import { IdBook } from './ids.ts';
 import { ATTR, type SNode } from './model.ts';
 import { contentText, INTERACTIVE, nameShort, NO_PROMPT, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
-import { styleWords, wordsUnseen } from './stylewords.ts';
+import { drawnInto, styleWords, wordsUnseen } from './stylewords.ts';
 
 /** What a person reads on a page. */
 export interface PageWords {
@@ -196,6 +196,30 @@ export function readings(snap: Snapshot, el: Element, without?: string): string[
   read = [...new Set(said.map(norm))].filter((f, i) => f || !i);
   known.set(el, read);
   return read;
+}
+
+/** Of a page, each element that styles draw words in, or in one it holds, and how those asked for are read. */
+const DRAWN = new WeakMap<Snapshot, { into: Set<Element>; read: Map<Element, string> }>();
+
+/**
+ * What a person reads in an element with the words its styles draw beside its own, in it or in what it holds
+ * (`42 kg`); undefined where they draw none.
+ */
+export function readWithDrawn(snap: Snapshot, el: Element): string | undefined {
+  let page = DRAWN.get(snap);
+  if (!page) {
+    page = { into: new Set(), read: new Map() };
+    for (const drawn of drawnInto(snap.doc))
+      for (let e: Element | null = drawn; e && !page.into.has(e); e = e.parentElement) page.into.add(e);
+    DRAWN.set(snap, page);
+  }
+  if (!page.into.has(el)) return undefined;
+  let read = page.read.get(el);
+  if (read === undefined) {
+    read = norm(joined(piecesOf(snap, el)));
+    page.read.set(el, read);
+  }
+  return read || undefined;
 }
 
 /** A label without the star of a field that is needed, on either side of its words, and without its colon. */

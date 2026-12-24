@@ -247,7 +247,7 @@ interface W {
 const cell: W = { words: ['Total 40 Paid late'] };
 const total: W = { words: ['Total 40', 'Total 40 kg'], in: cell, states: ['red'] };
 const amount: W = { words: ['40'], in: total };
-const note: W = { words: ['Paid late'], in: cell, states: ['red'] };
+const note: W = { words: ['Paid late', 'Paid late, new'], in: cell, states: ['red'] };
 const TEXTS = [cell, total, amount, note];
 /** Words in a panel that is shut: there, and read by nobody yet. */
 const shut: W = { words: ['Refund'], states: ['shut'] };
@@ -269,6 +269,7 @@ test('of Texts one in another, the innermost that says all the line says is the 
     },
     nests: () => true,
     words: (n, _type, now) => (now && n === shut ? [] : n.words),
+    says: (n) => n.words,
     state: async (n, s) => !!n.states?.includes(s) || (s === 'visible' && n !== shut),
     relate: async () => false,
     text: async (n) => n.words[0],
@@ -314,6 +315,20 @@ test('of Texts one in another, the innermost that says all the line says is the 
     ['any Text contains "Total" and contains "40"', true],
     ['any Text does not contain "40"', true],
     ['every Text contains "4"', false],
+    // Every one of them is asked by each way its words are read, as none is: a word drawn beside the note's.
+    ['no Text contains "new"', false],
+    ['every Text does not contain "new"', false],
+    ['every Text does not end with "new"', false],
+    ['every Text does not contain /n.w/', false],
+    ['every Text contains none of ("new" and "old")', false],
+    ['every Text does not contain ("old" or "new")', false],
+    ['every Text is visible and does not contain "new"', false],
+    ['every Text is not "Paid late, new"', false],
+    ['every Text does not contain "old"', true],
+    ['the Text containing "Total" is "Total 40 kg"', true],
+    ['the Text containing "Total" is "Total 40"', true],
+    ['the Text containing "Total" is not "Total 40"', false],
+    ['the Text containing "Total" does not contain "kg"', false],
     // Nobody reads it yet, so it says nothing, but where the line asks for one that does not show.
     ['any Text contains "Refund"', false],
     ['no Text contains "Refund"', true],
@@ -323,6 +338,9 @@ test('of Texts one in another, the innermost that says all the line says is the 
   // It is told how many there are, and the one that says so is `it` for what follows.
   const said = await holds('no Text contains "Total 40"');
   assert.deepEqual([said.passed, said.members, said.held], [1, 2, [{ node: total }]]);
+  // Where it is not to say something, a failure shows the way it is read that says so.
+  assert.deepEqual((await holds('every Text does not contain "new"')).saw, ['Paid late, new']);
+  assert.deepEqual((await holds('every Text contains none of ("new" and "old")')).saw, ['Paid late, new']);
   looks = 0;
   await texts('every Text containing "Total"');
   assert.equal(looks, 1, 'the page is looked over once');

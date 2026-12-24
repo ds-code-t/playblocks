@@ -199,6 +199,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       if (isData(n)) return dataText(n);
       return inner.holds ? inner.holds(n, word, type) : inner.text(n);
     },
+    says: inner.says && ((n, word, type) => (isData(n) ? [dataText(n)] : inner.says!(n, word, type))),
     nests: (type) => !isDataType(type) && !!inner.nests?.(type),
     words: inner.words && ((n, type, now) => (isData(n) ? [dataText(n)] : inner.words!(n, type, now))),
     saying(type, opts) {

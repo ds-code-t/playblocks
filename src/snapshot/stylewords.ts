@@ -17,6 +17,13 @@ export function styleWords(el: Element): { before: string; after: string } {
   return (before.trim() || after.trim()) && !ligature(el) ? { before, after } : { before: '', after: '' };
 }
 
+/** The elements of a page whose style draws words. */
+export const drawnInto = (page: Document): Element[] =>
+  [...page.querySelectorAll(STYLED)].filter((e) => {
+    const { before, after } = styleWords(e);
+    return !!(before + after).trim();
+  });
+
 /** Whether what a style draws says something: a letter or a number, not a sign alone (a dot, an arrow). */
 export const saysWords = (drawn: string): boolean => /[\p{L}\p{N}]/u.test(drawn);
 

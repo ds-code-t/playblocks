@@ -166,6 +166,7 @@ export {
   type PageWords,
   pageWords,
   readings,
+  readWithDrawn,
   showsDots,
   behind,
   showsNow,

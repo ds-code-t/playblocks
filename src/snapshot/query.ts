@@ -39,7 +39,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { behind, fieldWords, labelReadings, readings, showsDots, showsNow } from './shown.ts';
+import { behind, fieldWords, labelReadings, readings, readWithDrawn, showsDots, showsNow } from './shown.ts';
 import { styleWords, textsOn, wordsOn } from './stylewords.ts';
 import { beginningOf } from './written.ts';
 import { cssIs, cssRead } from './framecss.ts';
@@ -129,11 +129,15 @@ const looksThrough = (d: Description): boolean => d.text !== undefined && !d.exa
 /**
  * What a node is called and says, that a comparing word is asked of: its name, label, text and value, and what a
  * list drawn by the page says while nothing is chosen. `held`: of one whose type holds a value of its own that
- * value alone, since only the words in front of such a type read what it is called.
+ * value alone, since only the words in front of such a type read what it is called. Its text is read with what
+ * styles draw beside it, too, as a check reads it (`42 kg`).
  */
 function fieldsOf(n: SNode, snap?: Snapshot, held = false): string[] {
   const value = snap?.writtenValue(n) ?? n.value ?? '';
-  return held ? [value || n.text] : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
+  const drawn = value || !snap ? undefined : readWithDrawn(snap, n.el);
+  const texts = drawn ? [n.text, drawn] : [n.text];
+  if (held) return value ? [value] : texts;
+  return [n.name, n.label?.text ?? '', ...texts, value, n.list?.prompt ?? ''];
 }
 
 /** A node's name, label, text or value against the text, by the description's comparing word and adverb. */

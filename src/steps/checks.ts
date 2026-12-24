@@ -17,6 +17,7 @@ import {
   thereSaid,
   TypedValue,
   typesSaying,
+  wayThat,
   WHY_GONE,
 } from '../lexicon/index.ts';
 import { PbError, valueSaid, valueShort } from '../registry/index.ts';
@@ -377,44 +378,32 @@ function typeOf(t: Target): string | undefined {
 const saysIt = (text: string, a: StepAction, v: Against | undefined, type?: string): boolean =>
   compareValues(comparedBy(a)!, text, written(a, 'value', v?.value ?? ''), comparesBy(a, type));
 
+const trimmed = (v: unknown): unknown => (typeof v === 'string' ? v.trim() : v);
+
 /** What an element holds as a word compares it, with no spaces round a text; nothing where there is no element. */
-function heldOn(seen: Seen | undefined, word: string, type?: string): unknown {
-  const v = seen?.holds(word, type);
-  return typeof v === 'string' ? v.trim() : v;
+const heldOn = (seen: Seen | undefined, word: string, type?: string): unknown =>
+  trimmed(seen?.holds(word, type));
+
+/** Of the ways a claim of an element's words is asked of it (`says` of a `Seen`), the one that holds it (before `not`). */
+function wayOn(seen: Seen, a: StepAction, v: Against | undefined, type?: string) {
+  const word = comparedBy(a)!;
+  // A text of a line may stand between spaces that nothing shows; what is kept as a kind is as it was read.
+  const value = v?.value ?? '';
+  const trim = typeof value === 'string' && (word === 'is' || seen.held !== undefined);
+  const want = written(a, 'value', trim ? value.trim() : value);
+  const by = comparesBy(a, type);
+  return wayThat(seen.says(word, type).map(trimmed), (have) => compareValues(word, have, want, by));
 }
 
 /** Does what a person sees of an element hold the claim (before `not`)? */
 async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?: string): Promise<boolean> {
-  // A text of a line may stand between spaces that nothing shows; what is kept as a kind is as it was read.
-  const want = (trim = true): unknown => {
-    const value = v?.value ?? '';
-    return written(a, 'value', trim && typeof value === 'string' ? value.trim() : value);
-  };
-  switch (a.expect) {
-    case 'exists':
-      return true;
-    case 'contains':
-      return compareValues(
-        'contains',
-        heldOn(seen, 'contains', type),
-        want(seen.held !== undefined),
-        comparesBy(a, type),
-      );
-    // is "x": what it holds, as `holds` of a `Seen` says.
-    case 'shows':
-      return compareValues('is', heldOn(seen, 'is', type), want(), comparesBy(a, type));
-    default:
-      return seen.state(a.expect!, type);
-  }
+  if (a.expect === 'exists') return true;
+  return comparedBy(a) ? !!wayOn(seen, a, v, type) : seen.state(a.expect!, type);
 }
 
 /** The words a failure says of it: what it holds, or the words on it, those of a box in its label. */
 const wordsOf = (seen: Seen, type?: string): unknown =>
   seen.held ?? seen.holds('contains', type) ?? seen.text;
-
-/** What a person sees of it, for a failure. */
-const said = (seen: Seen, type?: string): string =>
-  `it ${seen.held !== undefined ? 'holds' : 'shows'} ${valueSaid(wordsOf(seen, type))}`;
 
 /**
  * Whether a description is of a dialog with nothing that tells one on the page from another (`the Dialog`,
@@ -521,21 +510,24 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   // Why it is not shown, said beside what was expected.
   const extra = showing && !not ? await last?.why() : undefined;
   const elsewhere = last ? undefined : await s.elsewhere(t).catch(() => undefined);
-  throw failure(a, t, v?.text, last, extra, elsewhere);
+  throw failure(a, t, v, last, extra, elsewhere);
 }
 
 /** The failure of a claim about one element, saying what it saw. */
 function failure(
   a: StepAction,
   t: Target,
-  v: string | undefined,
+  against: Against | undefined,
   seen: Seen | undefined,
   why?: string,
   elsewhere?: string,
 ): PbError {
   const not = !!a.not;
   const what = targetLabel(t);
+  const v = against?.text;
   const vs = valueSaid(v);
+  // What it says though it is not to is said as it is read there (`42 kg`, a unit drawn by a style).
+  const way = not && seen && comparedBy(a) ? wayOn(seen, a, against, typeOf(t))?.have : undefined;
   /** Where in what it says or holds the failure lies. */
   const where = (is: unknown): string => whereSaid(comparedBy(a), not, is, v, comparesBy(a, typeOf(t)));
   switch (a.expect) {
@@ -551,7 +543,7 @@ function failure(
         );
       break;
     case 'shows': {
-      const is = heldOn(seen, 'is', typeOf(t)) ?? '';
+      const is = way ?? heldOn(seen, 'is', typeOf(t)) ?? '';
       return new PbError('E_ASSERT', `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${where(is)}`}`);
     }
     case 'exists':
@@ -563,9 +555,11 @@ function failure(
         seen ? undefined : { possibleCause: elsewhere ?? 'it may not be on the page' },
       );
   }
+  const says = way ?? (seen && wordsOf(seen, typeOf(t)));
+  const shows = seen?.held === undefined ? 'shows' : 'holds';
   return new PbError(
     'E_ASSERT',
-    `expected ${stepSaid(a)}${seen ? `, but ${said(seen, typeOf(t))}${where(wordsOf(seen, typeOf(t)))}` : ', but nothing matches it'}`,
+    `expected ${stepSaid(a)}${seen ? `, but it ${shows} ${valueSaid(says)}${where(says)}` : ', but nothing matches it'}`,
     elsewhere ? { possibleCause: elsewhere } : undefined,
   );
 }

@@ -2,7 +2,8 @@
 //   present  is visible, is "x"                     (now)
 //   past     was visible, was "x"                   (at some moment since the last block; it may
 //                                                    still be so now)
-// Negation combines with both: was not visible (at no moment since the last block). The time window
+// Negation combines with both: was not visible (at no moment since the last block; of several, none of
+// them at any). The time window
 // is a third option: "since the last block" by default; "in the last 5 seconds" reaches as far back
 // as the change log keeps.
 //
@@ -22,7 +23,7 @@ import {
   thingLabel,
   typeTags,
 } from '../element-types/index.ts';
-import { isNotComparable, leavesOpen } from '../lexicon/index.ts';
+import { isNotComparable, isPluralAlone, leavesOpen, type Operand } from '../lexicon/index.ts';
 import { feedOf, type HolderName, lettersOf, type PlacedEntry, type Sought } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
 import { applyOverrides, holdRead, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
@@ -32,11 +33,12 @@ import { placeWordIn } from './bind.ts';
 import { withThresholds } from './capture.ts';
 import { aboutPresence } from './checks.ts';
 import { type DriverHost, type DriverState, finder } from './finder.ts';
-import { listOf, said, type StepAction, type Target } from './grammar.ts';
+import { listOf, said, type StepAction } from './grammar.ts';
 import { HeldNode, heldThing, heldTogether, placesOf, type PlaceWords } from './held.ts';
 import { passable } from './loop.ts';
 import { phraseOnDriver } from './ondriver.ts';
 import { StoodAs } from './stoodas.ts';
+import { isMany } from './tally.ts';
 
 export type Tense = 'past';
 
@@ -60,30 +62,39 @@ export async function changesSince(page: Page, since: number): Promise<PlacedEnt
 
 /**
  * What a claim about the past asks of each moment, and whether it must hold at none: `was not visible`
- * says so, and so does `no "Error" Text was visible`, which is no claim that there was a moment without.
+ * says so, and so does `no "Error" Text was visible`, which is no claim that there was a moment without. Of
+ * several, each is said not to have been so (`every Row did not contain "Late"`), and so that none of them was.
  */
 export function atSomeMoment(a: StepAction): { some: StepAction; none: boolean } {
   const some: StepAction = { ...a, not: false };
-  const list = listOf(a.target);
   const d = a.target as Description | undefined;
   const check = a.lex?.check;
   const { subject } = check ?? {};
+  const ofAll = (word: string | undefined): boolean => !!a.not && (word === 'every' || word === 'all');
   let no = false;
-  if (list?.quantifier === 'none') {
-    no = true;
-    some.target = { ...(a.target as object), list: { ...list, quantifier: 'any' } } as unknown as Target;
-  } else if (d?.quantity === 'no') {
-    no = true;
-    some.target = { ...d, quantity: 'any' };
-  } else if (subject?.kind === 'thing' && subject.quant === 'no') {
-    no = true;
-    some.lex = { ...a.lex, check: { ...check!, subject: { ...subject, quant: 'any' } } };
-  } else if (subject?.kind === 'list' && /^(?:no|none)$/.test(subject.how?.word ?? '')) {
-    no = true;
-    some.lex = { ...a.lex, check: { ...check!, subject: { ...subject, how: { word: 'any' } } } };
+  if (d?.quantity === 'no' || (a.not && d && !('it' in d) && saysAll(d))) {
+    no = d.quantity === 'no';
+    some.target = { ...d, every: false, quantity: 'any' };
+  } else if (check) {
+    const on = (of: Operand) => {
+      some.lex = { ...a.lex, check: { ...check, subject: of } };
+    };
+    if (subject?.kind === 'thing') {
+      no = subject.quant === 'no';
+      if (no || ofAll(subject.quant) || (a.not && isPluralAlone(subject))) on({ ...subject, quant: 'any' });
+    } else if (subject?.kind === 'list') {
+      const word = subject.how?.word;
+      no = word === 'no' || word === 'none';
+      if (no || ofAll(word ?? (subject.by === 'and' ? 'every' : undefined)))
+        on({ ...subject, how: { word: 'any' } });
+    } else if (subject?.kind === 'it' && a.not)
+      on({ kind: 'thing', states: [], filters: [], among: subject, quant: 'any' });
   }
   return { some, none: !!a.not !== no };
 }
+
+/** Whether a description is of all there are of something (`every Row`, `the Rows`). */
+const saysAll = (d: Description): boolean => !!d.every || (isMany(d) && d.quantity === undefined);
 
 /**
  * The checks of a list whose things say `no` themselves (`no "Error" Text and no Warning was visible`), one of
