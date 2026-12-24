@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5hf of docs/plan.md, urgent: a project's own type whose selector finds the body, to completion
 started: 2026-12-24T13:34:12Z
-last seen: 2026-12-24T14:34:58Z
+last seen: 2026-12-24T14:41:46Z
 inbox mark: 2026-12-24T14:41:07Z
 
 ## Log
