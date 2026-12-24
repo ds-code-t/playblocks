@@ -16,7 +16,7 @@ import {
   setValue,
 } from '../data/index.ts';
 import { currentStepPath, flagStep, recordEvent, unfilledDetail, unresolvedMode } from '../records/index.ts';
-import { type Engine, quotedIn, wordSlots, wordsFor } from '../backbone/index.ts';
+import { type Engine, quotedIn, read, unknownNames, wordSlots, wordsFor } from '../backbone/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import { cameSaid, convert, notFilled, type ReadAs } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -26,6 +26,7 @@ import {
   hasReference,
   hasValue,
   isReference,
+  isThing,
   lazyValue,
   namesOf,
   onlyReference,
@@ -329,16 +330,23 @@ function wordsFilled(sentence: string): string {
 
 /**
  * Read a step: the slots that take a word are filled first, since a word decides how the line reads.
- * The line is read as it then stands, where a bare {{x}} stands as a value; when that does not read,
- * the bare forms are filled in (the data side's fillWildcards) and the step is read from the filled
- * text, so a bare {{x}} can stand for a word (`click {{which}} Button`, `is {{not}} checked`). Filled
- * when the step runs, never at a save check. A line that is filled whole
- * before it is read comes with what it was filled to (`filled`), and is filled anew for a user it names.
+ * The line is read as it then stands, where a bare {{x}} stands as a value or the thing it holds; when that
+ * does not read, the bare forms are filled in (the data side's fillWildcards) and the step is read from the
+ * filled text, so a bare {{x}} can stand for a word (`click {{which}} Button`, `is {{not}} checked`). A kept
+ * element is never words: it stands in the line as itself, or the line is refused. Filled when the step runs,
+ * never at a save check. A line that is filled whole before it is read (`dynamic`) is filled anew for a user
+ * it names.
  */
 export const readStep = (line: string, filled?: string): Plan =>
-  readAsNamed(line, (again) =>
-    readFilled(filled === undefined ? line : again ? String(resolve(line)) : filled),
-  );
+  readAsNamed(line, (again) => readFilled(filled === undefined ? line : again ? filledWhole(line) : filled));
+
+/** A line with its references filled before it is read; one to a kept element stays, for the line to find it. */
+export function filledWhole(line: string): string {
+  const v = resolve(line, { asLine: true });
+  return isThing(v) ? line : String(v);
+}
+
+type Fill = ReturnType<typeof fillWildcards>;
 
 function readFilled(line: string): Plan {
   const sentence = wordsFilled(line);
@@ -348,15 +356,70 @@ function readFilled(line: string): Plan {
     if (!hasReference(sentence)) throw e;
     // When it cannot be filled, or the filled text does not read either, the step's own reading error is
     // the one to show.
+    let f: Fill;
     try {
-      const f = fillWildcards(sentence, {}, quotedIn(sentence));
-      if (!f.filled.length || f.text === sentence) throw e;
-      recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
-      return parseSentence(f.text);
+      f = fillWildcards(sentence, {}, quotedIn(sentence));
     } catch (why) {
       // One that code still has to work out is waited for, and the line is read again.
       throw why instanceof AsyncDefinitionNeeded ? why : e;
     }
+    if (f.text === sentence) throw thingAsWord(sentence, f.text, e) ?? e;
+    recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
+    let plan: Plan;
+    try {
+      plan = parseSentence(f.text);
+    } catch (why) {
+      throw thingAsWord(sentence, f.text, why) ?? e;
+    }
+    refuseUnknownType(sentence, f);
+    return plan;
+  }
+}
+
+/**
+ * Why a line, as it was filled, does not read where a kept element stands in the place of a word
+ * (`no {{row}}`); undefined where it stops at anything else.
+ */
+function thingAsWord(line: string, text: string, why: unknown): PbError | undefined {
+  const r = why instanceof PbError && read(stepEngine(), text, { hints: false });
+  if (!r || r.ok) return undefined;
+  const { things } = fillWildcards(text, {}, quotedIn(text));
+  const thing = things.find((t) => t.at === r.at || (t.end <= r.at && !text.slice(t.end, r.at).trim()));
+  return (
+    thing &&
+    new PbError(
+      'E_INPUT',
+      `cannot read "${line}": {{${thing.raw}}} holds a kept element, which cannot stand here`,
+      {
+        possibleCause:
+          why.candidates?.length && why.possibleCause
+            ? why.possibleCause
+            : `this may be because a kept element stands in a line as itself, with nothing that counts or picks in front of it; {{${thing.raw}.text}} is its words`,
+        candidates: why.candidates,
+      },
+    )
+  );
+}
+
+/**
+ * A name that no type has is taken as it is written in a line (`the X Card`). One that a reference's words
+ * begin with, after a how-many word of the line (`no {{word}}`), was meant as a type by nobody: nothing would
+ * be found by it, and a check that nothing is there would hold.
+ */
+function refuseUnknownType(line: string, { text, filled }: Fill): void {
+  for (const { name, at, near } of unknownNames(stepEngine(), text)) {
+    const from = filled.find((f) => at <= f.at && f.at < at + name.length);
+    if (!from) continue;
+    throw new PbError(
+      'E_INPUT',
+      `cannot read "${line}": {{${from.raw}}} stands here for a type, and no element type is called ${cameSaid(name)}`,
+      {
+        possibleCause: near.length
+          ? `this may be a misspelling of ${near.map((n) => n.word).join(' or ')}`
+          : `this may be because its words were meant: "{{${from.raw}}}" Text is a text that says them`,
+        ...(near.length ? { candidates: near.map((n) => n.line) } : {}),
+      },
+    );
   }
 }
 

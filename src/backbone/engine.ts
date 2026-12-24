@@ -913,6 +913,17 @@ function repairs(
     if (lists.length) return lists;
   }
   const tries: string[] = [];
+  // A reference takes no how-many word in front of it: that stands in its form before `of` (`none of {{rows}}`),
+  // and an article goes.
+  const ref = got?.term === 'REF' ? idx : idx - 1;
+  const many = tokens[ref - 1];
+  if (many && tokens[ref]?.term === 'REF') {
+    const is = compiled.forms.filter((f) => f.text === many.text);
+    const forms = compiled.forms.filter((f) => is.some((w) => w.kind === f.kind && w.key === f.key));
+    const put = (words: string) => `${text.slice(0, many.at)}${words}${text.slice(tokens[ref].at)}`;
+    tries.push(...[many.text, ...forms.map((f) => f.text)].map((w) => put(`${w} of `)));
+    if (is.some((w) => fillers.has(w.kind))) tries.push(put(''));
+  }
   if (got) {
     const before = text.slice(0, got.at);
     const rest = text.slice(got.at + got.text.length);
@@ -1048,7 +1059,7 @@ function slip(type: string, name: string): number {
  * the types' names spelt nearly like it and the line with each in its place. A project's type may be
  * known only when its tests run, so such a name is never refused; a near one is worth asking about.
  */
-export function unknownNames(engine: Engine, text: string): { name: string; near: Respelt[] }[] {
+export function unknownNames(engine: Engine, text: string): { name: string; at: number; near: Respelt[] }[] {
   const lexed = lex(engine, text);
   if (!lexed.ok) return [];
   const forms = engine.compiled.forms.filter((f) => f.kind === 'type' && /^[A-Z]/.test(f.text));
@@ -1062,6 +1073,7 @@ export function unknownNames(engine: Engine, text: string): { name: string; near
       const seen = new Set<unknown>();
       return {
         name,
+        at,
         near: near.filter(
           (n) => n.off === near[0].off && !seen.has(typeOf(n.word)) && seen.add(typeOf(n.word)),
         ),

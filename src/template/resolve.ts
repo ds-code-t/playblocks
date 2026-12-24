@@ -108,6 +108,11 @@ export interface ResolveOptions {
   asKept?: boolean;
   /** A reference to a kept element is that element, not the value it holds. */
   whole?: boolean;
+  /**
+   * What is filled is words of a line, which is read after: a reference to a kept element is that element
+   * (`isThing`) and none of its words, so in a text it stays as it is written, for the line to find it.
+   */
+  asLine?: boolean;
   /** What is filled was saved: `{{it}}` in it is no name, since what it was then went with its line. */
   saved?: boolean;
 }
@@ -1533,22 +1538,26 @@ function prepareRef(raw: string, o: ResolveOptions): string {
  * Nothing found is null.
  */
 function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
-  const inner = prepareRef(raw, o);
+  // Among the names and in the expression of a reference a kept element is its value, whatever it is filled for.
+  const inside = o.asLine ? { ...o, asLine: false } : o;
+  const inner = prepareRef(raw, inside);
   lastInputs = [];
   let v: Val;
   const h = readHead(inner);
   if (h.bad) throw new PbError('E_TEMPLATE', badHead(inner, h.bad));
+  const by = isExpression(h.layers || h.source ? h.rest : inner) ? inside : o;
+  optsStack[optsStack.length - 1] = by;
   v = h.layers
-    ? evaluateQuery(toQuery(h.rest), o, h.layers)
+    ? evaluateQuery(toQuery(h.rest), by, h.layers)
     : // A source with an expression after it reads every name from that source:
       // {{key:$default(appSettings.nickname, "Guest")}}.
       h.source && /^[($]/.test(h.rest)
-      ? evaluateQuery(h.rest, o, undefined, h.source)
+      ? evaluateQuery(h.rest, by, undefined, h.source)
       : h.source
-        ? readSource(h.source, h.rest, o)
-        : evaluateQuery(toQuery(treeSpelling(inner, o)), o);
+        ? readSource(h.source, h.rest, by)
+        : evaluateQuery(toQuery(treeSpelling(inner, by)), by);
   // {{order}} alone gives a kept element's value, and nothing where it has none; its parts by path.
-  const is = v.value instanceof KeptThing && !o.whole ? standsFor(v.value) : v.value;
+  const is = v.value instanceof KeptThing && !o.whole && !o.asLine ? standsFor(v.value) : v.value;
   if (is === undefined) v.missing ??= inner;
   const value = v.missing !== undefined ? null : is;
   const inputs = lastInputs;
@@ -1592,6 +1601,9 @@ function refuseOdd(p: ReturnType<typeof scan>[number]): void {
   if (p.kind === 'ref' && p.problem) throw new PbError('E_TEMPLATE', `in {{${p.raw}}}: ${p.problem}`);
 }
 
+/** Whether a value is a kept element, or several: a line finds what it names, and never reads it as words. */
+export const isThing = (v: unknown): boolean => (Array.isArray(v) ? v.some(isThing) : v instanceof KeptThing);
+
 /** How many references inside others have found nothing, so the one around them can tell. */
 let lost = 0;
 
@@ -1625,6 +1637,10 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
         // Stays as written, to be filled later (a later resolve of the saved text fills it).
         out += `{{${p.raw}}}`;
         holes.push(`{{${p.raw.trim()}}}`);
+        continue;
+      }
+      if (o.asLine && isThing(r.value)) {
+        out += `{{${p.raw}}}`;
         continue;
       }
       const t = o.display && r.secret ? MASK : textOf(r.value);

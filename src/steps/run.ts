@@ -198,6 +198,7 @@ import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.t
 import { nthOf, numberPhrases } from './nth.ts';
 import './convert.ts';
 import {
+  filledWhole,
   noteGiven,
   readStep,
   saveIt,
@@ -458,7 +459,7 @@ export interface PbOptions {
   reuse?: 'run';
   /** With reuse: a check sentence that must pass after restoring, or the step runs again. */
   check?: string;
-  /** Resolve templates before reading the sentence, so they may supply verbs or phrases. */
+  /** Resolve templates before reading the sentence, so they may supply verbs or phrases; a kept element stays itself. */
   dynamic?: boolean;
   /**
    * If it fails: stop the test (default), soft (keep going but mark it failed), or ignore (a
@@ -5071,7 +5072,7 @@ async function lineStep(
   let plan: Plan;
   try {
     // A word or a number of the line may be one that code works out ({{$USER.num}} times).
-    const written = opts.dynamic ? await settling(() => reading(() => String(resolve(sentence)))) : undefined;
+    const written = opts.dynamic ? await settling(() => reading(() => filledWhole(sentence))) : undefined;
     if (written !== undefined) await reading(() => codeReady(written));
     plan = await settling(() => reading(() => readStep(sentence, written)));
     // A line that a reference fills says its words only once it is read.

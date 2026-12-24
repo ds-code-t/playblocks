@@ -1,7 +1,8 @@
 // The template forms in a step. Where a reference sits says what it is:
 //
 //   - bare `{{x}}`: a wildcard, spliced in as text; the step is read only after filling, so it can
-//     stand for anything, even two words (`is not`) or a verb. Filled with nothing, it vanishes.
+//     stand for anything, even two words (`is not`) or a verb. Filled with nothing, it vanishes. One that
+//     holds a kept element is that element, and no words: it stays as it is written.
 //   - double-quoted `"{{x}}"`: a string value. Filled with nothing it is the empty string, a real
 //     value (the trace says x resolved to empty).
 //
@@ -14,7 +15,7 @@
 import { standsFor, textOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { scan } from './reference.ts';
-import { emitFill, type ResolveOptions, resolveReference, takeHoles } from './resolve.ts';
+import { emitFill, isThing, type ResolveOptions, resolveReference, takeHoles } from './resolve.ts';
 import { templateNote } from './tagged.ts';
 
 type TemplateForm = 'bare' | 'string';
@@ -85,36 +86,45 @@ function fillForm(part: Extract<FormPart, { kind: 'ref' }>, opts: ResolveOptions
   return { value: missing || v === null ? '' : v, missing };
 }
 
+/** What a text's bare references gave, each where its words, or the reference itself, stand in the text filled. */
+interface Filled {
+  raw: string;
+  at: number;
+  end: number;
+}
+
 /**
  * Fill the bare wildcards of a step's text (the grammar reads the step only after this): each bare
- * `{{x}}` is spliced in as text; one filled with nothing vanishes, with the space beside it. Quoted
- * forms are left for the pieces that use them (lazy). The trace gets the text before and after.
+ * `{{x}}` is spliced in as text; one filled with nothing vanishes, with the space beside it; one that holds
+ * a kept element, or several, stays as it is written (`things`). Quoted forms are left for the pieces that
+ * use them (lazy). The trace gets the text before and after.
  */
 export function fillWildcards(
   src: string,
   opts: ResolveOptions = {},
   sealed: readonly { at: number; end: number }[] = [],
-): { text: string; filled: { raw: string; value: unknown; missing: boolean }[] } {
-  const parts = templateForms(src, sealed);
-  if (!parts.some((p) => p.kind === 'ref' && p.form === 'bare')) return { text: src, filled: [] };
-  let out = '';
-  const filled: { raw: string; value: unknown; missing: boolean }[] = [];
-  for (const p of parts) {
-    if (p.kind === 'text') out += p.text;
-    else if (p.form !== 'bare') out += p.written;
-    else {
-      const f = fillForm(p, opts);
-      filled.push({ raw: p.raw, value: f.value, missing: f.missing });
-      const t = textOf(f.value);
-      if (t) out += t;
-      // Filled with nothing: it vanishes, and the double space it leaves closes up.
-      else out = out.replace(/[ \t]+$/, '');
+): { text: string; filled: Filled[]; things: Filled[] } {
+  const filled: Filled[] = [];
+  const things: Filled[] = [];
+  let text = '';
+  for (const p of templateForms(src, sealed)) {
+    if (p.kind === 'text' || p.form !== 'bare') {
+      const written = p.kind === 'text' ? p.text : p.written;
+      text += text ? written : written.trimStart();
+      continue;
     }
+    const { value } = fillForm(p, { ...opts, asLine: true });
+    const thing = isThing(value);
+    const words = thing ? p.written : textOf(value).trim();
+    // Filled with nothing: it vanishes, and the double space it leaves closes up.
+    if (!words) text = text.trimEnd();
+    const at = text.length;
+    text += words;
+    (thing ? things : filled).push({ raw: p.raw, at, end: text.length });
   }
   takeHoles();
-  const text = out.replace(/^[ \t]+/, '').replace(/[ \t]{2,}/g, ' ');
-  emitFill({ before: src, after: text, order: filled.map((f) => f.raw) });
-  return { text, filled };
+  if (filled.length) emitFill({ before: src, after: text, order: filled.map((f) => f.raw) });
+  return { text, filled, things };
 }
 
 /** A template value the grammar holds and resolves only when the piece using it runs. */

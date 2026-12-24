@@ -63,6 +63,21 @@ test('a missing grammar word: the hint puts it in where the line stops, or one w
   ]);
 });
 
+test('a how-many word in front of a reference: the hint writes it as it stands before `of`, and an article goes', () => {
+  for (const [line, instead] of [
+    ['wait for no {{b}}', 'wait for none of {{b}}'],
+    ['ensure no {{b}} exists', 'ensure none of {{b}} exists'],
+    ['ensure every {{b}} is visible', 'ensure all of {{b}} is visible'],
+    ['ensure the Row contains no {{b}}', 'ensure the Row contains none of {{b}}'],
+    ['click every {{b}}', 'click all of {{b}}'],
+    ['click 2 {{b}}', 'click 2 of {{b}}'],
+    ['ensure exactly 2 {{b}} are visible', 'ensure exactly 2 of {{b}} are visible'],
+    ['click the {{b}}', 'click {{b}}'],
+    ['in the {{b}}, click the "Go" Button', 'in {{b}}, click the "Go" Button'],
+  ])
+    assert.deepEqual(hints(line), [instead]);
+});
+
 test('two words the wrong way round, and a word spelt nearly right', () => {
   assert.equal(hints('click the Row "Dan"')[0], 'click the "Dan" Row');
   assert.deepEqual(hints('clik the Row'), ['click the Row', 'clicks the Row']);

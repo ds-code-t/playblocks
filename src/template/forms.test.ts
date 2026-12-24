@@ -1,7 +1,7 @@
 // The template forms of a step; the value types raw, mask and key; the save check never resolving.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NamedElement } from '../data/index.ts';
+import { data, NamedElement, nameElement } from '../data/index.ts';
 import {
   asKey,
   checkTemplate,
@@ -63,6 +63,38 @@ test('bare wildcards are spliced before the step is read; filled with nothing, t
     fillWildcards('enter "{{verb}}" into {{neg}}', { values: v }).text,
     'enter "{{verb}}" into not',
   );
+});
+
+test('a reference to a kept element is no words of a line: it stays as it is written, wherever it is filled', () => {
+  const el = (value: string) =>
+    new NamedElement({ type: 'Row', description: 'the 1st Row', key: { where: {} }, value, parts: {} });
+  const v = { b: el('Bread'), all: [el('Bread'), el('Milk')], neg: 'not', none: '', m: { buyer: el('Ada') } };
+  const fill = (s: string) => fillWildcards(s, { values: v });
+  const got = fill('  ensure {{none}} the {{neg}} "a  b" {{b}}');
+  assert.equal(got.text, 'ensure the not "a  b" {{b}}', 'what is written in quotes keeps its spaces');
+  assert.deepEqual(
+    [...got.filled, ...got.things].map((f) => [f.raw, got.text.slice(f.at, f.end)]),
+    [
+      ['none', ''],
+      ['neg', 'not'],
+      ['b', '{{b}}'],
+    ],
+  );
+  for (const line of ['no {{b}}', 'no {{b.live}}', 'no {{all}}', 'no {{m.buyer}}']) {
+    assert.equal(fill(line).text, line);
+    assert.equal(resolve(line, { values: v, asLine: true }), line);
+  }
+  // Anywhere else it is its value.
+  assert.equal(resolve('no {{b}}', { values: v }), 'no Bread');
+  // One among the words that another reference holds stays there too.
+  nameElement('ptBread', el('Bread'), data.scope);
+  data.set('ptLine', 'ensure no {{ptBread}} exists');
+  assert.equal(fillWildcards('{{ptLine}}').text, 'ensure no {{ptBread}} exists');
+  assert.equal(resolve('{{ptLine}}', { asLine: true }), 'ensure no {{ptBread}} exists');
+  // In an expression it is its value, in a stored text too.
+  data.set('ptSays', 'Got {{ptBread}}');
+  for (const when of ['ptBread = "Bread"', '$contains(ptSays, "Got Bread")', `'{{ptSays}}' = "Got Bread"`])
+    assert.equal(fillWildcards(`is {{(${when} ? "not" : "never")}} visible`).text, 'is not visible', when);
 });
 
 test('a string form filled with nothing is the empty string; a missing one is noted apart', () => {

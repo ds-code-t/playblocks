@@ -53,6 +53,7 @@ export {
   onSecret,
   keptUnder,
   lookFor,
+  isThing,
   partsOf,
   type ResolveOptions,
   readSecret,
