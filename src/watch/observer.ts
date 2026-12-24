@@ -396,7 +396,7 @@ export function feedObserver(
     );
     const got = given.get(el);
     if (holding) given.set(el, { typing: typingNow, all: 'value' in el, told: '' });
-    else if (got && e.isTrusted) got.all = false;
+    else if (got && (e.isTrusted || how === 'insertFromPaste')) got.all = false;
   });
   const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
   let fields = '';

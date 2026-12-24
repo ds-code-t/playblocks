@@ -23,10 +23,17 @@ const LISTENER = /\baddEventListener\s*\(\s*(?:(['"`])([\w-]+)\1)?/g;
 /** Listening for a call to be given up is no listening to a page. */
 const NOT_A_PAGE = new Set(['abort']);
 
+/**
+ * The one event that is held back and not heard: a paste tells the page itself what the browser would tell of its text,
+ * and stops the browser's own word of it within the call that puts the text in.
+ */
+const HELD_BACK = "src/driver-browser/pasted.ts: addEventListener('input', hold, true);";
+
 /** Each line of a file that observes a page or listens to one. */
 function observing(file: string, text: string): string[] {
   const out: string[] = [];
   text.split('\n').forEach((line, i) => {
+    if (`${file}: ${line.trim()}` === HELD_BACK) return;
     const listens = [...line.matchAll(LISTENER)].some((m) => !NOT_A_PAGE.has(m[2] ?? ''));
     if (OBSERVERS.test(line) || listens) out.push(`${file}:${i + 1}: ${line.trim().slice(0, 80)}`);
   });
