@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5gz of docs/plan.md, urgent: typing into fields that write the text their own way, what the pass of 5dy found, to completion
 started: 2026-12-24T10:59:24Z
 last seen: 2026-12-24T12:17:58Z
-inbox mark: 2026-12-24T12:47:02Z
+inbox mark: 2026-12-24T13:05:27Z
 
 ## Log
 - 2026-12-24T10:59:24Z started: Take step 5gz of docs/plan.md, urgent: typing into fields that write the text their own way, what the pass of 5dy found, to completion
