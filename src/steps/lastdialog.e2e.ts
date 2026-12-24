@@ -153,8 +153,10 @@ test('each browser has its own', async () => {
   await pb('navigate to "about:blank"');
   const there = ['the Dialog in the 1st Browser contains "Order"', 'the Dialog in the 1st Browser loosely contains "order"', 'the Dialog text in the 1st Browser contains "KEPT"'];
   expect(await holds([HEARD, 'the Dialog loosely contains "order"', 'no Dialog in the 1st Browser contains "Order"', ...there])).toEqual(there);
+  await pb('click the "Once" Button in the 1st Browser');
+  await pb('ensure 1 is the number in the Dialog in the 1st Browser');
   await pb('switch to the 1st Browser');
-  expect(await heard()).toBe(true);
+  await pb('ensure the Dialog is "Only 1 time"');
 });
 
 test('a word means there what the profile says it means for a Dialog', async () => {

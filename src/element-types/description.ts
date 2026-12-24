@@ -148,8 +148,8 @@ export function wordsFit(d: Description): (words: unknown) => boolean {
 
 function testOf(d: Description): (words: unknown) => boolean {
   const word = d.match ?? (d.exact ? 'equals' : 'contains');
-  if (d.front) return (words) => compare(word, words, d.pattern, { shipped: true });
-  if (!compares(d)) return (words) => textMatches(words, d.text, d.adverb, word);
-  const how = { adverb: d.adverb, at: { type: d.category, profiles: d.profiles } };
+  if (!compares(d) && !d.pattern) return (words) => textMatches(words, d.text, d.adverb, word);
+  const at = { type: d.category, profiles: d.profiles };
+  const how = compares(d) ? { adverb: d.adverb, at } : { shipped: true as const };
   return (words) => compare(word, words, d.pattern ?? d.text, how);
 }
