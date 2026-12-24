@@ -8,6 +8,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -16,6 +17,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { hostname, platform, release, userInfo } from 'node:os';
@@ -208,12 +210,17 @@ const newAttempt = (): AttemptState => ({
   refOf: stepRefs(),
 });
 
-/** The files in a folder and in those in it; the file itself, where it is one. */
-const filesIn = (at: string): string[] =>
-  (statSync(at, { throwIfNoEntry: false })?.isDirectory()
-    ? readdirSync(at, { recursive: true, encoding: 'utf8' }).map((f) => join(at, f))
-    : [at]
-  ).filter((f) => statSync(f, { throwIfNoEntry: false })?.isFile());
+/** The files in a folder and in those in it, but for one that is a link to elsewhere; the file itself, where it is one. */
+function filesIn(at: string): string[] {
+  const is = statSync(at, { throwIfNoEntry: false });
+  if (!is?.isDirectory()) return is?.isFile() ? [at] : [];
+  return readdirSync(at, { withFileTypes: true }).flatMap((f) => {
+    const files = join(at, f.name);
+    return f.isSymbolicLink() && statSync(files, { throwIfNoEntry: false })?.isDirectory()
+      ? []
+      : filesIn(files);
+  });
+}
 
 /** The folder of the test's own output that a file stands in, itself where it stands in none there; undefined for one of anywhere else. */
 function outputOf(test: TestCase, file: string): string | undefined {
@@ -222,21 +229,18 @@ function outputOf(test: TestCase, file: string): string | undefined {
   return isAbsolute(at) || at.startsWith('..') ? undefined : join(outDir!, at.split(sep)[0]!);
 }
 
-/** Write over a file, one nobody may write to as well: Playwright's copy of such a one (Perforce has every file so) is one too. */
+/**
+ * Write over a file, one nobody may write to as well: Playwright's copy of such a one (Perforce has every file
+ * so) is one too. Where it is a link, what it leads to is not PlayBlocks' to change: a file of its own takes its place.
+ */
 function writeOver(file: string, bytes: Buffer): void {
-  chmodSync(file, statSync(file).mode | 0o200);
-  writeFileSync(file, bytes);
+  const { mode, nlink } = statSync(file);
+  if (nlink > 1 || lstatSync(file).isSymbolicLink()) unlinkSync(file);
+  else chmodSync(file, mode | 0o200);
+  writeFileSync(file, bytes, { mode: mode | 0o200 });
 }
 
-/** The same of an attached file in a test's output folder, and of the one there that Playwright copied it from. */
-function writeOverBoth(folder: string, file: string, bytes: Buffer): void {
-  const was = readFileSync(file);
-  for (const { name } of readdirSync(folder, { withFileTypes: true }).filter((f) => f.isFile())) {
-    const from = join(folder, name);
-    if (statSync(from).size === was.length && readFileSync(from).equals(was)) writeOver(from, bytes);
-  }
-  writeOver(file, bytes);
-}
+const sha1 = (of: string | Buffer): string => createHash('sha1').update(of).digest('hex');
 
 /** What is known of a text: what it is attached as, where it stands, and its kind. */
 interface TextKind {
@@ -293,6 +297,8 @@ export default class PlayBlocksReporter implements Reporter {
   #unpacked: { is: string; known: number; now?: Buffer } = { is: '', known: 0 };
   /** The test whose words are masked now; none for the run's own. */
   #of?: string;
+  /** What each attached thing was, each time a secret in it was masked: how many bytes, and their SHA-1. */
+  readonly #were = new WeakMap<TestResult['attachments'][number], { size: number; is: string }[]>();
   /** What was attached under a name with a secret in it, and that name. */
   readonly #called = new WeakMap<TestResult['attachments'][number], string>();
   /** Whether a report that is told of each attached file as it comes reads it only as the run ends. */
@@ -488,7 +494,58 @@ export default class PlayBlocksReporter implements Reporter {
       const { body } = a;
       if (!body) continue;
       const look = () => changedText(body, (text) => this.#maskFile(text, a), a.contentType);
-      a.body = this.#orLeftOut(a.name, look) ?? body;
+      const masked = this.#orLeftOut(a.name, look);
+      if (!masked) continue;
+      this.#wasSo(a, body);
+      a.body = masked;
+    }
+  }
+
+  /** Bytes with a secret in them that something attached had until now. */
+  #wasSo(a: TestResult['attachments'][number], was: Buffer): void {
+    this.#were.set(a, [...(this.#were.get(a) ?? []), { size: was.length, is: sha1(was) }]);
+  }
+
+  /** The files a try's test has in its own folder of the output, told by what it attached and by its worker. */
+  #ownFiles({ test, result }: Pick<Over, 'test' | 'result'>): string[] {
+    const own = result.attachments.flatMap((a) => (a.path && outputOf(test, a.path)) || []);
+    return [...new Set(own.concat(this.#folders.get(result) ?? []))].flatMap(filesIn);
+  }
+
+  /**
+   * A file that a test wrote into its own output folder and attached stands there beside what was made of it, and
+   * is masked as that is once the test is over, when nobody reads it again. It is known by what it holds, or, where
+   * the test went on writing in it, by its place: Playwright calls its copy after the path it was given. One that
+   * another program holds costs its test a warning, and not its record.
+   */
+  #maskOwn(of: Pick<Over, 'test' | 'result'>): void {
+    const were = new Map<string, TestResult['attachments'][number]>();
+    const sizes = new Set<number>();
+    const copies: typeof were = new Map();
+    for (const a of of.result.attachments) {
+      for (const { size, is } of this.#were.get(a) ?? []) {
+        sizes.add(size);
+        were.set(is, a);
+      }
+      const from = !this.#knowsNone && a.path && /-([0-9a-f]{40})(?:\.[^.]*)?$/.exec(a.path)?.[1];
+      if (from) copies.set(from, a);
+    }
+    if (!were.size && !copies.size) return;
+    for (const file of this.#ownFiles(of)) {
+      try {
+        const same = sizes.has(statSync(file).size) && were.get(sha1(readFileSync(file)));
+        const a = same || copies.get(sha1(file)) || copies.get(sha1(relative('', file)));
+        if (!a) continue;
+        const now = a.body ?? readFileSync(a.path!);
+        const more = !same && !readFileSync(file).equals(now);
+        const masked = more ? this.#maskedFile(file, { ...a, path: file }) : same && now;
+        if (masked) writeOver(file, masked);
+      } catch (e) {
+        process.emitWarning(
+          `PlayBlocks did not take the secrets of the run out of ${file}: ${(e as Error).message}`,
+          { code: 'PLAYBLOCKS_FILE' },
+        );
+      }
     }
   }
 
@@ -757,7 +814,7 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** A file the run changed is changed in a trace that holds it too. */
   #isNow(was: Buffer, now: Buffer): void {
-    this.#filesNow.set(createHash('sha1').update(was).digest('hex'), now);
+    this.#filesNow.set(sha1(was), now);
   }
 
   /**
@@ -803,7 +860,10 @@ export default class PlayBlocksReporter implements Reporter {
           // What holds a part of a secret here is clean in another test.
           clean: parts ? new Set() : this.#clean.files,
         });
-        if (changed && was) this.#isNow(was, readFileSync(file));
+        if (changed && was) {
+          this.#isNow(was, readFileSync(file));
+          this.#wasSo(a, was);
+        }
         if (changed && a.body) {
           copy!.was ??= a.body.toString('base64');
           a.body = readFileSync(file);
@@ -838,9 +898,7 @@ export default class PlayBlocksReporter implements Reporter {
       for (const a of record.attachments) if (a.file === k.file) a.file = to;
       k.file = to;
     }
-    // Its own folder in the output, told by what it attached.
-    const own = result.attachments.flatMap((a) => (a.path && outputOf(test, a.path)) || []);
-    const files = [...new Set([dir, ...own, this.#folders.get(result) ?? dir])].flatMap(filesIn);
+    const files = [...filesIn(dir), ...this.#ownFiles({ test, result })];
     const outDir = test.parent.project()?.outputDir;
     if (outDir) files.push(eventsFile(outDir, test.id, result.retry));
     const kinds = new Map(record.attachments.map((a) => [join(dir, a.file ?? ''), a.type]));
@@ -932,6 +990,7 @@ export default class PlayBlocksReporter implements Reporter {
   #learnIn(test: TestCase, result: TestResult, e: StampedEvent): void {
     this.#learn(test, e);
     if (e.hashes) this.#toldIn.add(result);
+    if (e.in) this.#folders.set(result, String(e.in));
   }
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep): void {
@@ -976,7 +1035,7 @@ export default class PlayBlocksReporter implements Reporter {
     // It is masked some time before it is written.
     if (statSync(file).mtimeMs - 2000 > this.#toldAt) return undefined;
     const bytes = readFileSync(file);
-    const is = createHash('sha1').update(bytes).digest('hex');
+    const is = sha1(bytes);
     const known = this.#learned(this.#of ?? '');
     if (this.#unpacked.is !== is || this.#unpacked.known !== known) {
       const now = maskedPerfTrace(bytes, this.#stretches, (json) => maskedJson(json, this.#maskWords));
@@ -1441,10 +1500,10 @@ export default class PlayBlocksReporter implements Reporter {
         const masked = this.#maskedFile(a.path, a);
         if (masked) {
           writeFileSync(target, masked);
+          this.#wasSo(a, readFileSync(a.path));
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
           // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
-          const folder = outputOf(test, a.path);
-          if (folder) writeOverBoth(folder, a.path, masked);
+          if (outputOf(test, a.path)) writeOver(a.path, masked);
           else a.path = target;
         } else copyFileSync(a.path, target);
         // Playwright's page of the failure shows what a password field holds; the record's copy does not.
@@ -1463,6 +1522,7 @@ export default class PlayBlocksReporter implements Reporter {
       }
     }
     this.#maskTraces({ test, result, dir, kept });
+    this.#maskOwn({ test, result });
 
     // The failure recording: its folder is copied whole, so the flip-book's frames and
     // the trace stay next to the page that shows them.
@@ -1650,7 +1710,11 @@ export default class PlayBlocksReporter implements Reporter {
     this.#standBack(this.#standIns.keys());
     this.#maskEarlier();
     // A trace holds more than its test's record says.
-    for (const o of this.#over) if (o.known !== this.#learned(o.test.id)) this.#maskTraces(o);
+    for (const o of this.#over) {
+      if (o.known === this.#learned(o.test.id)) continue;
+      this.#maskTraces(o);
+      this.#maskOwn(o);
+    }
     // The report that reads these files now finds them where it was told, without the secrets in them: one that
     // lost its name twice under each it had.
     for (const { was, now } of this.#oldNames.toReversed()) if (existsSync(now)) copyFileSync(now, was);

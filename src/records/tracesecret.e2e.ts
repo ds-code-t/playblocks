@@ -90,25 +90,25 @@ test('unseen', async ({ page }) => {
   await page.click('#send');
 });
 test('late', async () => {
-  await pb('save "' + keyOf('late') + '" kept secret as "key"');
+  for (const name of ['late', 'lone']) await pb('save "' + keyOf(name) + '" kept secret as "key"');
 });
 `;
 
-/** A test that writes a trace itself, and attaches it. */
+/** Tests that write a trace themselves, and attach it: the one tells of its secret, the other leaves that to a later test. */
 const OWN = `${HEAD}
 test.use({ trace: 'off' });
-test('own', async ({}, info) => {
+for (const name of ['own', 'lone']) test(name, async ({}, info) => {
   const browser = await chromium.launch(info.project.use);
   const context = await browser.newContext();
   await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
   await page.goto(URL);
-  await page.fill('#note', keyOf('own'));
+  await page.fill('#note', keyOf(name));
   const path = info.outputPath('mine.zip');
   await context.tracing.stop({ path });
   await info.attach('mine', { path });
   await browser.close();
-  await pb('save "' + keyOf('own') + '" kept secret as "key"');
+  if (name === 'own') await pb('save "' + keyOf(name) + '" kept secret as "key"');
 });
 `;
 
@@ -319,12 +319,16 @@ async function ran(t: TestContext): Promise<string> {
 
 test("no secret is in Playwright's trace, whichever test told of it, nor in a report's copy or a picture", async (t) => {
   const dir = await ran(t);
-  // The code of the test is in a trace too, and a trace the test wrote stands beside the one it attached.
-  const files = filesLeft(dir).filter(([p]) => /^(?!\.)(?!.*(?:!src\/|\/mine\.zip))/.test(p));
+  // The code of the test is in a trace too. A trace the test wrote stands beside the copy it attached.
+  const files = filesLeft(dir).filter(([p]) => /^(?!\.)(?!.*!src\/)/.test(p));
+  assert.equal(files.filter(([p]) => /\/mine\.zip!trace\.trace$/.test(p)).length, 2);
   const traces = files.filter(([p]) => /trace\.zip!.*\.trace$/.test(p));
   assert.ok(traces.length >= 12, `${traces.length} traces`);
   assert.ok(traces.some(([, text]) => text.includes('__playwright_value_":"******"')));
-  assert.deepEqual(standsIn(files, /Kv7-?(?:late|note|own|soon)|(?:late|note|own|soon)-qZ|e-qZ9x/g), []);
+  assert.deepEqual(
+    standsIn(files, /Kv7-?(?:late|lone|note|own|soon)|(?:late|lone|note|own|soon)-qZ|e-qZ9x/g),
+    [],
+  );
   // The digits as they are, in groups, and in the order a mask first put them.
   const digits = /555\)? ?-?[123]{3}|[^\d.]5551234|[123]{3}-[4-7]{4}/g;
   assert.deepEqual(

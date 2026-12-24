@@ -58,7 +58,8 @@ type PbEvent =
   | { type: 'error'; msg: string; scope: ErrorScope }
   | { type: 'plan'; sentence: string; plan: unknown }
   | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
-  | ({ type: 'secrets'; held?: ToldValues } & Partial<ToldValues> & ToldPart)
+  // `in` is the test's own folder in the output, whose attached files are masked there too.
+  | ({ type: 'secrets'; held?: ToldValues; in?: string } & Partial<ToldValues> & ToldPart)
   | { type: string; [k: string]: unknown };
 
 /** What a page made known of a secret in part, which is a secret in what is its own test's alone (`ShownParts`). */
@@ -293,7 +294,8 @@ export function onTextRows(rows: TextRow[]): void {
 
 /** Tell the reporter of values; with no reporter of ours in the run, nobody asks. */
 function reportSecrets(told: ToldValues, more: ToldPart = {}): void {
-  if (process.env[RUN_KEY]) recordEvent({ type: 'secrets', ...told, ...more });
+  if (process.env[RUN_KEY])
+    recordEvent({ type: 'secrets', in: currentTestInfo()?.outputDir, ...told, ...more });
 }
 
 // A page repeats a secret: how it begins may stand in the runner's own files (its error page) too.

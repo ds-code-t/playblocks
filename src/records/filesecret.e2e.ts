@@ -2,12 +2,13 @@
 // file with no ending, a log in two bytes a letter, cut in a letter or with a zero in it, one in an old
 // alphabet, an answer that holds it as a number, a record with a film in it. No report and no
 // record of the run holds it, known from the first line or by the last alone, and what is no text is as it was.
-// A file of the project's own, attached where it stands, stays as it is: the reports show a copy.
+// A file of the project's own, attached where it stands, stays as it is: the reports show a copy. One that a test
+// writes into its own output folder and attaches is masked there too, once the test is over.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { filesLeft, freshProject, standsIn } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject, readTree, standsIn } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const KEY = 'Zqfhxk-7731-wmvtr';
@@ -140,6 +141,92 @@ test('late', async ({}, info) => {
   const files = filesLeft(dir);
   assert.deepEqual(standsIn(files, /Zqfhxk|wmvtr/g), []);
   assert.match(files.find(([p]) => p === 'own.json')![1], /attachments\/text-of--[0-9a-f]{40}\.txt/);
+});
+
+test('a file that a test wrote into its own folder and attached is masked there, and none that a link leads to', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': config('always'),
+    't.spec.ts': `import { appendFileSync, chmodSync, linkSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { data, expect, pb, test } from 'playblocks';
+// One of each test's own, which stands nowhere else: the last is told only when its test is over.
+const keyOf = (when) => ${JSON.stringify([...KEY])}.join('') + when.length;
+const keep = async (key) => {
+  data.set('raw', key);
+  await pb('save {{raw}} kept secret as "key"');
+};
+for (const when of ['known', 'late', 'told later'])
+  test(when, async ({}, info) => {
+    const key = keyOf(when);
+    const own = (name) => join(process.env.OWN, when, name);
+    if (when === 'known') await keep(key);
+    const write = (name) => {
+      const file = info.outputPath(name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, name + ' key=' + key);
+      return file;
+    };
+    await info.attach('top', { path: write('top.env') });
+    await info.attach('deep', { path: write('logs/deep.log') });
+    const locked = write('logs/locked.log');
+    chmodSync(locked, 0o444);
+    await info.attach('locked', { path: locked });
+    await info.attach('bytes', { body: readFileSync(write('logs/bytes.har')), contentType: 'application/json' });
+    const moved = write('moved.log');
+    await info.attach('moved', { path: moved });
+    renameSync(moved, info.outputPath('logs/moved.log'));
+    // What a test writes on after it attached a file is in no copy.
+    const [grown, near] = ['grown.log', 'near.log'].map(write);
+    await info.attach('grown', { path: grown });
+    await info.attach('near', { path: relative('', near) });
+    for (const file of [grown, near]) appendFileSync(file, '\\nand ' + key);
+    // Windows lets no plain user link a file but so.
+    (process.platform === 'win32' ? linkSync : symlinkSync)(own('linked.txt'), info.outputPath('linked.txt'));
+    linkSync(own('hard.txt'), info.outputPath('hard.txt'));
+    for (const name of ['linked.txt', 'hard.txt']) await info.attach(name, { path: info.outputPath(name) });
+    symlinkSync(own('folder'), info.outputPath('folder'), 'junction');
+    const read = readFileSync(info.outputPath('logs/bytes.har'), 'utf8');
+    if (read !== 'logs/bytes.har key=' + key) throw new Error('masked while its test may read it');
+    if (when === 'late') await keep(key);
+  });
+test('a text alone', async ({}, info) => {
+  const [file, key] = [info.outputPath('only.har'), keyOf('a text alone')];
+  writeFileSync(file, 'key=' + key);
+  await info.attach('only', { body: readFileSync(file, 'utf8') });
+  await keep(key);
+});
+test('tells', async ({}, info) => {
+  // Those of a test that is over are masked by now, or in a moment.
+  for (const file of ['t-known/logs/bytes.har', 't-late/logs/deep.log', 't-a-text-alone/only.har'])
+    await expect.poll(() => readFileSync(join(info.project.outputDir, file), 'utf8')).not.toContain(keyOf('').slice(0, 5));
+  await keep(keyOf('told later'));
+});
+`,
+  });
+  const tests = ['known', 'late', 'told later'];
+  const theirs = Object.fromEntries(
+    tests.flatMap((name) =>
+      ['linked.txt', 'hard.txt', 'folder/theirs.txt'].map((f) => [
+        `${name}/${f}`,
+        `key=${KEY}${name.length}`,
+      ]),
+    ),
+  );
+  const outside = freshProject(t, theirs);
+  await runTests(dir, {}, { ...process.env, OWN: outside });
+  assert.deepEqual(readTree(outside), theirs, "the project's own files stay as they are");
+  for (const name of tests) {
+    const own = join(dir, 'test-results', `t-${name.replace(' ', '-')}`);
+    rmSync(join(own, 'folder'));
+    const said = (file: string) => readFileSync(join(own, file), 'utf8');
+    for (const file of ['top.env', 'logs/deep.log', 'logs/locked.log', 'logs/bytes.har'])
+      assert.equal(said(file), `${file} key=******`, name);
+    assert.equal(said('logs/moved.log'), 'moved.log key=******', name);
+    for (const file of ['linked.txt', 'hard.txt']) assert.equal(said(file), 'key=******', `${name}: ${file}`);
+    for (const file of ['grown.log', 'near.log'])
+      assert.equal(said(file), `${file} key=******\nand ******`, name);
+  }
+  assert.deepEqual(standsIn(filesLeft(dir), /Zqfhxk|wmvtr/g), []);
 });
 
 test('a record of the network with a film in it is masked too, and its test is recorded', async (t) => {
