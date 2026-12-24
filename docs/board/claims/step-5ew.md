@@ -1,3 +1,0 @@
-chat: build-5ew-1223
-since: 2026-12-24T02:26:11Z
-touches: docs/open-items.md 'Found by step 5dm' 1 and 3 (2 is 5et's): src/records: library.ts (addRuns in place of addRun), reporter.ts (#addRun gone, #finished new, onEnd from the library on, the last line of #maskFiles, snapshotLaunch's call), model.ts (one comment), told.ts (toldOf: one more form of a value of several words), library.test.ts, told.test.ts; src/watch/observer.ts (touching, and the line that keeps beside), feed.ts (maskedLog), feed.test.ts, feed.e2e.ts; src/template: masking.ts (lettersOf, inTurn, run: white space in a value), pieces.ts (shownAs), their tests; src/steps/shownsecret.e2e.ts (one line), latesecret.e2e.ts; READMEs; docs/plan.md, docs/open-items.md (5ew's lines)
