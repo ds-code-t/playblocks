@@ -21,8 +21,10 @@ import type { CDPSession, ElementHandle, Locator, Page, TestInfo } from '@playwr
 import { currentTestInfo } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import {
+  askedOnce,
   maskJson,
   maskText,
+  pageSays,
   secretTyped,
   withoutBeginnings,
   withoutValue,
@@ -444,16 +446,23 @@ async function dropTrace(cdp: CDPSession): Promise<void> {
 
 /**
  * A performance trace of a page, as it is written to a file: known secrets masked. Chrome writes every
- * address the page asked for, at each key of a secret too, and each header of the answer: one that tells
- * how the secret begins keeps the place it goes to, and no more.
+ * address the page asked for, at each key of a secret too, each header of the answer and each mark a script
+ * makes: one that says a secret in its own way tells it, and one that tells how it begins keeps the place it
+ * goes to, and no more.
  */
 export function keptTrace(page: Page, trace: string): string {
   const feed = feedOf(page);
-  const kept = (said: string) => withoutBeginnings(said, (t) => feed.tells(t));
+  const kept = askedOnce((said) => {
+    pageSays(() => said);
+    return withoutBeginnings(said, (t) => feed.tells(t));
+  });
   return maskJson(
     trace
       .replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, kept)
-      .replace(/("value":")((?:[^"\\]|\\.)*)(?=")/g, (_all, key: string, said: string) => key + kept(said)),
+      .replace(
+        /("(?:value|name)":")((?:[^"\\]|\\.)*)(?=")/g,
+        (_all, key: string, said: string) => key + kept(said),
+      ),
   );
 }
 

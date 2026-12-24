@@ -252,10 +252,14 @@ const OWN_FIELDS = new Set([
   ...['seq', 'at', 'kind', 'sub', 'level', 'step', 'stepRef', 'title', 'id', 't', 'ms', 'by', 'key', 'role'],
   ...['method', 'type', 'mime', 'code', 'cause', 'protocol', 'via', 'renderBlocking'],
 ]);
+/** The fields of a row, or of a part of one, that may hold a page's words. */
+const wordsIn = (row: object): [string, unknown][] =>
+  Object.entries(row).filter(
+    ([k, v]) => !OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object'),
+  );
 /** A row, or a part of one, whose page's words are masked in place. */
 function maskWords(row: Record<string, unknown>, less?: (text: string) => string): void {
-  for (const [k, v] of Object.entries(row))
-    if (!OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object')) row[k] = words(v, less);
+  for (const [k, v] of wordsIn(row)) row[k] = words(v, less);
 }
 
 /** Those that hold the line a step says: masked as it came, and again with what was a secret in it all along. */
@@ -526,6 +530,14 @@ export class Watch {
     }
     for (const w of this.#waiters) w(row);
     return row;
+  }
+
+  /**
+   * Hear its rows again with what is known to be a secret by now: a page may have said one in its own way here
+   * alone, and other files of the run hold what it said.
+   */
+  hearAgain(): void {
+    for (const row of this.rows) for (const [, v] of wordsIn(row)) masker.withoutTyped(v);
   }
 
   /**

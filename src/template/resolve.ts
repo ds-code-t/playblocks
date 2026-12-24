@@ -59,6 +59,7 @@ import {
   beginningOf,
   type Begun,
   holdsValue,
+  knownApart,
   mapTold,
   MASK,
   maskAll,
@@ -90,7 +91,7 @@ import {
 import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
 import { addSource, HISTORY_PICKS, LAYERS, readHead, SOURCES, scan } from './reference.ts';
 import { type Parts, useParts } from './reserved.ts';
-import { textsIn } from './written.ts';
+import { textsIn, withoutRare } from './written.ts';
 
 export interface ResolveOptions {
   /** Values looked up before the data scopes. */
@@ -253,8 +254,11 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
       // A field of one line, and an address, hold it without its line breaks.
       const inOne = text.replace(/[\r\n]+/g, '');
       if (inOne === text) return;
-      add(inOne);
-      (masks.get(text)!.written ??= new Set()).add(inOne);
+      // And a comparison, a log or a page may show a line of it alone: a long one with a digit is a secret too.
+      for (const part of [inOne, ...text.split(/[\r\n]+/).filter((line) => knownApart(bareOf(line)))]) {
+        add(part.trim());
+        (masks.get(text)!.written ??= new Set()).add(part.trim());
+      }
     }
   };
   walk(value);
@@ -364,9 +368,15 @@ const TOLD_LETTERS = 200;
 /**
  * A page writes a masked value letter by letter: how it begins is masked too, from `least` letters on,
  * wherever the value is and while the test runs; `before`: in the pictures taken until now too, which may show
- * one.
+ * one. `said`: as the page wrote it so far, in groups, which whoever is told of beginnings knows by that alone.
  */
-export function maskBeginnings(value: string, least: number, owner?: object, before = false): void {
+export function maskBeginnings(
+  value: string,
+  least: number,
+  owner?: object,
+  before = false,
+  said = '',
+): void {
   const m = masks.get(value);
   if (!m) return;
   const had = m.begun?.least ?? Infinity;
@@ -375,10 +385,10 @@ export function maskBeginnings(value: string, least: number, owner?: object, bef
   maskTimes++;
   if (before && m.screens) m.hiddenAt = maskTimes;
   for (const w of m.written ?? []) maskBeginnings(w, least, owner, before);
-  const told = Array.from({ length: Math.min(value.length, TOLD_LETTERS) - least }, (_, i) =>
-    value.slice(0, least + i),
-  );
-  for (const fn of beginListeners) fn(value, least, told);
+  const upTo = (text: string, most: number) =>
+    Array.from({ length: Math.max(0, most - least) }, (_, i) => text.slice(0, least + i));
+  const told = [...upTo(value, Math.min(value.length, TOLD_LETTERS)), ...upTo(said, said.length + 1)];
+  for (const fn of beginListeners) fn(value, least, [...new Set(told)]);
 }
 
 /**
@@ -511,9 +521,19 @@ export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 export const maskKnown = (text: string): string => {
   const now = maskedNow();
   if (!now.whole.length) return text;
-  return maskCut(maskAll(text, now.whole, now.begun), (words, at) =>
-    (now.begins ??= beginningOf(now.whole))(words, at),
-  );
+  const begins = () => (now.begins ??= beginningOf(now.whole));
+  const mask = (said: string) =>
+    maskCut(
+      maskAll(said, now.whole, now.begun),
+      (words, at) => begins()(words, at),
+      (cut) => begins().inGroups(cut),
+    );
+  const out = mask(text);
+  const plain = withoutRare(text);
+  if (plain === text) return out;
+  // One that few write so, or that colours part: the text is told without what they write.
+  const told = mask(plain);
+  return told === withoutRare(out) ? out : told;
 };
 
 /** The same for a text of PlayBlocks' own: a tagged span shows as its tag says, raw as written, mask only its key or dots. */

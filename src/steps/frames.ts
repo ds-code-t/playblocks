@@ -134,13 +134,16 @@ function withoutBoxes(html: string): string {
     : html;
 }
 
+/** An attribute that says something of a page: its own, and what a style writes in front of an element or after it. */
+const SAYS = / (?:(?!data-pb-)[^\s=<>"]+|data-pb-(?:before|after))="([^"]{8,})"/g;
+
 /**
  * What a page says, as one text whose parts nothing reads together (`<>` stands between them): its words
- * as a person reads on from one element to the next, and what each attribute of its own holds.
+ * as a person reads on from one element to the next, and what each of its attributes holds.
  */
 function saidOn(html: string): string {
   const parts = [html.replace(/<[^<>]*>/g, '')];
-  for (const [, v] of html.matchAll(/ (?!data-pb-)[^\s=<>"]+="([^"]{8,})"/g)) parts.push(v);
+  for (const [, v] of html.matchAll(SAYS)) parts.push(v);
   return parts.map((text) => unwritten(text).replace(/[<>]/g, ' ').replace(/\s+/g, ' ')).join('<>');
 }
 
@@ -173,12 +176,12 @@ function rowsOn(html: string): string[][] {
  * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
  * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
  * text one first, and so does any text of the page for a long one, typed or not, in an attribute or in cells
- * too, and what stands in a row there with a group of it in each.
+ * too, in its address and in its title, and what stands in a row there with a group of it in each.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
   for (const fields of fieldTexts(file.html)) fieldsHold(() => fields.map((f) => f.text));
   pageSays(
-    () => saidOn(file.html),
+    () => [saidOn(file.html), file.meta?.url, file.meta?.title].join('<>'),
     () => rowsOn(file.html),
   );
   return {

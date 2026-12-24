@@ -124,7 +124,7 @@ test('nor one the page shows in boxes, in parts or in capitals that the test did
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
 export default defineConfig({ workers: 1, reporter: [['playblocks/reporter'], ['json', { outputFile: 'own.json' }]] });
 `,
-    't.spec.ts': `import { pb, profile, test } from 'playblocks';
+    't.spec.ts': `import { maskText, pb, profile, test } from 'playblocks';
 test('boxes', async ({ page }) => {
   profile({ timeline: 'dense' });
   await page.setContent(process.env.PAGE);
@@ -136,6 +136,11 @@ test('boxes', async ({ page }) => {
   await pb('save the "P1" Textbox value as "p", then log "{{p}}"');
   await pb('verify the "P2" Textbox is "wrong"', { timeout: 200 });
   throw new Error('over');
+});
+// A group that boxes held is a word like any other to the next test, in the same process too.
+test('after', async () => {
+  const group = ['Q9', 'ZK'].join('');
+  if (maskText('of ' + group) !== 'of ' + group) throw new Error('still masked');
 });
 `,
   });
@@ -149,7 +154,7 @@ test('boxes', async ({ page }) => {
     PAGE: `<div>${boxes.join('')}</div>${made}<button onclick="said.className = 'on'">${nine}</button>
       <label>Note <textarea></textarea></label><pre id="said">${nine}</pre>`,
   };
-  await assert.rejects(runTests(dir, {}, env), /1 failed/);
+  await assert.rejects(runTests(dir, {}, env), /1 failed, 1 passed/);
   const files = filesLeft(dir);
   assert.deepEqual(standsIn(files, /TR4V|Q9ZK|2MW7|Zebru|qvilt|mqrbza|WD7K|Q3XP|9RB2|MZ4P|VN6T|5FJ8/gi), []);
   const watched = files.find(([p]) => p.endsWith('watch.ndjson'))?.[1] ?? '';

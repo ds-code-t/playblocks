@@ -11,6 +11,7 @@
 // shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
 // inside a value before anybody masked it (`maskCut`): there alone any beginning is masked. A text that
 // PlayBlocks cut before anyone knew the value ends between two words of it: so many of its words are masked.
+import { LETTER } from './apart.ts';
 import { withoutPacked } from './packed.ts';
 import {
   letter,
@@ -72,15 +73,18 @@ export function askedOnce(ask: (text: string) => string): (text: string) => stri
   };
 }
 
-/** However much white space of any kind, and none too where the words of a value may touch. */
-const SPACE = `${WHITE}+`;
-const MAYBE_SPACE = `${WHITE}*`;
+/** So many signs of white space may part two words: the engine keeps a place at each, and has room for some millions. */
+const MOST_SPACE = 9999;
+/** White space of any kind, and none too where the words of a value may touch. */
+const SPACE = `${WHITE}{1,${MOST_SPACE}}`;
+const MAYBE_SPACE = `${WHITE}{0,${MOST_SPACE}}`;
 
 /**
  * Whether a value of several words is known where they touch, as a page's text has those that a line break or
  * a block parts (`correct<br>horse`): eight letters and digits or more. Fewer are in other words too.
  */
-export const mayTouch = (value: string): boolean => /\s/.test(value.trim()) && bareOf(value).length >= 8;
+export const mayTouch = (value: string): boolean =>
+  /\s/.test(value.trim()) && bareOf(value).length >= LEAST_APART;
 
 const lettersMade = new Map<string, string[]>();
 /** A value's letters as patterns, made once: a run of white space is one, the rest of it, and what nobody sees, is nothing. */
@@ -136,8 +140,8 @@ const mayHold = (text: string, m: Masked): boolean => m.anyCase || text.includes
 const IN_ONE = 500;
 
 /** White space with tags in it: cells that each stand on a line of their own, and their words too. */
-const PARTED_SPACE = `${WHITE}(?:${WHITE}|${BETWEEN})*`;
-const MAYBE_PARTED = `(?:${WHITE}|${BETWEEN})*`;
+const PARTED_SPACE = `${WHITE}(?:${WHITE}|${BETWEEN}){0,${MOST_SPACE}}`;
+const MAYBE_PARTED = `(?:${WHITE}|${BETWEEN}){0,${MOST_SPACE}}`;
 
 const turns = new WeakMap<string[], Map<number, string>>();
 /** So many of a value's letters one after the other as one pattern, `parted` by tags and by what nobody sees, made once. */
@@ -165,27 +169,44 @@ function inTurn(letters: string[], parted: boolean, many = letters.length): stri
 /** A text's letters and digits alone, their case aside. */
 export const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
 
+/** The fewest letters and digits a value is known by alone. */
+export const LEAST_APART = 8;
 /**
  * Whether a value is known by its letters and digits alone, whatever signs part them, as a page writes a
- * card or a key in groups: eight or more, one of them a digit. Fewer, or a word, are in other words too.
+ * card or a key in groups: so many or more, one of them a digit. Fewer, or a word, are in other words too.
  */
-export const knownApart = (letters: string): boolean => letters.length >= 8 && /\p{N}/u.test(letters);
+export const knownApart = (letters: string): boolean =>
+  letters.length >= LEAST_APART && /\p{N}/u.test(letters);
 
 /** What parts two groups: white space, a dot or a dash; a comma parts two words. */
-const GROUPS = `${WHITE}{0,3}[-._/\\u00b7\\u2010-\\u2015\\u2022]?${WHITE}{0,3}`;
+const PARTS = `${WHITE}{0,3}[-._/\\u00b7\\u2010-\\u2015\\u2022]?${WHITE}{0,3}`;
+/** The same in markup, where each group may be an element of its own. */
+const GROUPS = `(?:${TAG})*${PARTS}(?:${TAG})*`;
+const TAGS = new RegExp(TAG, 'g');
 
-/** Where a value known by its letters alone goes on to, its first `many` letters ending at `end`, in groups. */
-function goesOn(text: string, value: string, many: number, end: number, flags: string): number {
+/**
+ * Where a value known by its letters alone goes on to, its first `many` letters ending at `end`, in groups, and
+ * the tags on the way. A group ends where a word does: a word behind it may begin as the next one does.
+ */
+export function goesOn(
+  text: string,
+  value: string,
+  many: number,
+  end: number,
+  flags: string,
+): { end: number; tags: string } {
+  let to = end;
   let at = end;
   // A sign of its own may be another one there.
   for (const c of [...seenLetters(value).text].slice(many)) {
-    if (!/[\p{L}\p{N}]/u.test(c)) continue;
+    if (!LETTER.test(c)) continue;
     const next = pattern(`${GROUPS}${letter(c)}`, flags);
     next.lastIndex = at;
     if (!next.test(text)) break;
     at = next.lastIndex;
+    if (!LETTER.test(text.charAt(at))) to = at;
   }
-  return at;
+  return { end: to, tags: (text.slice(end, to).match(TAGS) ?? []).join('') };
 }
 
 /** The letters of a value that stand in a text from `at` on: how many, where they end, and the tags between. */
@@ -273,7 +294,7 @@ function maskFrom(
   as: string,
   shown: string | null,
   leaves?: (at: number, end: number) => boolean,
-  until = (_many: number, end: number): number => end,
+  until = (_many: number, end: number): { end: number; tags: string } => ({ end, tags: '' }),
 ): string {
   const head = Math.min(least, IN_ONE);
   const flags = anyCase ? 'gi' : 'g';
@@ -287,8 +308,9 @@ function maskFrom(
       start.lastIndex = m.index + 1;
       continue;
     }
-    out += text.slice(from, m.index) + as + got.tags;
-    from = start.lastIndex = until(got.many, got.end);
+    const { end, tags } = until(got.many, got.end);
+    out += text.slice(from, m.index) + as + got.tags + tags;
+    from = start.lastIndex = end;
   }
   return from ? out + text.slice(from) : text;
 }
@@ -479,17 +501,35 @@ const WORD_END = /[\s"'`<>()[\]{},;=]/;
  */
 type Begins = (words: string, at?: 'word' | 'sign') => boolean;
 
-/** Whether some letters (`begunAs`) begin one of these values, each found by its first few. */
-export function beginningOf(values: readonly Masked[]): Begins {
+/** The fewest letters and digits, a digit among them, that a long value is known to begin with in groups. */
+const LEAST_GROUP = 4;
+/** The most signs that part two groups of a value. */
+const GROUP_APART = 3;
+
+/**
+ * Of a text up to a cut, from where on it is how a long value begins in groups, as a page writes a card or a
+ * key: from the start of a word on, whatever its case. One with the value's own signs in it is a word of the
+ * page's (`item-2024`, where a secret is `item-2024-x7f3`): PlayBlocks cuts between two words.
+ */
+type InGroups = (cut: string) => number | undefined;
+
+/** Whether some letters (`begunAs`) begin one of these values, each found by its first few; `inGroups` asks the long ones. */
+export function beginningOf(values: readonly Masked[]): Begins & { inGroups: InGroups } {
   const by = new Map<string, { words: string; anyCase: boolean }[]>();
+  const long = new Map<string, { letters: string; value: string }[]>();
+  const put = <T>(map: Map<string, T[]>, key: string, one: T) => {
+    const like = map.get(key);
+    if (like) like.push(one);
+    else map.set(key, [one]);
+  };
   const first = (words: string) => words.slice(0, LEAST_CUT).toLowerCase();
-  for (const { value, anyCase } of values)
-    for (const words of cutForms(value)) {
-      const like = by.get(first(words));
-      if (like) like.push({ words, anyCase });
-      else by.set(first(words), [{ words, anyCase }]);
-    }
-  return (begun, at) =>
+  for (const { value, anyCase } of values) {
+    for (const words of cutForms(value)) put(by, first(words), { words, anyCase });
+    const letters = bareOf(value);
+    if (knownApart(letters))
+      put(long, letters.slice(0, LEAST_GROUP), { letters, value: value.toLowerCase() });
+  }
+  const begins: Begins = (begun, at) =>
     !!by
       .get(first(begun))
       ?.some(
@@ -497,28 +537,53 @@ export function beginningOf(values: readonly Masked[]): Begins {
           (anyCase ? words.toLowerCase().startsWith(begun.toLowerCase()) : words.startsWith(begun)) &&
           (at !== 'word' || WORD_END.test(words.charAt(begun.length)) || WORD_END.test(begun.slice(-1))),
       );
+  const inGroups: InGroups = (cut) => {
+    let found: number | undefined;
+    let said = '';
+    let apart = 0;
+    for (let k = cut.length - 1; long.size && k >= 0 && apart <= GROUP_APART; k--) {
+      if (!LETTER.test(cut[k])) {
+        apart++;
+        continue;
+      }
+      apart = 0;
+      said = cut[k].toLowerCase() + said;
+      if (LETTER.test(cut.charAt(k - 1)) || !/\p{N}/u.test(said)) continue;
+      const own = cut.slice(k).toLowerCase().trimEnd();
+      if (
+        long
+          .get(said.slice(0, LEAST_GROUP))
+          ?.some((v) => v.letters.startsWith(said) && (own === said || !v.value.startsWith(own)))
+      )
+        found = k;
+    }
+    return found;
+  };
+  return Object.assign(begins, { inGroups });
 }
 
 /**
  * From where on the letters up to a cut are how a secret begins: as they are written, and as they were before
  * they were written into an address, markup or quotes, a sign that was cut in two left out.
  */
-function begunIn(cut: string, begins: (words: string) => boolean): number | undefined {
+function begunIn(cut: string, begins: (words: string) => boolean, inGroups?: InGroups): number | undefined {
   const from = (said: ReadBack): number | undefined => {
     const { text, at } = asBegun(said);
-    for (let k = 0; k <= text.length - LEAST_CUT; k++) if (begins(text.slice(k))) return at ? at[k] : k;
-    return undefined;
+    const groups = inGroups?.(text);
+    for (let k = 0; k <= text.length - LEAST_CUT && k !== groups; k++)
+      if (begins(text.slice(k))) return at ? at[k] : k;
+    return groups !== undefined && at ? at[groups] : groups;
   };
   const whole: ReadBack = { text: cut };
-  let found = from(whole);
-  for (const read of [whole, ...readings(cut)]) {
-    if (found !== undefined) break;
+  // The first of them: a line of one of several lines is a secret too, and stands in it.
+  const found = [from(whole)];
+  for (const read of [whole, ...readings(cut, true)]) {
     const said = withoutCutSign(read);
-    if (said.text !== cut) found = from(said);
+    if (said.text !== cut) found.push(from(said));
     // A form's address writes a space as `+`.
-    if (said.text.includes('+')) found ??= from(spacesAsOne(said));
+    if (said.text.includes('+')) found.push(from(spacesAsOne(said)));
   }
-  return found;
+  return found.reduce((a, b) => (a === undefined || (b !== undefined && b < a) ? b : a), undefined);
 }
 
 /** How many letters a name in a locator begins with that a secret goes on with after its number. */
@@ -532,8 +597,11 @@ function pastIn(name: string, begins: Begins): number {
   return i;
 }
 
-/** A text with how a secret begins masked wherever Playwright cut one: `begins` says of some letters whether one does so. */
-export function maskCut(text: string, begins: Begins): string {
+/**
+ * A text with how a secret begins masked wherever Playwright cut one: `begins` says of some letters whether one
+ * does so, and `inGroups` of a text up to a cut from where on a long one does.
+ */
+export function maskCut(text: string, begins: Begins, inGroups?: InGroups): string {
   let out = '';
   let done = 0;
   const mask = (from: number, to: number) => {
@@ -547,7 +615,7 @@ export function maskCut(text: string, begins: Begins): string {
     const cut = text.slice(start, at);
     // Some languages write no spaces: there PlayBlocks cuts anywhere, but in no word of plain letters.
     const ends = !words || /[^!-~]$/.test(cut) ? undefined : WORD_END.test(cut.slice(-1)) ? 'sign' : 'word';
-    const i = begunIn(cut, (said) => begins(said, ends));
+    const i = begunIn(cut, (said) => begins(said, ends), inGroups);
     if (i !== undefined) mask(start + i, at);
   }
   return done ? out + text.slice(done) : text;

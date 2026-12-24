@@ -14,7 +14,8 @@ interface Bare {
   at: Int32Array;
 }
 
-const LETTER = /[\p{L}\p{N}]/u;
+/** A letter or a digit. */
+export const LETTER = /[\p{L}\p{N}]/u;
 /** Of each sign of ASCII the small letter or the digit it is, or 0: nearly every text is these alone. */
 const SMALL = Uint8Array.from({ length: 128 }, (_, c) =>
   LETTER.test(String.fromCharCode(c)) ? String.fromCharCode(c).toLowerCase().charCodeAt(0) : 0,
@@ -47,7 +48,7 @@ export function bareIn(text: string): Bare {
   return { letters, at: at.subarray(0, n) };
 }
 
-/** What parts two groups of a value (`GROUPS` in `masking.ts`): white space, a dot or a dash; a comma parts two words. */
+/** What parts two groups of a value (`PARTS` in `masking.ts`): white space, a dot or a dash; a comma parts two words. */
 const PARTS = /^[\s\u21b5\u21c6+]{0,3}[-._/\u00b7\u2010-\u2015\u2022]?[\s\u21b5\u21c6+]{0,3}$/;
 
 /** Where so many of the letters stand in the text, if nothing but what parts groups is between them. */

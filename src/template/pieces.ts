@@ -2,7 +2,7 @@
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
 import { WORDS } from './apart.ts';
-import { bareOf, MASK, type Masked, mayTouch } from './masking.ts';
+import { bareOf, goesOn, knownApart, MASK, type Masked, mayTouch } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 import { seenLetters } from './written.ts';
 
@@ -44,10 +44,17 @@ export function maskedStretches(said: string, drawn = false, only?: readonly Mas
         found.push([m.index, m.index + m[0].length, value]);
   for (const { value, anyCase, least } of only ? [] : maskedBeginnings().map(either)) {
     const same = (a: string, b: string) => (anyCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+    const apart = knownApart(bareOf(value));
     for (const m of text.matchAll(new RegExp(shownAs(value.slice(0, least)), anyCase ? 'gi' : 'g'))) {
       let end = m.index + m[0].length;
-      for (let i = least; i < value.length && end < text.length && same(text[end], value[i]); i++) end++;
-      found.push([m.index, end, value.slice(0, end - m.index)]);
+      let many = least;
+      while (many < value.length && end < text.length && same(text[end], value[many])) {
+        many++;
+        end++;
+      }
+      // A long one goes on in groups (`4539 148`).
+      const to = apart ? goesOn(text, value, many, end, anyCase ? 'yi' : 'y').end : end;
+      found.push([m.index, to, to > end ? text.slice(m.index, to) : value.slice(0, end - m.index)]);
     }
   }
   return found;

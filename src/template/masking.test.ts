@@ -79,6 +79,17 @@ test('how a value begins is masked, as many of its letters as stand there', () =
   ])
     assert.equal(begun(text, '4539148803436467'), want, 'a long one in groups');
   assert.equal(begun('for tr4v q9z', 'tr4v-q9zk-2mw7'), 'for ******', 'with other signs than its own');
+  for (const [text, want] of [
+    ['tr4v quite, tr4v q9 of, tr4v q.', '****** quite, ****** of, ******.'],
+    ['tr4v q9zk 2mwx', '****** 2mwx'],
+    ['<b>tr4v</b> <b>q9</b>', '<b>******</b><b></b>'],
+    ['<i>tr4v</i><i>q9</i><i>quite</i>', '<i>******</i><i></i><i>quite</i>'],
+  ])
+    assert.equal(
+      begun(text, 'tr4v-q9zk-2mw7'),
+      want,
+      'a group ends where a word does, and a tag may part two',
+    );
   assert.equal(begun('hun ter', 'hunter'), '****** ter', 'a word is in no groups');
   assert.equal(maskBegun('found ZQ7X-v', { value: 'zq7x-vault9', anyCase: true, least: 3 }), 'found ******');
   // A long one (a token of some thousand letters) costs one walk over the text.
@@ -336,4 +347,52 @@ test('how a value begins is masked where Playwright cut a text inside it, and no
   ])
     assert.equal(maskCut(text, begins), want, why);
   assert.ok(beginningOf([{ value: 'Kv7-abc', anyCase: true }])('kV7-A'));
+});
+
+test('of what an address was cut in, the first letter of a value counts, and one cut in two is none', () => {
+  const begins = beginningOf(
+    ['Vqltzarn\nxumbrmwq 31', 'xumbrmwq 31', '\u9752\u3044\u9ce5\u306e\u79d8\u5bc6'].map((value) => ({
+      value,
+      anyCase: false,
+    })),
+  );
+  const waits = (path: string) => `waiting for response "https://a.test/${path}\u2026"`;
+  assert.equal(maskCut(waits('?q=Vqltzarn%0Axumbr'), begins), waits('?q=******'), 'a line of it is one too');
+  for (const cut of [
+    '%E9%9D%92%E3%81%84%E9%B3%A5%E3',
+    '%E9%9D%92%E3%81%84%E9%B3%A5%E3%81',
+    '%25E9%259D%2592%25E3%2581%2584%25E9%25B3%25A5%25E3',
+  ])
+    assert.equal(maskCut(waits(cut), begins), waits('******'), cut);
+});
+
+test('of white space between two words the engine keeps no place for each of some millions', () => {
+  const page = `Vqltz${'\\n'.repeat(6_000_000)}.`;
+  assert.ok(maskWhole(page, { value: 'Vqltz xumbr', anyCase: false }) === page);
+});
+
+test('how a long value begins in groups is masked where a text was cut after one of them', () => {
+  const values = ['g8cz4ds3ks2t', '4929187655283071', 'item-2024-x7f3', 'Summer2026', 'wq5m rj8n p4kd'];
+  const begins = beginningOf(values.map((value) => ({ value, anyCase: false })));
+  const cut = (text: string) => maskCut(text, begins, begins.inGroups);
+  for (const [text, want, why] of [
+    ['a word  G8CZ 4DS3 KS2T…', 'a word  ******…', 'after its third group'],
+    ['a word G8CZ 4DS3…', 'a word ******…', 'after its second'],
+    ['a word G8CZ…', 'a word ******…', 'after its first'],
+    ['pay 4929-1876 …', 'pay ******…', 'a card, a space behind it'],
+    ['/q?key=G8CZ%204DS3%20…', '/q?key=******…', 'in an address'],
+    ['{"key":"WQ5M\\u00b7RJ8N…', '{"key":"******…', 'in JSON, with another sign'],
+    [
+      `<p>${'word '.repeat(8)}G8CZ 4D…</p>`,
+      `<p>${'word '.repeat(8)}******…</p>`,
+      'in the middle of one, by Playwright',
+    ],
+    ['a word G8CZ 4DS3 KS2T', 'a word G8CZ 4DS3 KS2T', 'nothing cut'],
+    ['a word xG8CZ 4DS3…', 'a word xG8CZ 4DS3…', 'the end of another word'],
+    ['a word G8CZ, then 4DS3…', 'a word G8CZ, then 4DS3…', 'words between them'],
+    ['our item-2024…', 'our item-2024…', "a word of the page's own, with the value's own sign"],
+    ['our Summer…', 'our Summer…', 'letters alone'],
+    ['at 49…', 'at 49…', 'two of them'],
+  ])
+    assert.equal(cut(text), want, why);
 });

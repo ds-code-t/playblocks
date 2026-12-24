@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { maskedJson, maskedRecord } from './masked.ts';
 import {
   beginningsOf,
+  hashSecret,
   lettersToldOf,
   partsAcross,
   replaced,
@@ -320,6 +321,34 @@ test('a number that is a secret as a whole is masked where it is long, and JSON 
   );
   assert.equal(maskedJson("{ card: '4929187655283071', n: 608 }", known), "{ card: '******', n: ****** }");
   assert.equal(maskedJson('\ufeff{"n":608}', known), '\ufeff{"n":608}');
+});
+
+test('a secret that ends with a quote leaves the one behind it, and one of two lines is found whole under colours', () => {
+  const secrets = told("Vexquill77'", 'Vqltzarn\nxumbrmwq 31', 'xumbrmwq 31');
+  for (const [text, want] of [
+    ["getByText('Vexquill77\\'').first()", "getByText('******').first()"],
+    [String.raw`"getByText('Vexquill77\\'').first()"`, `"getByText('******').first()"`],
+    // A comparison writes each line in a colour of its own.
+    ['\u001b[31m+ preVqltzarn\u001b[39m\n\u001b[31m+ xumbrmwq 31end\u001b[39m', '+ pre******end'],
+    ["\u001b[31mof Vexquill77'\u001b[39m", '\u001b[31mof ******\u001b[39m'],
+    ['- preVqltzarn\n- xumbrmwq 31end', '- pre******end'],
+    ['/find?q=Vqltzarn%0Axumbrmwq+31', '/find?q=******'],
+  ])
+    assert.equal(secrets.maskIn(text), want);
+});
+
+test('of the words of a long text hardly any is asked its hash', () => {
+  const secrets = told('Kv7-abc-qZ', '4929 zebra 5528');
+  const words = Array.from({ length: 100_000 }, (_, i) => `order${i}`);
+  const text = words.join(' ');
+  const took = (work: () => unknown) => {
+    const t0 = performance.now();
+    work();
+    return performance.now() - t0;
+  };
+  const hashed = took(() => words.map(hashSecret));
+  const masked = took(() => assert.equal(secrets.maskIn(text), text));
+  assert.ok(masked < hashed, `${masked} ms, ${hashed} ms to hash each`);
 });
 
 test('fields in a row that hold a secret together are known by its letters and digits, whatever signs part them', () => {

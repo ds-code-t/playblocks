@@ -102,6 +102,7 @@ export {
 export {
   begins,
   fieldsHold,
+  followAgain,
   followKnown,
   forgetTyped,
   hearAgain,

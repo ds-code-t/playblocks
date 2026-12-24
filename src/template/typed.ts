@@ -25,7 +25,16 @@
 // one with a digit in it (`knownApart`) is known by its letters and digits in any text, typed or not: a page
 // that takes a card or a key, or was made for whoever has it, says it in groups or in capitals.
 import { getTestScope } from '../data/index.ts';
-import { bareOf, type Begun, decoded, holdsValue, knownApart, type Masked, maskAll } from './masking.ts';
+import {
+  bareOf,
+  type Begun,
+  decoded,
+  holdsValue,
+  knownApart,
+  LEAST_APART,
+  type Masked,
+  maskAll,
+} from './masking.ts';
 import { fieldsTogether } from './pieces.ts';
 import { maskAs, maskBeginnings, maskedBeginnings, maskedValues, maskStamp, onSecret } from './resolve.ts';
 
@@ -137,40 +146,84 @@ function follow(text: string): void {
 /** How many letters a secret nobody typed is followed from: so many of a shorter one are in words of the page's own. */
 const KNOWN = 6;
 /** Those the test knows that no page was seen to write letter by letter, by its masks as they are now. */
-let known: { stamp: number; owner?: object; all: { value: string; begins: string }[] } | undefined;
+let known:
+  | { stamp: number; owner?: object; all: { value: string; as: string; apart: boolean }[] }
+  | undefined;
 /** The words that held letters of each in one element, and how many each time. */
 const knownSeen = new Map<string, Map<string, number[]>>();
+/** What each element that says one thing after the other said last, for a secret the test knows only later. */
+const lately = new Map<string, string[]>();
+/** So many of an element's texts, of so many elements, so many letters of each. */
+const LATELY = { texts: 12, elements: 300, letters: 300 };
 
 /**
  * What an element of a page says, before it is masked: a secret the test knows that the page writes letter by
  * letter by itself. It is told by three different beginnings in the same words of that element, the longest of
  * them the whole of it, or six letters with a digit among them: fewer, or a word, may be the page's own
  * (`Welcome`, of `Welcome1`), and so may be what each row of a list says (`item-1`, `item-12`). From then on how
- * it begins is masked too, in what was kept before as well.
+ * it begins is masked too, in what was kept before as well. A long one is told by its letters and digits, since
+ * a page may write it in groups or in capitals; one it says whole so is that secret at once (`pageSays`).
  */
 export function followKnown(text: string, element: string): void {
+  const texts = lately.get(element) ?? [];
+  const last = text.slice(0, LATELY.letters);
+  if (texts.at(-1) !== last) {
+    // One that says something new stands behind those that said nothing since.
+    lately.delete(element);
+    lately.set(element, [...texts, last].slice(-LATELY.texts));
+    if (lately.size > LATELY.elements) lately.delete(lately.keys().next().value!);
+  }
+  pageSays(() => text);
+  followIn(text, element);
+}
+
+/** The same of what each element said last: a test may come to know a secret only after a page wrote it. */
+export function followAgain(): void {
+  for (const [element, texts] of lately)
+    for (const text of texts) {
+      pageSays(() => text);
+      if (texts.length > 2) followIn(text, element);
+    }
+}
+
+function followIn(text: string, element: string): void {
   if (known?.stamp !== maskStamp()) {
     const owner = getTestScope();
     if (known?.owner !== owner) knownSeen.clear();
     const begun = new Set(maskedBeginnings().map((m) => m.value));
     const all = maskedValues()
       .filter(({ value }) => value.length >= KNOWN && !begun.has(value))
-      .map(({ value }) => ({ value, begins: value.slice(0, 3).toLowerCase() }));
+      .flatMap(({ value }) => {
+        const [as, letters] = [value.toLowerCase(), bareOf(value)];
+        return [
+          { value, as, apart: false },
+          ...(knownApart(letters) ? [{ value, as: letters, apart: true }] : []),
+        ];
+      });
     known = { stamp: maskStamp(), owner, all };
   }
-  if (!known.all.length) return;
-  const said = text.toLowerCase();
-  for (const { value, begins } of known.all) {
-    if (followed.has(value) || !said.includes(begins)) continue;
-    const at = `${element} ${value}`;
+  const { all, owner } = known;
+  if (!all.length) return;
+  const said = { as: text.toLowerCase(), apart: bareOf(text) };
+  for (const { value, as, apart } of all) {
+    const words = apart ? said.apart : said.as;
+    if (followed.has(value) || !words.includes(as.slice(0, 3))) continue;
+    const at = `${element} ${apart} ${value}`;
     let seen = knownSeen.get(at);
     if (!seen) knownSeen.set(at, (seen = new Map()));
-    const letters = repeated(text, value, seen);
+    const letters = repeated(words, as, seen);
     if (!letters || letters.length < 3) continue;
     const most = Math.max(...letters);
-    const digit = value.search(/\p{N}/u);
-    if (most === value.length || (most >= KNOWN && digit >= 0 && digit < most))
-      maskBeginnings(value, 3, known.owner, true);
+    const digit = as.search(/\p{N}/u);
+    if (most < as.length && (most < KNOWN || digit < 0 || digit >= most)) continue;
+    // As the page writes it: in capitals or in small letters, and in groups so far.
+    const begun = [...(lately.get(element) ?? []), text]
+      .map((one) => begunAs(one, as))
+      .reduce((a, b) => (b.length > a.length ? b : a));
+    for (const written of apart ? [value.toUpperCase(), value.toLowerCase()] : [])
+      if (!value.startsWith(begun.slice(0, 3)) && written.startsWith(begun.slice(0, 3)))
+        maskAs(value, written, owner);
+    maskBeginnings(value, 3, owner, true, begun);
   }
 }
 
@@ -199,6 +252,25 @@ function saidAs(text: string, value: string, cut: boolean): string | undefined {
   return undefined;
 }
 
+/** The part of a text that says the most of a value's first letters, in groups or not; none is empty. */
+function begunAs(text: string, letters: string): string {
+  const there = lettersOf(text);
+  const sought = [...letters];
+  let most = '';
+  for (let i = 0; i < there.length; i++) {
+    let n = 0;
+    while (
+      n < sought.length &&
+      there[i + n]?.c === sought[n] &&
+      (!n || there[i + n].at - there[i + n - 1].end <= 3)
+    )
+      n++;
+    const part = n ? text.slice(there[i].at, there[i + n - 1].end) : '';
+    if (part.length > most.length) most = part;
+  }
+  return most;
+}
+
 /**
  * What a field holds that these secrets were typed into is those secrets, however the page writes them:
  * each part that says one is masked from now on, and the whole of it where nothing else was typed there
@@ -212,6 +284,7 @@ function held(text: string, all: boolean, secrets: Masked[], owner?: object): vo
     if (!as || as.length < 3) return;
     maskAs(value, as, owner);
     typedSecrets.get(value)?.kept.add(bareOf(as));
+    typedTimes++;
   });
 }
 
@@ -231,6 +304,8 @@ function cutByAnother(text: string): boolean {
  * the letters and digits of it that a field kept, its own but where a mask drops some.
  */
 const typedSecrets = new Map<string, Masked & { owner?: object; kept: Set<string> }>();
+/** Another number each time these change. */
+let typedTimes = 0;
 
 /**
  * What a page's fields hold in a row, as a read of it says: one that says a typed secret's letters holds
@@ -273,18 +348,25 @@ function allLettered(): Lettered[] {
   return lettered.all;
 }
 
+/** What `saidApart` gives, for as long as what is masked, what was typed and the test stay. */
+let apartNow: { of?: readonly Masked[]; owner?: object; typed?: number; all: Lettered[] } = { all: [] };
 /** The secrets a page may say in groups: those the test typed, by what its fields kept of each too, and every other. */
 function saidApart(): Lettered[] {
-  const typed = [...typedSecrets.values()].flatMap(({ value, owner, kept }) =>
-    [...kept].filter(knownApart).map((letters) => ({ value, owner, letters })),
+  const of = maskedValues();
+  const owner = getTestScope();
+  if (apartNow.of === of && apartNow.owner === owner && apartNow.typed === typedTimes) return apartNow.all;
+  const typed = [...typedSecrets.values()].flatMap((t) =>
+    [...t.kept].filter(knownApart).map((letters) => ({ value: t.value, owner: t.owner, letters })),
   );
-  const all = allLettered();
-  if (!typed.length && !all.length) return [];
   const had = new Set(typed.map((t) => t.letters));
   // A page of this test says it: masked so while the test runs, though the secret may be one of the whole run.
-  const owner = getTestScope();
-  return [...typed, ...all.filter((a) => !had.has(a.letters)).map((a) => ({ ...a, owner }))];
+  const others = allLettered().filter((a) => !had.has(a.letters));
+  apartNow = { of, owner, typed: typedTimes, all: [...typed, ...others.map((a) => ({ ...a, owner }))] };
+  return apartNow.all;
 }
+
+/** Whether a text is long enough to say a secret by its letters alone, and has a digit, as each of those has. */
+const maySay = (text: string): boolean => text.length >= LEAST_APART && /\p{N}/u.test(text);
 
 /**
  * What a page says: each other way it writes a long secret is that secret from now on. `rows`: what stands
@@ -295,8 +377,9 @@ export function pageSays(text: () => string, rows: () => string[][] = () => []):
   const long = saidApart();
   if (!long.length) return;
   // An address writes a space between two groups as `%20`.
-  const said = decoded(text());
-  const bare = bareOf(said);
+  const written = text();
+  const said = maySay(written) ? decoded(written) : '';
+  const bare = said && bareOf(said);
   for (const { value, owner, letters } of long)
     if (bare.includes(letters))
       for (const [as] of said.matchAll(new RegExp([...letters].join(APART), 'giu')))
@@ -338,6 +421,7 @@ async function typeTold<T>(text: string, type: (typing?: Typing) => Promise<T>, 
     const kept = typedSecrets.get(value)?.kept ?? new Set([bareOf(value)]);
     typedSecrets.set(value, { value, anyCase, owner, kept });
   }
+  typedTimes++;
   const mine = now.map(({ value }): Followed => ({ value, owner, own: 0, seen: new Map() }));
   for (const f of mine) followed.set(f.value, f);
   const until = (at: number) => {
@@ -379,8 +463,10 @@ export function forgetTyped(owner: object): void {
   for (const m of typedSecrets.values()) if (m.owner === owner) typedSecrets.delete(m.value);
   for (const kept of [typedSoFar, late])
     for (const [text, typed] of kept) if (typed.owner === owner) kept.delete(text);
+  apartNow = { all: [] };
   known = undefined;
   knownSeen.clear();
+  lately.clear();
 }
 
 /** Whether a page may tell of a secret now: one is typed into it, or it has not answered yet. */
@@ -496,9 +582,9 @@ export function withoutBeginnings(text: string, tells: (text: string) => boolean
 
 /** A page's words (a text, a list, a map) as they may be kept: while a secret is typed, not how it begins. */
 export function withoutTyped<T>(value: T): T {
-  if (typeof value === 'string') pageSays(() => value);
-  if (!followed.size && !secretTyped()) return value;
   if (typeof value === 'string') {
+    pageSays(() => value);
+    if (!followed.size && !secretTyped()) return value;
     follow(value);
     if (!secretTyped()) return value;
     return withoutBeginnings(value, (t) => [...typing].some((x) => begins(t, x.text, x.from))) as T;

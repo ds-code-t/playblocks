@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addSecret, maskJson } from './index.ts';
+import { addSecret, maskJson, maskText } from './index.ts';
 import { maskWhole } from './masking.ts';
 import { type ReadBack, readings, readThrough, spacesAsOne, textsIn } from './written.ts';
 
@@ -65,8 +65,44 @@ test('a value is known in each way a file writes it, one in another too: letter 
   assert.equal(readIn(`x="${deep}"`, 'Grz"olfin'), deep);
 });
 
+/** What the browser's own `RegExp.escape` and `CSS.escape` make of a text of these letters. */
+const patternOf = (s: string) =>
+  s.replace(/^[a-z\d]|[^\w.]/gi, (c) => `\\x${c.charCodeAt(0).toString(16)}`).replaceAll('.', '\\.');
+const selectorOf = (s: string) =>
+  s.replace(/^\d|[^\w\u0080-\uffff-]/g, (c) => (/\d/.test(c) ? `\\3${c} ` : `\\${c}`));
+
+test('a value is known as few write it: made into a pattern or a selector, in the address of an old page, in colours told as a text', () => {
+  const VALUE = '7jord&Vexq-ü€ 31';
+  addSecret(VALUE);
+  const old = encodeURIComponent(VALUE).replaceAll('%C3%BC', '%FC').replaceAll('%E2%82%AC', '%80');
+  const plain = VALUE.replace('€', 'e');
+  const ways = {
+    'an old address': [
+      old,
+      old.replace(/%../g, (c) => c.toLowerCase()),
+      old.replaceAll('%20', '+'),
+      encodeURIComponent(old),
+    ],
+    'a pattern': [patternOf(plain), JSON.stringify(patternOf(plain)).slice(1, -1)],
+    'a selector': [selectorOf(VALUE), JSON.stringify(selectorOf(VALUE)).slice(1, -1)],
+    colours: [VALUE.replace('Vex', '\\x1b[7mVex\\x1b[27m'), VALUE.replace('Vex', '\\u001b[7mVex\\u001b[27m')],
+    'colours themselves': [VALUE.replace('Vex', '\u001b[7mVex\u001b[27m')],
+  };
+  addSecret(plain);
+  for (const [way, all] of Object.entries(ways))
+    for (const written of all) {
+      assert.equal(maskText(`x: ${written}, y`), 'x: ******, y', `${way}: ${written}`);
+      // Whoever knows the hash alone reads a text without its colours (`ToldSecrets.maskIn`).
+      if (way === 'colours themselves') continue;
+      const read = readIn(`x: ${written}, y`, VALUE) || readIn(`x: ${written}, y`, plain);
+      assert.equal(read, written, `${way}, read back`);
+    }
+  const page = 'C:\\x41 y, \\37 up and \\x1b[7m, of %FC';
+  assert.equal(maskText(page), page, 'a text with none of it stays as it is written');
+});
+
 test('a text is read back only where something in it is written so, and a sign that stands for no letter stays', () => {
-  for (const text of ['plain words, 50% & more; a+b', '%zz %C3 %FF &nothing; &#99999999; \\Users \\', ''])
+  for (const text of ['plain words, 50% & more; a+b', '%zz %8 &nothing; &#99999999; \\Users \\', ''])
     assert.deepEqual([...readings(text)], [], text);
   // Of what is written over and over, some levels: a text cannot make it go on for as long as it is.
   const t0 = performance.now();

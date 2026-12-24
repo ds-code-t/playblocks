@@ -89,8 +89,13 @@ const NO_COPIES: Record<string, string[]> = {
   ],
   'search/ops.ts': ['${l.text.slice(0, 140)}`'],
   // How a secret begins, as it is told by hashes and looked for.
-  'records/told.ts': ['hashSecret(words.slice(0, n))', 'words.slice(0, LEAST_CUT)'],
-  'template/masking.ts': ['words.slice(0, LEAST_CUT)', 'begins(words.slice(0, n))'],
+  'records/told.ts': ['hashSecret(words.slice(0, n))', '#beginnings.has(words.slice(0, n))'],
+  'template/masking.ts': [
+    'words.slice(0, LEAST_CUT)',
+    'begins(words.slice(0, n))',
+    'letters.slice(0, LEAST_GROUP)',
+    'said.slice(0, LEAST_GROUP)',
+  ],
   // The most a page sends of an element, which is masked where it is kept, and cut short after.
   'workbench/ops.ts': ['a.value.slice(0, 5000)', 'v.slice(0, 5000)'],
   // What Chrome says of its own protocol, of a trace and of a page's styles; a certificate's number.

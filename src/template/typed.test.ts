@@ -5,7 +5,9 @@ import {
   begins,
   dropMasks,
   fieldsHold,
+  followAgain,
   followKnown,
+  forgetTyped,
   halfTyped,
   hearAgain,
   maskMap,
@@ -162,6 +164,41 @@ test('a known secret that an element writes letter by letter is followed, and on
   assert.equal(maskText('Sunshine all day'), '****** all day');
 });
 
+test('one that an element writes in groups letter by letter is followed too, in capitals, and by a test that knows it only later', () => {
+  const writes = (said: string, element: string) => {
+    for (let n = 1; n <= said.length; n++) followKnown(`Typing ${said.slice(0, n)}`, element);
+  };
+  addSecret('s7md4ss2xc9k');
+  writes('S7MD 4S', 'p');
+  assert.equal(maskText('Typing S7MD 4SS2 X'), 'Typing ******');
+  assert.equal(maskText('S7MD 4SS2, s7m'), '******, ******', 'as each writes it');
+  // One known only after the page wrote it is found in what the element said last.
+  writes('B4RW-9TQ2-HX', 'q');
+  writes('E6JN 3V', 'r');
+  followKnown('Done', 'r');
+  followAgain();
+  assert.equal(maskText('Typing B4RW-9T'), 'Typing B4RW-9T');
+  addSecret(['b4rw9tq2hx7m', 'e6jn3vkk8a']);
+  followAgain();
+  assert.equal(maskText('Typing B4RW-9T, E6JN 3'), 'Typing ******, ******');
+  // And one it said whole, for a moment.
+  followKnown('Yours: Y2PK 5FD7', 's');
+  addSecret('y2pk5fd7');
+  assert.equal(maskText('Y2PK 5FD7'), 'Y2PK 5FD7');
+  followAgain();
+  assert.equal(maskText('Y2PK 5FD7'), '******');
+  // What the pages of a test said goes with it.
+  followKnown('Yours: K8WD 2NV6', 's');
+  forgetTyped({});
+  addSecret('k8wd2nv6');
+  followAgain();
+  assert.equal(maskText('K8WD 2NV6'), 'K8WD 2NV6');
+  // Rows of a list, each an element of its own, say nothing of a secret that begins as they do.
+  addSecret('item-12345-x');
+  for (const n of ['1', '12', '123', '1234']) followKnown(`item ${n}`, `row ${n}`);
+  assert.equal(maskText('item 1234, item-12'), 'item 1234, item-12');
+});
+
 test('what a page says long after a secret was typed is followed while the test runs', async () => {
   addSecret('Jx9-later-on');
   await typed('Jx9-later-on', async (t) => t!.own([0]));
@@ -230,6 +267,11 @@ test('a secret of two lines is one as each of them parts it, and without its lin
   addSecret('Vqltzarn\nxumbrmwq 31');
   for (const said of ['Vqltzarn\nxumbrmwq 31', 'Vqltzarn xumbrmwq 31', 'Vqltzarnxumbrmwq 31'])
     assert.equal(maskText(`(${said})`), '(******)');
+  // A long line of it with a digit is one alone, as a log or a comparison shows it, and in groups; a word is not.
+  addSecret('first part\nTk4m-Xq9z-77\nlast part');
+  assert.equal(maskText('first part, + Tk4m-Xq9z-77'), 'first part, + ******');
+  pageSays(() => 'for TK4M XQ9Z 77');
+  assert.equal(maskText('for TK4M XQ9Z 77'), 'for ******');
 });
 
 test('a long secret that a page says again in groups is it in an address too, as that writes a space', async () => {

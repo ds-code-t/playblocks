@@ -8,6 +8,7 @@ import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/inde
 import {
   begins,
   cutWords,
+  followAgain,
   followKnown,
   hearAgain,
   maskPieces,
@@ -218,17 +219,23 @@ async function markInvestigation(ti: TestInfo): Promise<string[]> {
 }
 
 /**
- * What was typed in plain and kept secret by a later line may stand, up to some letter, in what was kept of the
- * pages meanwhile: that is heard again before anything the test's end writes is masked.
+ * What a test's pages said is heard again with the secrets it knows by now, before anything the test's end writes
+ * is masked. What was typed in plain and kept secret by a later line may stand there up to some letter; and a page
+ * may have said one in its own way in its address, in its console or between two looks alone, or letter by letter.
  */
-export const hearPagesAgain = (ti: TestInfo): void =>
+export function hearPagesAgain(ti: TestInfo): void {
+  const w = watches.get(ti);
   hearAgain(function* () {
     for (const e of eventsAfter(0).events)
       if (e.type === 'delta') for (const { t, ...said } of e.changes as { t: number }[]) yield [t, said];
       else if (e.kind === 'noticed') yield [e.at as number, e.msg];
-    for (const { at, ...row } of watches.get(ti)?.rows ?? []) yield [Date.parse(at), row];
+    for (const { at, ...row } of w?.rows ?? []) yield [Date.parse(at), row];
     yield* keptWords(ti);
   });
+  if (!w || maskStamp() === maskedThen.get(ti)) return;
+  followAgain();
+  w.hearAgain();
+}
 
 /** At the end of a test: attach the rows, and a diagnosis when it failed. */
 export async function finishWatch(ti: TestInfo): Promise<void> {

@@ -39,11 +39,31 @@ type Way = (bytes: Buffer) => { text: string; back: (text: string) => Buffer };
 
 const inUtf8: Way = (bytes) => ({ text: bytes.toString('utf8'), back: (text) => Buffer.from(text, 'utf8') });
 
-/** An alphabet of its own, as an older program writes one: each letter a byte. */
-const inBytes: Way = (bytes) => ({
-  text: bytes.toString('latin1'),
-  back: (text) => Buffer.from(text, 'latin1'),
-});
+/** The alphabets an older program writes in, each letter a byte: of Western Europe, Central Europe, Russia, Greece, Turkey and the Baltic. */
+const ALPHABETS = [
+  ...['windows-1252', 'windows-1250', 'windows-1251', 'koi8-r', 'ibm866'],
+  ...['windows-1253', 'windows-1254', 'windows-1257'],
+];
+/** Letters nobody writes in stand for the bytes an alphabet has none for. */
+const NOBODYS = 0xf700;
+
+/** One of them, which a text is read in and written back in. */
+const inAlphabet = (name: string): Way => {
+  const read = new TextDecoder(name);
+  const letters = Array.from({ length: 128 }, (_, i) => {
+    const letter = read.decode(Uint8Array.of(128 + i));
+    return letter === '\ufffd' ? String.fromCharCode(NOBODYS + i) : letter;
+  });
+  const byteOf = new Map(letters.map((letter, i) => [letter, String.fromCharCode(128 + i)]));
+  return (bytes) => ({
+    text: bytes.toString('latin1').replace(/[\x80-\xff]/g, (c) => letters[c.charCodeAt(0) - 128]),
+    back: (text) =>
+      Buffer.from(
+        text.replace(/[^\0-\x7f]/g, (c) => byteOf.get(c) ?? '?'),
+        'latin1',
+      ),
+  });
+};
 
 /** Two bytes a letter, the low one first or last; a last byte alone is half a letter. */
 const inPairs =
@@ -101,6 +121,20 @@ const inCutUtf8: Way = (bytes) => {
   };
 };
 
+/** What stands in no text of two bytes a letter: a sign no text is written with, half a letter, one there is none of. */
+const NO_LETTER = /[\0-\x06\x0e-\x1a\x1c-\x1f\x7f-\x9f]|[\p{Cs}\p{Co}\p{Cn}]/gu;
+/**
+ * In which order bytes are a text of two bytes a letter that nothing says so of: read in the other, or where
+ * they are none, one letter in six is no letter at all.
+ */
+function pairsIn(bytes: Buffer): Way[] {
+  const head = bytes.subarray(0, HEAD);
+  return [inPairs(false), inPairs(true)].filter((way) => {
+    const { text } = way(head);
+    return text.length > 1 && (text.match(NO_LETTER)?.length ?? 0) <= text.length / 25;
+  });
+}
+
 /** The ways bytes may be read as a text, none where they are no text. */
 function waysOf(bytes: Buffer, kind: string): Way[] {
   const zeros = bytes.includes(0);
@@ -109,9 +143,14 @@ function waysOf(bytes: Buffer, kind: string): Way[] {
   if (!saysText(bytes, kind)) {
     // A picture of one colour has hardly any of those, and a PDF says at which of its bytes each part stands.
     if (/^image\//.test(kind) || bytes.toString('latin1', 0, 5) === '%PDF-') return [];
-    if (!reads(bytes.subarray(0, HEAD)) || !reads(bytes)) return [];
+    if (!reads(bytes.subarray(0, HEAD))) return pairsIn(bytes);
+    if (!reads(bytes)) return [];
   }
-  return [inCutUtf8, ...(whole ? [] : [inBytes]), ...(zeros ? [inPairs(false), inPairs(true)] : [])];
+  return [
+    inCutUtf8,
+    ...(whole ? [] : ALPHABETS.map(inAlphabet)),
+    ...(zeros ? [inPairs(false), inPairs(true)] : []),
+  ];
 }
 
 /** Bytes with their text as `change` gives it, written as it was; undefined where they are no text or it stays. */
@@ -137,7 +176,7 @@ export function changedFile(file: string, change: (text: string) => string, kind
     } finally {
       closeSync(fd);
     }
-    if (head.includes(0) && !saysText(head, kind) && !reads(head)) return undefined;
+    if (head.includes(0) && !saysText(head, kind) && !reads(head) && !pairsIn(head).length) return undefined;
   }
   return changedText(readFileSync(file), change, kind);
 }

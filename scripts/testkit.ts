@@ -294,7 +294,7 @@ export function filesLeft(dir: string, root = dir): [string, string][] {
   const packed = (name: string, zip: Buffer) =>
     [...unzipEntries(zip, () => true)].map(([entry, data]): [string, string] => [
       `${name}!${entry}`,
-      data.toString('utf8'),
+      (entry.endsWith('.gz') ? gunzipSync(data) : data).toString('utf8'),
     ]);
   return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
     const p = join(dir, e.name);

@@ -40,10 +40,18 @@ const AMP = `${sign('&')}(?:(?:amp|${HASH}(?:38|[xX]26))${END})*`;
 const entity = (names: string, numbers: string) =>
   `${AMP}(?:${names && `${names}|`}${HASH}(?:${numbers}))${END}`;
 
+/** The letters past ASCII of the alphabet that a form of an old page writes an address in, each by its byte. */
+const OLD_LETTERS = new TextDecoder('windows-1252').decode(
+  Uint8Array.from({ length: 128 }, (_, i) => 128 + i),
+);
+/** The byte such an address has for a letter, 128 and more; less for one it has none for. */
+const oldByte = (c: string): number => 128 + (c < '\u0080' ? -1 : OLD_LETTERS.indexOf(c));
+
 /** What markup, JSON and an address write for any of these letters, and each as it is. */
 function written(letters: string[]): string {
   const code = (c: string) => c.codePointAt(0)!;
   const units = letters.map((c) => Array.from({ length: c.length }, (_, i) => hex(c.charCodeAt(i), 4)));
+  const old = letters.map(oldByte).filter((byte) => byte >= 128);
   return [
     entity(
       letters.flatMap((c) => NAMES[c] ?? []).join('|'),
@@ -51,6 +59,7 @@ function written(letters: string[]): string {
     ),
     `${SLASH}{1,2}u(?:${units.map((of) => of.join(`${SLASH}{1,2}u`)).join('|')})`,
     ...letters.map((c) => [...Buffer.from(c, 'utf8')].map((b) => `%(?:25)*${hex(b, 2)}`).join('')),
+    ...old.map((byte) => `%(?:25)*${hex(byte, 2)}`),
     ...letters.map(escapeRe),
   ].join('|');
 }
@@ -129,9 +138,18 @@ export function readAs(from: ReadBack, written: RegExp, as: (part: string) => st
 /** A text without what nobody sees in it (`seenLetters`), as one read back; undefined where it holds none. */
 export const asSeen = (said: ReadBack): ReadBack | undefined => readAs(said, UNSEEN_CHAR, () => '');
 
+/**
+ * What few write for a letter, each a sign with a `\` in front: a pattern and a selector made of a text by the
+ * browser's own means (`\x46`; `\ ` and `\37 `), and a colour's code that is told as a text, which is none.
+ */
+const RARE = String.raw`\\(?:x1b|u001b)\[[\d;]*m|\\(?:x[\da-f]{2}|3\d | )`;
+/** The same in a text, and a colour's code as a terminal is given it. */
+const RARE_HERE = new RegExp(String.raw`\u001b\[[\d;]*m|${RARE}`, 'gi');
 /** What an address, markup and a text in quotes write for a letter. */
-const WRITTEN =
-  /%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z]{2,14});|\\(?:u[\da-f]{4}|[nrtfv]|[^\w\s])|''/gi;
+const WRITTEN = new RegExp(
+  String.raw`%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}|%[89a-f][\da-f]|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z]{2,14});|${RARE}|\\(?:u[\da-f]{4}|[nrtfv]|[^\w\s])|(?<!\\)''`,
+  'gi',
+);
 const BREAKS: Record<string, string> = { n: '\n', r: '\r', t: '\t', f: '\f', v: '\v' };
 
 /** The letter a part of a text stands for; the part itself where it stands for none. */
@@ -140,7 +158,7 @@ function letterOf(part: string): string {
     try {
       return decodeURIComponent(part);
     } catch {
-      return part;
+      return part.length > 3 ? part : OLD_LETTERS[Number.parseInt(part.slice(1), 16) - 128];
     }
   }
   if (part.startsWith('&')) {
@@ -149,7 +167,9 @@ function letterOf(part: string): string {
     const code = Number.parseInt(n, x ? 16 : 10);
     return code <= 0x10ffff ? String.fromCodePoint(code) : part;
   }
+  if (part.endsWith('m')) return '';
   const c = part[1];
+  if (c === '3') return part[2];
   if (part.length > 2) return String.fromCharCode(Number.parseInt(part.slice(2), 16));
   return BREAKS[c] ?? (/\w/.test(c) ? part : c);
 }
@@ -169,17 +189,33 @@ export const withoutCutSign = ({ text, at }: ReadBack): ReadBack => ({
   at,
 });
 
+/**
+ * A text without what few write for a letter (`RARE`), and without colours; itself where it has nothing of it. A
+ * mask that knows its values looks for each letter as most write it, and in such a text once more.
+ */
+export function withoutRare(text: string): string {
+  if (text.search(RARE_HERE) < 0) return text;
+  // A text in quotes has two of each `\`.
+  return text.replace(/\\{2,8}(?=x[\da-f]{2}|u001b|3\d | )/gi, '\\').replace(RARE_HERE, letterOf);
+}
+
+/** The first bytes of a letter whose others a cut took, as an address writes them: by themselves each may be read as another letter. */
+const HALF_LETTER =
+  /%(?:[cd][\da-f]|e[\da-f](?:%[89ab][\da-f])?|f[0-7](?:%[89ab][\da-f]){0,2})(?:%[\da-f]?)?$/i;
+
 /** How deep one writing is read in another: JSON in JSON in an attribute, in quotes, is four. */
 const DEEPEST = 5;
 
 /**
  * A text as it was before it was written into an address, into markup or into quotes, and before that
  * into another of these, as long as something in it is written so. A value that looks written itself
- * (`50%41`) is read on too: it is looked for as the last of its own readings as well (`readThrough`).
+ * (`50%41`) is read on too: it is looked for as the last of its own readings as well (`readThrough`). `cut`: a
+ * letter that was cut in two at its end is none.
  */
-export function* readings(text: string): Generator<ReadBack> {
+export function* readings(text: string, cut = false): Generator<ReadBack> {
   let said: ReadBack | undefined = { text };
   for (let depth = 0; depth < DEEPEST; depth++) {
+    if (cut) said = { ...said, text: said.text.replace(HALF_LETTER, '') };
     said = readAs(said, WRITTEN, letterOf);
     if (!said) return;
     yield said;
@@ -190,17 +226,23 @@ export function* readings(text: string): Generator<ReadBack> {
 export const readThrough = (value: string): string =>
   ([...readings(value)].at(-1)?.text ?? value).replace(/\\+$/, '');
 
-/**
- * Any white space, a form's `+` and how a line begins where two texts are compared. Of one sign after the
- * other, not one of two: for that the engine keeps a place at each, and has room for some millions.
- */
-const SPACED = /[\s\u21b5\u21c6+]+(?:(?<=\n)-(?=\s)[\s\u21b5\u21c6+]+)*/g;
+/** Any white space and a form's `+`. */
+const SPACED = /[\s\u21b5\u21c6+]+/g;
+/** How a line begins where two texts are compared (`-`; the `+` is a form's too). */
+const LINE_MARK = /(?<=\n)-(?=\s)/g;
 
-/** A text with one space for all that parts its words, a form's `+` too: so a value of several words is looked for. */
-export const spacesAsOne = (said: ReadBack): ReadBack => readAs(said, SPACED, () => ' ') ?? said;
+/**
+ * A text with its white space read as something, how a line begins in a comparison first, by itself: of one sign
+ * after the other the engine has room for some millions, not of two.
+ */
+const spacesAs = (said: ReadBack, as: string): ReadBack =>
+  readAs({ ...said, text: said.text.replace(LINE_MARK, ' ') }, SPACED, () => as) ?? said;
+
+/** A text with one space for all that parts its words: so a value of several words is looked for. */
+export const spacesAsOne = (said: ReadBack): ReadBack => spacesAs(said, ' ');
 
 /** A text with nothing between its words: so a value is looked for whose words may touch (`mayTouch`). */
-export const spacesLeftOut = (said: ReadBack): ReadBack => readAs(said, SPACED, () => '') ?? said;
+export const spacesLeftOut = (said: ReadBack): ReadBack => spacesAs(said, '');
 
 /**
  * Where each text in quotes of a JSON text stands, its quotes with it. Looked for quote by quote: a pattern

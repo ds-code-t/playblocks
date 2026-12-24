@@ -34,11 +34,13 @@ import { toPosix } from './paths.ts';
  */
 export const RUN_KEY = 'PLAYBLOCKS_RUN_KEY';
 
+/** A value's hash, its quick sum in front: of thousands of words the hash is asked only where that is right. */
 export function hashSecret(value: string): string {
-  return createHmac('sha256', process.env[RUN_KEY] ?? '')
+  const hash = createHmac('sha256', process.env[RUN_KEY] ?? '')
     .update(value)
     .digest('hex')
     .slice(0, 24);
+  return `${quickOf(value, factorNow())} ${hash}`;
 }
 
 let factor: { key: string; by: number } | undefined;
@@ -50,6 +52,16 @@ function factorNow(): number {
     factor = { key, by: Number.parseInt(hash.slice(0, 8), 16) | 1 };
   }
   return factor.by;
+}
+
+/** As many marks as the low 16 bits of a sum say. */
+const LOW = 0xffff;
+
+/** The low end of a value's sum. */
+function quickOf(value: string, by: number): number {
+  let sum = 0;
+  for (let i = 0; i < value.length; i++) sum = (Math.imul(sum, by) + value.charCodeAt(i)) | 0;
+  return sum & LOW;
 }
 
 /** Of how many letters of a value the first sum is: a text is looked through for that one alone. */
@@ -135,16 +147,44 @@ const COLOUR = /\u001b\[[\d;]*m/g;
 /** What parts a word: the signs of an address, the spaces it writes, and those and the `\` of a text in quotes. */
 const PARTS = /(\\+[nrtfv]?|%20|[&?#/:@+])/;
 
-/** As many marks as the low 16 bits of a sum say. */
-const LOW = 0xffff;
+/** Hashes (`hashSecret`), asked of a text only where one of them has its quick sum. */
+class Hashes {
+  readonly #all = new Set<string>();
+  readonly #quick = new Uint8Array(LOW + 1);
+  /** Read once for all: a hash is told under the run's own key. */
+  #by = 0;
+
+  get size(): number {
+    return this.#all.size;
+  }
+
+  clear(): void {
+    this.#all.clear();
+    this.#quick.fill(0);
+  }
+
+  /** Whether one of these is new. */
+  add(told: readonly string[]): boolean {
+    const had = this.#all.size;
+    if (told.length) this.#by = factorNow();
+    for (const hash of told) {
+      this.#all.add(hash);
+      this.#quick[Number.parseInt(hash, 10)] = 1;
+    }
+    return this.#all.size > had;
+  }
+
+  has(value: string): boolean {
+    return this.#quick[quickOf(value, this.#by)] === 1 && this.#all.has(hashSecret(value));
+  }
+}
 
 /** Values by their lengths, each with the quick sum of its letters. */
 class Sums {
   readonly #of = new Map<number, Set<number>>();
-  /** What each letter's place counts for in these sums. */
-  #by = 0;
   /** A mark for how each value begins, by the low end of its first sum: nearly every place of a text is told apart by it. */
   #marks = new Uint8Array(LOW + 1);
+  #by = 0;
 
   get empty(): boolean {
     return !this.#of.size;
@@ -156,7 +196,7 @@ class Sums {
   }
 
   add(told: ToldSum[]): void {
-    this.#by = factorNow();
+    if (told.length) this.#by = factorNow();
     for (const [n, sum, first] of told) {
       this.#of.set(n, (this.#of.get(n) ?? new Set()).add(sum));
       this.#marks[first & LOW] = 1;
@@ -237,10 +277,8 @@ export function partsAcross(
 
 /** The values a worker told of. */
 export class ToldSecrets {
-  readonly #hashes = new Set<string>();
-  readonly #beginnings = new Set<string>();
-  /** Which first letters were asked for, and whether a value has them: a text asks for the same ones many times. */
-  readonly #first = new Map<string, boolean>();
+  readonly #hashes = new Hashes();
+  readonly #beginnings = new Hashes();
   readonly #sums = new Sums();
   /** Those with white space in them, their words parted by one space each: a page may break one over lines. */
   readonly #spaced = new Sums();
@@ -264,7 +302,6 @@ export class ToldSecrets {
   clear(): void {
     this.#hashes.clear();
     this.#beginnings.clear();
-    this.#first.clear();
     this.#sums.clear();
     this.#spaced.clear();
     this.#touching.clear();
@@ -274,11 +311,8 @@ export class ToldSecrets {
 
   add(told: Partial<ToldValues>): void {
     const { hashes = [], sums = [], spaced = [], touching = [], beginnings = [], letters, apart = [] } = told;
-    if (hashes.some((h) => !this.#hashes.has(h)) || beginnings.some((h) => !this.#beginnings.has(h)))
-      this.#learned++;
-    for (const h of hashes) this.#hashes.add(h);
-    for (const h of beginnings) this.#beginnings.add(h);
-    if (beginnings.length) this.#first.clear();
+    const more = [this.#hashes.add(hashes), this.#beginnings.add(beginnings)];
+    if (more.includes(true)) this.#learned++;
     this.#sums.add(sums);
     this.#spaced.add(spaced);
     this.#touching.add(touching);
@@ -287,20 +321,14 @@ export class ToldSecrets {
   }
 
   has(value: string): boolean {
-    return this.#hashes.has(hashSecret(value));
+    return this.#hashes.has(value);
   }
 
   /** Whether one of the values begins so, or is this. */
   begins(words: string): boolean {
     if (words.length < LEAST_CUT) return false;
-    const told = (n: number) => this.#beginnings.has(hashSecret(words.slice(0, n)));
-    const first = words.slice(0, LEAST_CUT);
-    let known = this.#first.get(first);
-    if (known === undefined) {
-      if (this.#first.size > 10_000) this.#first.clear();
-      this.#first.set(first, (known = told(LEAST_CUT)));
-    }
-    return known && told(BEGINNINGS.findLast((n) => n <= words.length)!);
+    const told = (n: number) => this.#beginnings.has(words.slice(0, n));
+    return told(LEAST_CUT) && told(BEGINNINGS.findLast((n) => n <= words.length)!);
   }
 
   /**
@@ -322,10 +350,9 @@ export class ToldSecrets {
    */
   #inColours(text: string, mask: (text: string) => string): string {
     const out = mask(text);
-    if (!out.includes('\u001b')) return out;
-    const plain = out.replace(COLOUR, '');
-    const masked = mask(plain);
-    return masked === plain ? out : masked;
+    if (!text.includes('\u001b')) return out;
+    const plain = mask(text.replace(COLOUR, ''));
+    return plain === out.replace(COLOUR, '') ? out : plain;
   }
 
   /** A text without the words and the beginnings of the values: each is masked where it stands whole by now. */
@@ -367,28 +394,36 @@ export class ToldSecrets {
   stretchesIn(text: string): [from: number, to: number][] {
     const has = (value: string) => this.has(value);
     const found: [from: number, to: number][] = [];
-    const add = (stretches: [from: number, to: number][], at?: Int32Array) => {
-      for (const [from, to] of stretches) found.push(at ? [at[from], at[to]] : [from, to]);
+    /** What was found where: read on, a value that ends with a `'` takes the quote behind it for its own. */
+    const known = new Set<string>();
+    const add = (stretches: [from: number, to: number][], { text: said, at }: ReadBack) => {
+      for (const [from, to] of stretches) {
+        const start = at ? at[from] : from;
+        const value = `${start} ${said.slice(from, to)}`;
+        if (known.has(value)) continue;
+        known.add(value);
+        found.push([start, at ? at[to] : to]);
+      }
     };
     const look = (said: ReadBack) => {
-      add(this.#sums.foundIn(said.text, has), said.at);
+      add(this.#sums.foundIn(said.text, has), said);
       if (!this.#spaced.empty) {
         const one = spacesAsOne(said);
-        add(this.#spaced.foundIn(one.text, has), one.at);
+        add(this.#spaced.foundIn(one.text, has), one);
       }
       if (this.#touching.empty) return;
       const { text: close, at } = spacesLeftOut({ text: said.text });
       // What stands after the last letter is no part of it.
       for (const [from, to] of this.#touching.foundIn(close, has))
-        add([at ? [at[from], at[to - 1] + 1] : [from, to]], said.at);
+        add([at ? [at[from], at[to - 1] + 1] : [from, to]], said);
     };
     for (const said of [{ text }, ...readings(text)]) {
       look(said);
       const seen = asSeen(said);
       if (seen) look(seen);
-      add(this.#letters?.apartIn(said.text) ?? [], said.at);
+      add(this.#letters?.apartIn(said.text) ?? [], said);
       for (const { from, to, said: unpacked } of packedIn(said.text))
-        if (this.stretchesIn(unpacked).length) add([[from, to]], said.at);
+        if (this.stretchesIn(unpacked).length) add([[from, to]], said);
     }
     return found;
   }
