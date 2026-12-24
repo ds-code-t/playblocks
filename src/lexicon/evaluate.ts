@@ -11,7 +11,15 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError, withArticle } from '../registry/index.ts';
-import { between, compare, type CompareOptions, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
+import {
+  asksPart,
+  between,
+  compare,
+  type CompareOptions,
+  comparesValues,
+  kindsHeld,
+  ORDER_WORDS,
+} from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
 import { standsFor } from './kept.ts';
 import { plus } from './adding.ts';
@@ -57,6 +65,17 @@ interface Sides {
   several?: boolean;
 }
 
+/**
+ * Those found by a word that looks into a text, for each of what it is held against (`wants`), and `all` of them in
+ * order; undefined for an empty text, which every one says. `innermost`: of several that stand one in another
+ * they are the innermost alone, so any other is asked by what it is called.
+ */
+type Saying<N> = (
+  word: string,
+  wants: unknown[],
+  adverb?: string,
+) => Promise<{ all: N[]; each: ((n: N) => boolean)[]; innermost?: boolean } | undefined>;
+
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
@@ -86,6 +105,18 @@ export interface Adapter<N> {
    * one. `now`: none of one that something has to be opened for, since nobody reads it yet.
    */
   words?(n: N, type?: string, now?: boolean): string[];
+  /**
+   * How the elements of a type are found by their words, as a line that says no more of them does: by all they
+   * are called and say. Undefined where that finds none by itself: of a type whose innermost is meant (`nests`),
+   * which hangs on all that is said of it, but where the thing is found by them `first` (of those that are so,
+   * where that is said). Each is then asked by what it is `called`.
+   */
+  saying?(
+    type: string | undefined,
+    opts: { within?: N; by?: Thing; query?: string; first?: true | ((n: N) => Promise<boolean>) },
+  ): Saying<N> | undefined;
+  /** Each way an element is called or read, which a filter on its words looks through; `type`: of the one it is found by. */
+  called?(n: N, type?: string): string[];
   /**
    * What a thing that is there no more said last, where something kept it (the browser's own dialog, for `the
    * Dialog`): a claim of what the thing says is asked of that where there is none.
@@ -189,6 +220,9 @@ interface Lost {
   /** The others of the list decide it, whatever those that are not there would say. */
   decided?: boolean;
 }
+
+/** Whether what a filter holds a thing's words against is so of one; `lost` hears what that is held against and is not there. */
+type Asks<N> = (n: N, lost?: Lost) => Promise<boolean>;
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -420,8 +454,12 @@ function ofHolding(f: Filter | Claim): f is Extract<Filter, { kind: 'couple' }> 
 function innerFilters(c: Claim): Filter[] | undefined {
   const all = c.kind === 'all' && !c.not ? c.items : [c];
   const filters = all.filter((x): x is Filter & Claim => !['exists', 'same', 'all', 'any'].includes(x.kind));
-  return filters.length === all.length && all.some((x) => ofWords(x) || ofHolding(x)) ? filters : undefined;
+  if (filters.length !== all.length || !all.some((x) => ofWords(x) || ofHolding(x))) return undefined;
+  return filters.map((f) => (ofWords(f) ? { ...f, held: true as const } : f));
 }
+
+/** A filter made of a claim: it asks what a thing holds, and not also what it is called (`innerFilters`). */
+const ofClaim = (f: object): boolean => 'held' in f;
 
 /** What a value is held against by its words: a written one, a list, or a kept thing's as it was kept. */
 const readsWords = (o: Operand | Fixed<unknown>): boolean =>
@@ -443,6 +481,13 @@ const ofSaying = (c: Claim): boolean =>
 /** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
 const filtersRead = (th: Thing): string | undefined =>
   th.readAfter || isCount(th.vtype) ? undefined : th.vtype;
+
+/** Whether a filter's words are held against values alone, or one kind of value: what is asked of a thing in one go. */
+const isAskable = (o: Operand | Fixed<unknown>): boolean =>
+  o.kind === 'list' ? !hasKind(o) && o.items.every(isValue) : o.kind !== 'fixed' && isValue(o);
+
+/** Whether a word looks into the words of a thing, for a text, a pattern or a kind of value in them. */
+const looksInWords = (word: string): boolean => !!TEXT_WORDS[word] && asksPart(word);
 
 const NAME = memberRead('name');
 /**
@@ -1203,6 +1248,10 @@ export class Evaluator<N> {
     const whole = scope === undefined ? await this.a.whole?.(th) : undefined;
     if (whole)
       return this.saysNow(th, now) ? whole.filter((n) => this.a.words!(n, th.type, true).length) : whole;
+    // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
+    // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
+    // of the thing read as that type, or of the part named.
+    const typed = filtersRead(th);
     let set: N[];
     let filters = th.filters;
     // Data elements are found inside the value an `in` or `of` names (`the Data Row in
@@ -1264,8 +1313,27 @@ export class Evaluator<N> {
           }
         return all;
       };
-      const said = th.among ? undefined : await this.saidOf({ ...th, filters }, scope, now);
-      set = th.among ? await this.named(th.among, scope) : await find(said?.so);
+      const first =
+        th.among || th.pick !== undefined || called.name || typed
+          ? -1
+          : filters.findIndex((f) => ofWords(f) && looksInWords(f.word));
+      const f = filters[first] as Extract<Filter, { kind: 'couple' }> | undefined;
+      const rest = f && !now ? await this.saidOf({ ...th, filters }, scope, now, f) : undefined;
+      const asked =
+        f && isAskable(f.object) && !(now && this.a.nests?.(th.type))
+          ? await this.wordsAsked(f.word, f.object, th, { scope, first: rest?.so ?? true })
+          : undefined;
+      // Those `rest` asked of each are asked, but where none could be compared, which is said below.
+      if (asked?.all) {
+        const done = rest && (asked.all.length || !rest.off());
+        filters = filters.filter((x) => x !== f && !(done && ofWords(x)));
+      }
+      const said = th.among || asked?.all ? undefined : await this.saidOf({ ...th, filters }, scope, now);
+      set = th.among
+        ? await this.named(th.among, scope)
+        : asked?.all
+          ? await this.keep(asked.all, (n) => asked.ask(n))
+          : await find(said?.so);
       if (said && (set.length || !said.off())) filters = filters.filter((f) => !ofWords(f));
       // Why none could be compared is told of those no other of the type is in.
       else if (said) set = await find();
@@ -1273,12 +1341,10 @@ export class Evaluator<N> {
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
-    // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
-    // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
-    // of the thing read as that type, or of the part named.
-    const typed = filtersRead(th);
     for (const written of filters) {
-      const f = set.length > 1 ? await this.foundOnce(written, scope) : written;
+      if (!set.length) break;
+      const once = set.length > 1 ? await this.foundOnce(written, scope) : written;
+      const f = typed ? once : await this.byWords(once, th, scope);
       set =
         (await this.standing(set, f, th.type)) ??
         (await this.keep(set, async (n) =>
@@ -1306,17 +1372,25 @@ export class Evaluator<N> {
    * What a line says of the words of a thing that stands in others of its type, of its states and of a kept
    * thing in it, as one question asked of each element: of those it holds for, the innermost is the one
    * meant. Undefined where none of it is said, or the type's elements are each a thing of their own. `off`:
-   * whether the words of one could not be compared. `now`: of those that show (`saysNow`).
+   * whether the words of one could not be compared. `now`: of those that show (`saysNow`). `first`: a filter
+   * the finder asks of each itself, which is left out here.
    */
   async saidOf(
     th: Thing,
     scope?: N,
     now = false,
+    first?: Filter,
   ): Promise<{ so: (n: N) => Promise<boolean>; off: () => boolean } | undefined> {
-    const words = th.filters.filter(ofWords);
+    const words = th.filters.filter((f) => f !== first && ofWords(f)) as Extract<
+      Filter,
+      { kind: 'couple' }
+    >[];
     const kept = th.filters.filter((f) => ofHolding(f) && f.object.kind !== 'thing');
     const typed = filtersRead(th);
-    if (!(words.length || kept.length) || readsMember(typed) || !this.a.nests?.(th.type)) return undefined;
+    /** Of what a step's own words look through, what it is called is a part. */
+    const names = words.map((f) => !typed && !ofClaim(f) && looksInWords(f.word));
+    if (!(first || words.length || kept.length) || readsMember(typed) || !this.a.nests?.(th.type))
+      return undefined;
     const lost: Lost = {};
     const asks = await Promise.all(words.map((f) => this.asked(f.word, f.object, scope, th.type, lost)));
     if (lost.thing) this.lostIn ??= lost.thing;
@@ -1327,9 +1401,10 @@ export class Evaluator<N> {
     const so = async (n: N): Promise<boolean> => {
       const ways = this.a.words?.(n, th.type, shows) ?? [await this.a.text(n)];
       if (shows && !ways.length) return false;
-      for (const ask of asks) {
+      const called = names.some(Boolean) ? (this.a.called?.(n, th.type) ?? ways) : ways;
+      for (const [i, ask] of asks.entries()) {
         let held = false;
-        for (const way of ways) {
+        for (const way of names[i] ? called : ways) {
           const r: boolean | PbError =
             held || (await this.tryHolds(way, async (w) => ask(typed ? readAs(w, typed) : w)));
           held = r === true;
@@ -1342,6 +1417,106 @@ export class Evaluator<N> {
       return true;
     };
     return { so, off: () => off };
+  }
+
+  /** What a filter's words were made ready to be asked by (`byWords`), by what they are held against. */
+  #asks = new WeakMap<object, Asks<N>>();
+
+  /**
+   * A filter whose words are asked of all that a thing is called and says, as the finder finds it by them: a
+   * line that names it so finds the same ones, whatever else it asks. What they are held against is read once.
+   */
+  private async byWords(f: Filter, th: Thing, scope?: N): Promise<Filter> {
+    if (f.kind === 'any') {
+      const items: Filter[] = [];
+      for (const x of f.items) items.push(await this.byWords(x, th, scope));
+      return { ...f, items };
+    }
+    if (f.kind !== 'couple' || f.and || !looksInWords(f.word)) return f;
+    const how = this.compareOpts(f.object, th.type);
+    const ready = async <T extends Operand>(object: T): Promise<T> => {
+      if (!isAskable(object)) return object;
+      const own = { ...object };
+      this.#asks.set(own, (await this.wordsAsked(f.word, object, th, { scope, how }))!.ask);
+      return own;
+    };
+    const { object } = f;
+    if (object.kind !== 'list' || isAskable(object)) return { ...f, object: await ready(object) };
+    const items: Operand[] = [];
+    for (const x of object.items) items.push(await ready(x));
+    return { ...f, object: { ...object, items } };
+  }
+
+  /**
+   * What a word that looks into a thing's words asks of each: which the finder finds by it (`saying`, every one
+   * of them `all`), or, where it finds none by itself, whether one of the ways the thing is `called` says it.
+   * `first`: the thing is found by it, so of those one in another the innermost is; of those that are so. Then
+   * it is undefined, and nothing is read, where the finder finds none by it.
+   */
+  private async wordsAsked(
+    word: string,
+    object: Operand,
+    th: Thing,
+    {
+      scope,
+      how = this.compareOpts(object, th.type),
+      first,
+    }: { scope?: N; how?: CompareOptions; first?: true | ((n: N) => Promise<boolean>) },
+  ): Promise<{ all?: N[]; ask: Asks<N> } | undefined> {
+    const kind = object.kind === 'value' && object.quote === 'kind' ? object : undefined;
+    const ways = (kind ? [] : (th.oneOf ?? [th.type])).map((type) =>
+      this.a.saying?.(type, {
+        by: th,
+        ...(th.query ? { query: th.query } : {}),
+        ...(scope !== undefined ? { within: scope } : {}),
+        ...(first ? { first } : {}),
+      }),
+    );
+    const finds = ways.filter((x) => !!x);
+    const findable = finds.length > 0 && finds.length === ways.length;
+    if (first && !findable) return undefined;
+    const by = word === 'with' ? 'contains' : word;
+    const lost: Lost = {};
+    const wants = kind ? [] : await this.wants(by, object, scope, lost);
+    if (lost.thing) this.lostIn ??= lost.thing;
+    const sets: NonNullable<Awaited<ReturnType<Saying<N>>>>[] = [];
+    for (const find of findable ? finds : []) {
+      const got = await find(by, wants, how.adverb);
+      if (got) sets.push(got);
+    }
+    const told = findable && sets.length === finds.length;
+    const whole = told && !sets.some((x) => x.innermost);
+    // One that cannot be compared one way may be the other; where none holds, why it cannot is told.
+    const oneWay = async (n: N, test: (way: unknown) => boolean | Promise<boolean>): Promise<boolean> => {
+      let off: PbError | undefined;
+      for (const way of this.a.called?.(n, th.among ? undefined : (th.type ?? 'Element')) ?? [
+        await this.holds(n, word, th.type),
+      ]) {
+        const r = await this.tryHolds(way, async (w) => test(w));
+        if (r === true) return true;
+        if (typeof r !== 'boolean') off ??= r;
+      }
+      if (off) throw off;
+      return false;
+    };
+    const ask = async (n: N, gone: Lost = {}): Promise<boolean> => {
+      if (kind)
+        return oneWay(n, async (way) => (await this.kindResults(by, way, kind, how, scope)).some(Boolean));
+      const results: boolean[] = [];
+      for (const [i, want] of wants.entries())
+        results.push(
+          (told && this.answer(() => sets.some((x) => x.each[i]!(n)))) ||
+            (!whole && (await oneWay(n, (way) => this.answer(() => compare(by, way, want, how))))),
+        );
+      Object.assign(gone, lost);
+      return this.objectHolds(object, results, gone);
+    };
+    if (!told) return { ask };
+    const all = sets[0]!.all.slice();
+    // What two of several types find alike is found once.
+    for (const { all: more } of sets.slice(1))
+      for (const n of more) if (!sets[0]!.each.some((has) => has(n))) all.push(n);
+    return { all, ask };
   }
 
   /** What a comparing word asks of a text, what it is held against read once for all that are asked. */
@@ -1755,7 +1930,9 @@ export class Evaluator<N> {
     type?: string,
     lost?: Lost,
   ): Promise<boolean> {
-    if (object.kind === 'list' && object.items.some((x) => x.kind !== 'value')) {
+    const ask = this.#asks.get(object);
+    if (ask) return ask(n, lost);
+    if (object.kind === 'list' && object.items.some((x) => x.kind !== 'value' || this.#asks.has(x))) {
       const parts = await Promise.all(
         object.items.map(async (x) => {
           const gone: Lost = {};

@@ -36,6 +36,7 @@ import {
   placesThing,
   readsMember,
   type Operand,
+  type Thing,
   type Value,
   standsFor,
   withData,
@@ -55,6 +56,7 @@ import {
   type SNode,
   thingQuery,
   tickedPartly,
+  waysCalled,
   wordsIn,
 } from '../snapshot/index.ts';
 import {
@@ -151,6 +153,30 @@ function inFrameOf(n: PageNode, o: PageNode): SNode | undefined {
 const CONTROL =
   'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
 
+/** Every element of a type, as the finder is asked for them: where the thing (`by`) says, or all over the place; by a named selector too. */
+const everyOf = ({ type, by, named }: { type?: string; by?: Thing; named?: string }): Description => ({
+  ...(type ? { category: type } : {}),
+  // A name no type has goes through Custom *.
+  ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
+  exact: true,
+  states: [],
+  context: [],
+  every: true,
+  // Found by a named selector (under the hood).
+  ...(named ? { selector: named.replace(/^@/, '') } : {}),
+  ...(!by || thingSaysWhere(by) ? { everywhere: true } : {}),
+});
+
+/** Elements of one frame in the order a step counts them. */
+const inOrder = (nodes: PageNode[]): PageNode[] => {
+  const { snap } = nodes[0] ?? {};
+  if (!snap) return nodes;
+  const all = nodes.map((n) => n.node);
+  const sorted =
+    snap.file.kind === 'desktop' ? snap.readingOrder(all) : all.sort((a, b) => a.order - b.order);
+  return sorted.map((node) => ({ snap, node }));
+};
+
 function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   /** The words of an element: what is typed or chosen in a field, else its text. */
   const words = (n: PageNode) => String(seenOf(n.snap, n.node).holds('contains') ?? '');
@@ -169,6 +195,50 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     words(n, type, now) {
       if (now && !showsNow(n.node)) return [];
       return [words(n), ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : [])];
+    },
+    called: (n, type) =>
+      getCategory(type ?? '')?.textOnly
+        ? [words(n), ...wordsIn(n.snap, n.node)]
+        : waysCalled(n.snap, n.node, type),
+    saying(type, { within, by, query: named, first }) {
+      const cat = getCategory(type ?? '');
+      // A Text is told by each way its words are read.
+      if (cat?.textOnly || (nests(cat) && !first && !cat?.routes?.length)) return undefined;
+      return async (word, wants, adverb) => {
+        const each: Set<string>[] = [];
+        const all = new Map<string, PageNode>();
+        for (const want of wants) {
+          // What is not there is no part of anything.
+          if (want === undefined || want === null) {
+            each.push(new Set());
+            continue;
+          }
+          const pattern = want instanceof RegExp ? want : undefined;
+          const text = pattern ? pattern.source : textOf(want);
+          // Every text holds an empty one, which finds nothing by itself.
+          if (!text.trim()) return undefined;
+          const found = await deps.find(
+            {
+              ...everyOf({ type, by, named }),
+              text,
+              ...(pattern ? { pattern } : {}),
+              exact: false,
+              ...(word === 'starts with' || word === 'ends with' ? { match: word } : {}),
+              ...(adverb ? { adverb } : {}),
+              profiles: profilesInForce(),
+            },
+            within,
+            typeof first === 'function' ? first : undefined,
+          );
+          for (const n of found) all.set(n.node.ref, n);
+          each.push(new Set(found.map((n) => n.node.ref)));
+        }
+        return {
+          ...(nests(cat) && !first ? { innermost: true } : {}),
+          all: each.length > 1 ? inOrder([...all.values()]) : [...all.values()],
+          each: each.map((refs) => (n) => refs.has(n.node.ref)),
+        };
+      };
     },
     async find(typed, { name, within, how, query: named, so, by }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
@@ -198,9 +268,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       if (name && anchored === undefined && words === undefined)
         throw foundNothing(name, `the name of the ${typed ?? 'element'}`, whyNothing(name.text));
       const d: Description = {
-        ...(typed ? { category: typed } : {}),
-        // A name no type has goes through Custom *.
-        ...(typed && !getCategory(typed) && customCategory(typed) ? { custom: true } : {}),
+        ...everyOf({ type: typed, by, named }),
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(words ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
@@ -208,12 +276,6 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         ...(name?.modifier ? { adverb: name.modifier } : {}),
         ...(how ? { profiles: profilesInForce() } : {}),
         exact: !loose,
-        states: [],
-        context: [],
-        every: true,
-        // Found by a named selector (under the hood).
-        ...(named ? { selector: named.replace(/^@/, '') } : {}),
-        ...(!by || thingSaysWhere(by) ? { everywhere: true } : {}),
       };
       // A type called by its column header (a Cell) is named from outside
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in

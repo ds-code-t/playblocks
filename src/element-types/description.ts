@@ -43,6 +43,8 @@ export interface Description {
    * `starting with "x"`), or a written pattern matching the whole name.
    */
   match?: 'is' | 'equals' | 'starts with' | 'ends with' | 'regex';
+  /** A written pattern that its words are compared with by the comparing word, where `text` only says how it is written. */
+  pattern?: RegExp;
   /**
    * The text is the identifier (what the type is found by) even though it is not the exact name:
    * `with the identifier containing "Case"`. Without this, text that is not
@@ -151,5 +153,5 @@ function testOf(d: Description): (words: unknown) => boolean {
   const word = d.match ?? (d.exact ? 'equals' : 'contains');
   if (!compares(d)) return (words) => textMatches(words, d.text, d.adverb, word);
   const how = { adverb: d.adverb, at: { type: d.category, profiles: d.profiles } };
-  return (words) => compare(word, words, d.text, how);
+  return (words) => compare(word, words, d.pattern ?? d.text, how);
 }

@@ -8,6 +8,7 @@ import {
   customCategory,
   getCategory,
   namedApart,
+  roleNamedApart,
   hasProjectCategory,
   nests,
   thingReader,
@@ -109,29 +110,50 @@ export function toMatch(n: SNode): Match {
 const _lc = (s: string) => s.toLowerCase();
 const normText = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
-function nodeTextMatches(n: SNode, d: Description, snap?: Snapshot, held = false): boolean {
+/** Whether a comparing word looks through a thing's words with no part named (`containing "x"`), and none in front of its type calls it so. */
+const looksThrough = (d: Description): boolean => d.text !== undefined && !d.exact && !d.byName;
+
+/**
+ * What a node is called and says, that a comparing word is asked of: its name, label, text and value, and what a
+ * list drawn by the page says while nothing is chosen. `held`: of one whose type holds a value of its own that
+ * value alone, since only the words in front of such a type read what it is called.
+ */
+function fieldsOf(n: SNode, snap?: Snapshot, held = false): string[] {
   const value = snap?.writtenValue(n) ?? n.value ?? '';
-  // On a type whose elements hold a value of their own, a comparison word with no part named reads
-  // what the element holds; only the words in front of the type read what it is called.
-  const fields = held
-    ? [value || n.text]
-    : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
-  return fields.some(wordsFit(d)) || (!held && !!snap && readSo(snap, n, d));
+  return held ? [value || n.text] : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
 }
+
+/** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
+const nodeTextMatches = (n: SNode, d: Description, snap?: Snapshot, held = false): boolean =>
+  fieldsOf(n, snap, held).some(wordsFit(d)) || (!held && !!snap && readSo(snap, n, d));
 
 /**
  * Whether what a person reads as an element's label, or on a control that its own words call, however a step writes
  * it, is the words of a description: without those in it that nobody sees (`Mail 4`, less its `unread messages`).
  */
-const readSo = (snap: Snapshot, n: SNode, d: Description): boolean =>
-  [
-    ...labelReadings(snap, n),
-    ...(n.el.firstElementChild && INTERACTIVE.has(n.role) && NAME_FROM_CONTENT.has(n.role)
-      ? readings(snap, n.el)
-      : []),
-  ].some(wordsFit(d));
+const readSo = (snap: Snapshot, n: SNode, d: Description): boolean => readOn(snap, n).some(wordsFit(d));
+const readOn = (snap: Snapshot, n: SNode): string[] => [
+  ...labelReadings(snap, n),
+  ...(n.el.firstElementChild && INTERACTIVE.has(n.role) && NAME_FROM_CONTENT.has(n.role)
+    ? readings(snap, n.el)
+    : []),
+];
 
+/**
+ * Each way an element is called or read, for what looks through its words with no type that finds it by them: the
+ * innermost of several (an Element), one found before (`it`), and what is asked of them is no text (a number in
+ * them). They are the words the finder goes by, less what nobody sees there. With no type, whether it holds a
+ * value of its own is told by its role.
+ */
+export function waysCalled(snap: Snapshot, n: SNode, type?: string): string[] {
+  const cat = type === undefined ? undefined : getCategory(type);
+  const held = type === undefined ? roleNamedApart(n.role) : namedApart(cat);
+  if (held) return fieldsOf(n, snap, true);
+  const all = [...new Set([...fieldsOf(n, snap), ...readOn(snap, n)])];
+  if (n.level === 'hidden') return all;
+  const called = { exact: false, states: [], context: [] };
+  return all.filter((text) => !text || shownOk(snap, n, { ...called, text }, cat));
+}
 /**
  * Whether a node shows a state: what a type, a profile or the project says of it here (`own`, a
  * selector or a query), else the state's snapshot rule in the state table. `not <state>` holds
@@ -502,6 +524,8 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
   if (readSo(snap, n, d)) return true;
+  // What stands in a field is seen there, and is no name of it.
+  if (looksThrough(d) && wordsFit(d)(fieldWords(n, snap.writtenValue(n)) ?? '')) return true;
   const shown = n.el.getAttribute('data-pb-shown');
   // What a drop-down the page draws shows as chosen, or says while nothing is.
   if (n.list && [n.list.chosen, n.list.prompt ?? ''].some(wordsFit(d))) return true;
@@ -647,7 +671,7 @@ export function matchDescription(
     const { text: _t, match: _m, adverb: _a, byName: _b, ...rest } = d;
     d = { ...rest, exact: true };
   }
-  const readsHeld = d.text !== undefined && !d.exact && !d.byName && namedApart(cat);
+  const readsHeld = looksThrough(d) && namedApart(cat);
   const fromQuery = cat?.query
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
     : undefined;
@@ -772,6 +796,14 @@ export function matchDescription(
       (n) => inPool.has(n) && (d.text === undefined || nodeTextMatches(n, d, snap, readsHeld)) && fits(n),
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
+  }
+  // Words in front of a type told by its look call one by them; those a comparing word looks for are of one that
+  // looks so (`the Delete Button containing "Save"` is no Save button).
+  if (cat?.look && looksThrough(d) && list.length) {
+    const bare = { ...d, text: undefined, match: undefined, pattern: undefined, so: undefined };
+    const look = { ...bare, exact: true, every: true, ordinal: undefined, states: [], context: [] };
+    const looks = new Set(matchDescription(snap, look, pool, ctxPool, human));
+    list = list.filter((n) => looks.has(n));
   }
   if (cat?.wordless) list = list.filter((n) => !hasWords(n.el));
   // The list a drop-down opens is its own, not one more drop-down.
@@ -1348,23 +1380,21 @@ export function cutName(snap: Snapshot, q: Query, sure = false): string | undefi
   return undefined;
 }
 
-/** The thing a query asks for by itself, and what it is looked for in, where it says so. */
+/** The thing a query asks for by itself, and what it is looked for in, where it says so: worked out when it is asked for. */
 function askedFor(
   snap: Snapshot,
   q: Query,
-  place?: SNode[],
-): { d: Description; place?: SNode[] } | undefined {
+  place?: () => SNode[],
+): { d: Description; place?: () => SNode[] } | undefined {
   if (typeof q === 'string') return undefined;
   if (q.op === 'operand')
     return q.thing ? { d: q.thing as Description, ...(place ? { place } : {}) } : undefined;
   if (q.op === 'and') return askedFor(snap, q.args[0]!, place);
   if (q.op !== 'within') return undefined;
-  const round = query(snap, q.scope, { mode: 'full' }).map((m) => snap.node(m.ref).el);
-  return askedFor(
-    snap,
-    q.inner,
-    (place ?? snap.nodes).filter((n) => round.some((e) => e !== n.el && e.contains(n.el))),
-  );
+  return askedFor(snap, q.inner, () => {
+    const round = query(snap, q.scope, { mode: 'full' }).map((m) => snap.node(m.ref).el);
+    return (place?.() ?? snap.nodes).filter((n) => round.some((e) => e !== n.el && e.contains(n.el)));
+  });
 }
 
 /**
@@ -1376,8 +1406,9 @@ export function unmarkedRow(
   q: Query,
   mode: QueryMode = 'human',
 ): { said: string; possibleCause: string; candidates: string[] } | undefined {
-  const { d, place } = askedFor(snap, q) ?? {};
+  const { d, place: within } = askedFor(snap, q) ?? {};
   if (!d || !isRowByWords(d)) return undefined;
+  const place = within?.();
   const human = mode === 'human';
   const pool = place ? place.filter((n) => !human || n.level !== 'hidden') : [...snap.inView(mode)];
   if (anyRow(snap, d, pool, human)) return undefined;

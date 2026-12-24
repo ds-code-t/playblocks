@@ -1254,13 +1254,23 @@ export function holdsValue(cat: Pick<Category, 'value' | 'roles'> | undefined): 
 
 /**
  * Whether what a type is called is something other than what its elements hold: a Textbox is called
- * by its label and holds what is typed; a Cell is called by its column header and holds its text
- *. On such a type a comparison word with no part named reads what the
- * element holds, and only the text in front of the type (its identifier) reads what it is called.
+ * by its label and holds what is typed; a Cell, and one of a Column, is called by its column's header and
+ * holds its text. On such a type a comparison word with no part named reads what the element holds, and only the
+ * text in front of the type (its identifier) reads what it is called.
  */
-export function namedApart(cat: Pick<Category, 'value' | 'roles' | 'routes'> | undefined): boolean {
-  return holdsValue(cat) || !!cat?.routes?.includes('on it without a header');
+export function namedApart(
+  cat: Pick<Category, 'value' | 'roles' | 'routes' | 'columnOnly'> | undefined,
+): boolean {
+  return holdsValue(cat) || !!cat?.columnOnly || !!cat?.routes?.includes('on it without a header');
 }
+
+/** The same of an element by its role alone, where no type is said (`it`). */
+export const roleNamedApart = (role: string): boolean =>
+  VALUE_ROLES.has(role) ||
+  categoryNames().some((t) => {
+    const cat = getCategory(t);
+    return !!cat?.roles.includes(role) && namedApart(cat) && !holdsValue(cat);
+  });
 
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
 export function builtinCategory(name: string): Category | undefined {

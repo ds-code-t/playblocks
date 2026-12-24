@@ -186,6 +186,18 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     },
     nests: (type) => !isDataType(type) && !!inner.nests?.(type),
     words: inner.words && ((n, type, now) => (isData(n) ? [dataText(n)] : inner.words!(n, type, now))),
+    saying(type, opts) {
+      if (isDataType(type) || isData(opts.within)) return undefined;
+      const find = inner.saying?.(type, opts as { within?: N; first?: (n: N) => Promise<boolean> });
+      return (
+        find &&
+        (async (...asked) => {
+          const said = await find(...asked);
+          return said && { ...said, each: said.each.map((has) => (n) => !isData(n) && has(n)) };
+        })
+      );
+    },
+    called: inner.called && ((n, type) => (isData(n) ? [dataText(n)] : inner.called!(n, type))),
     async read(n, vtype, type) {
       if (isData(n)) {
         const m = readsMember(vtype)?.member;

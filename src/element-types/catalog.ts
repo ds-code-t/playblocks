@@ -141,6 +141,7 @@ export const CATALOG: Record<string, Category> = {
     tags: ['typeable', 'settable'],
     about: 'A box for several lines of text.',
     example: 'enter "Ring twice" into the "Notes" Textarea',
+    value: 'field',
     roles: [],
     css: 'textarea, [role="textbox"][aria-multiline="true"]',
     aliases: ['text area'],

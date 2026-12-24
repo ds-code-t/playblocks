@@ -118,6 +118,7 @@ export {
   thingQuery,
   unmarkedRow,
   useNameLists,
+  waysCalled,
   wordsIn,
 } from './query.ts';
 export {

@@ -44,6 +44,8 @@ interface WordsQuery {
   words?: string;
   /** Whether words are the ones meant, as the step's quotes and comparison word have it. */
   fits?: (words: string) => boolean;
+  /** They are to begin or end what is said: a piece of it that does says nothing of the whole. */
+  whole?: boolean;
   /** The type's routes, in order. */
   routes: string[];
   /** A CSS selector that holds every element of the type (a superset; isType decides). */
@@ -168,6 +170,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return all;
   };
   const ownWords = (el: Element) => norm(el.textContent);
+  /** What a piece of a line of words (a link, a mark) stands in; any other element is it. */
+  const lineOf = (el: Element): Element =>
+    el.matches(PIECE) && el.parentElement && !isType(el) ? lineOf(el.parentElement) : el;
   // A drawn "*" marks a required control and is left out of the words used for matching.
   const noStar = (t: string) => (/^\s*\*\s*$/.test(t) ? '' : t);
   const typed = (el: Element): Element | undefined => {
@@ -792,8 +797,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       const has = (r: string) => q.routes.includes(r) && (by !== 'label' || LABELS.includes(r));
       if (q.human && (by === 'text' || by === 'label') && !env.shown(h)) continue;
       const tag = by === 'text' || by === 'whole text' ? '' : ` (by ${by})`;
+      // A text that begins or ends as is asked may be a piece of the words it stands in.
+      const piece = q.whole && (by === 'text' || by === 'label');
+      if (piece && !same(ownWords(lineOf(h))) && !same(calledBy(ownWords(lineOf(h))))) continue;
       if (has('on it') || has('on it without a header')) {
         const on = typed(h);
+        if (on && piece && !same(ownWords(on))) continue;
         // Words of a table in it are that table's, a column's title among them.
         const table = has('on it') ? null : h.closest(TABLE);
         const inOther = !!on && !!table && on !== table && contains(on, table);
@@ -1331,6 +1340,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   if (css) cssRead(css);
   return {
     ...(d.text !== undefined ? { words: d.text, fits: asRead(d) } : {}),
+    ...(d.match === 'starts with' || d.match === 'ends with' ? { whole: true } : {}),
     routes: routes.filter((r) => o.pictures !== false || r !== 'picture'),
     sel: typeSelector(cat.roles, css),
     roles: cat.roles,
