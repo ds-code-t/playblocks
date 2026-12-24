@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
 started: 2026-12-23T18:45:15Z
 last seen: 2026-12-24T00:57:41Z
-inbox mark: 2026-12-23T22:24:29Z
+inbox mark: 2026-12-24T01:02:38Z
 
 ## Log
 - 2026-12-23T18:45:15Z started: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
