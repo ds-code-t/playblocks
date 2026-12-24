@@ -794,7 +794,6 @@ export function feedObserver(
   const elOf = new WeakMap<KeptEntry, Element>();
   const secretEls = new WeakSet<Element>();
   const shown = new WeakMap<Element, string>();
-  let lastEl: Element | undefined;
   const ROLE: Record<string, string> = {
     BUTTON: 'button',
     A: 'link',
@@ -830,6 +829,7 @@ export function feedObserver(
     }
     return other ? out : undefined;
   };
+  const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '');
   /** What an element read as when it was last noted on show, where its styles draw other letters. */
   const lastDrawn = new WeakMap<Element, string>();
   const visible = (el: Element) =>
@@ -898,27 +898,28 @@ export function feedObserver(
     if (now && was === undefined) add({ ...entry, kind: 'appear' });
     else if (now && was !== sig) {
       // Typing changes a field once per key: typing on into the same field within a second is one
-      // entry (the latest), so a typed word is not twenty entries and the cap lasts. A value that
-      // does not carry on from the last one (cleared, set to something else) is its own entry.
-      const last = log[log.length - 1];
-      const typingOn =
+      // entry (the latest), so a typed word is not twenty entries, the cap lasts, and nothing is kept of
+      // how a secret begins that only a later line tells of. What else changed meanwhile stands between
+      // (a count beside the field), so its last entry is looked for. A field may write signs of its own
+      // round the letters (`12/__`). A value that does not carry on from the last one (cleared, set to
+      // something else) is its own entry.
+      let at = log.length - 1;
+      if (entry.value === undefined || entry.value === '[redacted]') at = -1;
+      while (at >= 0 && entry.t - log[at].t < 1000 && elOf.get(log[at]) !== el) at--;
+      const last = log[at];
+      if (
         last?.kind === 'change' &&
-        lastEl === el &&
         entry.t - last.t < 1000 &&
         last.value !== undefined &&
-        entry.value !== undefined &&
-        entry.value !== '[redacted]' &&
-        entry.value.startsWith(last.value) &&
-        entry.text === last.text;
-      if (typingOn) {
-        const x: KeptEntry = { ...entry, kind: 'change' };
-        elOf.set(x, el);
-        log[log.length - 1] = x;
-      } else add({ ...entry, kind: 'change' });
+        (entry.value!.startsWith(last.value) ||
+          letters(entry.value!).startsWith(letters(last.value) || ' ')) &&
+        entry.text === last.text
+      )
+        log.splice(at, 1);
+      add({ ...entry, kind: 'change' });
     } else if (!now && was !== undefined) add({ ...entry, kind: 'hide' });
     if (now) shown.set(el, sig);
     else shown.delete(el);
-    lastEl = el;
     if (log.length > 2000) log.splice(0, log.length - 2000);
   };
   const doc = `${performance.timeOrigin}.${Math.random()}`;

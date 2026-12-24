@@ -2,7 +2,7 @@
 // short list. Playwright owns interception, so a step's own page.route still runs.
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { relative, join, resolve } from 'node:path';
-import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';
+import { defineOp, type OpContext, type OpDef, PbError, toldShort } from '../registry/index.ts';
 import { maskJson } from '../template/index.ts';
 import { sessionCdp } from './cdpsession.ts';
 import type { Session, SessionManager } from './sessions.ts';
@@ -261,7 +261,7 @@ export function attachLocals(s: { logs: LogRow[]; exceptionLocals?: string }, lo
     if (row.type !== 'pageerror') continue;
     if (row.text.includes(' locals ')) return;
     if (Date.now() - row.at > 2000) return;
-    row.text = `${row.text} locals ${text}`.slice(0, 1000);
+    row.text = toldShort(`${row.text} locals ${text}`, 1000);
     return;
   }
 }

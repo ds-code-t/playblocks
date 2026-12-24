@@ -20,6 +20,7 @@ import {
 } from 'node:fs';
 import { hostname, platform, release, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import type {
   FullConfig,
   FullResult,
@@ -35,7 +36,6 @@ import {
   askedOnce,
   fieldsTogether,
   MASK,
-  maskBeginnings,
   maskDeep,
   maskedStretches,
   maskedValues,
@@ -51,8 +51,10 @@ import { Templates } from './entries.ts';
 import { keepLogAgain, writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
+import { maskedPerfTrace } from './perftrace.ts';
 import { changedFile, changedText } from './textfile.ts';
-import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
+import { ShownParts } from './shownparts.ts';
+import { RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
 import { maskTrace } from './tracemask.ts';
 import { encodePng } from '../select/index.ts';
 import { LOGGED_PICTURE, RUNNERS_PICTURE } from './moments.ts';
@@ -76,6 +78,9 @@ export interface ReporterOptions {
 
 /** What the runner itself notes of a test, by which its reports know it. */
 const RUNNERS_NOTE = /^(?:skip|fixme|fail|slow)$/;
+
+/** Of how many letters a value is that no row of a run's own files holds by chance. */
+const SURE = 6;
 
 /** One grey dot, in the place of a picture that may show a masked value. */
 const GREY = encodePng({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
@@ -160,8 +165,10 @@ interface Over {
   frames: { of: TestResult['attachments'][number]; id: string }[];
   /** What its record keeps of what it attached, a file or a text, and where. */
   kept: { of: TestResult['attachments'][number]; file: string }[];
-  /** How much was told of secrets as it ended (`ToldSecrets.learned`). */
+  /** How much was told of secrets as it ended (`#learned`). */
   known: number;
+  /** Whether a page kept of it shows one that its own worker never heard of. */
+  shows: boolean;
 }
 
 /** The first line of an error, as a record says it. */
@@ -192,6 +199,16 @@ function outputOf(test: TestCase, file: string): string | undefined {
 function writeOver(file: string, bytes: Buffer): void {
   chmodSync(file, statSync(file).mode | 0o200);
   writeFileSync(file, bytes);
+}
+
+/** The same of an attached file in a test's output folder, and of the one there that Playwright copied it from. */
+function writeOverBoth(folder: string, file: string, bytes: Buffer): void {
+  const was = readFileSync(file);
+  for (const { name } of readdirSync(folder, { withFileTypes: true }).filter((f) => f.isFile())) {
+    const from = join(folder, name);
+    if (statSync(from).size === was.length && readFileSync(from).equals(was)) writeOver(from, bytes);
+  }
+  writeOver(file, bytes);
 }
 
 /** What is known of a text: what it is attached as, where it stands, and its kind. */
@@ -241,6 +258,14 @@ export default class PlayBlocksReporter implements Reporter {
   #clean = { known: 0, files: new Set<string>() };
   /** What the workers told of secrets, by hash. */
   readonly #secrets = new ToldSecrets();
+  /** What the pages of each test, by its id, made known of one in part. */
+  readonly #parts = new Map<string, ShownParts>();
+  /** When one was last told (ms): what the worker wrote after that it wrote without it. */
+  #toldAt = 0;
+  /** The packed file last looked through, by the SHA-1 of its bytes, and what it is now: it stands in four places. */
+  #unpacked: { is: string; known: number; now?: Buffer } = { is: '', known: 0 };
+  /** The test whose words are masked now; none for the run's own. */
+  #of?: string;
   /** What was attached under a name with a secret in it, and that name. */
   readonly #called = new WeakMap<TestResult['attachments'][number], string>();
   /** Whether a report that is told of each attached file as it comes reads it only as the run ends. */
@@ -251,7 +276,7 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #standIns = new Map<TestResult['attachments'][number], { told: string; path: string }>();
   /** What the secret fields held as the test read last failed, by hash. */
   readonly #held = new ToldSecrets();
-  /** How much was told of secrets as each test first began (`ToldSecrets.learned`). */
+  /** How much was told of secrets as each test first began (`#learned`). */
   readonly #knownAt = new Map<string, number>();
   /** The blob reports this run writes: they are there once every reporter is done. */
   #blobs = (): string[] => [];
@@ -269,16 +294,23 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
-   * What a worker tells of secrets: how they are found, of which one a page repeats how it begins, and
+   * What a worker tells of secrets: how they are found, what the test's pages made known of one in part, and
    * what the page's secret fields held as the test failed.
    */
-  #learn(e: StampedEvent): void {
-    this.#secrets.add(e as Partial<ToldValues>);
+  #learn({ id }: TestCase, e: StampedEvent): void {
+    this.#toldAt = Math.max(this.#toldAt, e.at);
     this.#held.add(e.held ?? {});
-    const begun = e.begun as { of: string; least: number } | undefined;
-    if (begun)
-      for (const { value } of maskedValues())
-        if (hashSecret(value) === begun.of) maskBeginnings(value, begun.least);
+    if (!e.part) this.#secrets.add(e as Partial<ToldValues>);
+    else {
+      const parts = this.#parts.get(id) ?? new ShownParts();
+      this.#parts.set(id, parts);
+      parts.learn(e);
+    }
+  }
+
+  /** How often something new was told of secrets that a test's words are masked for. */
+  #learned(id: string): number {
+    return this.#secrets.learned + (this.#parts.get(id)?.told.learned ?? 0);
   }
 
   printsToStdio(): boolean {
@@ -286,15 +318,19 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
-   * A text with known secrets masked: those this process knows itself first, whole, since a worker may
-   * have told how one begins; then each value a worker told of.
+   * A text with known secrets masked: those this process knows itself first, then each value a worker told
+   * of, and last what the pages of its own test made known of one in part.
    */
   readonly #maskWords = (text: string): string => {
-    const out = (this.#once ?? this.#maskNow)(text);
+    const out = this.#maskNow(text);
     if (out !== text) this.#masked = true;
     return out;
   };
-  readonly #maskNow = (text: string): string => this.#secrets.maskIn(maskText(text));
+  readonly #maskWhole = (text: string): string => this.#secrets.maskIn(maskText(text));
+  readonly #maskNow = (text: string): string => {
+    const whole = (this.#once ?? this.#maskWhole)(text);
+    return this.#parts.get(this.#of ?? '')?.maskIn(whole) ?? whole;
+  };
   /** The same where one text is asked for many times: the steps of a run's tests are much alike. */
   #once?: (text: string) => string;
   /** Whether a secret was masked since this was last set to false. */
@@ -349,6 +385,7 @@ export default class PlayBlocksReporter implements Reporter {
    * A result's errors are the test's own, which were masked with it (`#maskTry`).
    */
   #maskRow({ method, params = {} }: BlobRow): void {
+    this.#of = params.testId;
     if (method === 'onStdIO') {
       const { data = '', isBase64 } = params;
       const printed = [isBase64 ? Buffer.from(data, 'base64') : data];
@@ -356,7 +393,7 @@ export default class PlayBlocksReporter implements Reporter {
       params.data = printed[0].toString(isBase64 ? 'base64' : 'utf8');
       return;
     }
-    if (params.testId && this.#knownAt.get(params.testId) === this.#secrets.learned) return;
+    if (params.testId && this.#knownAt.get(params.testId) === this.#learned(params.testId)) return;
     const { step, test, result, error } = params;
     if (step) this.#maskStep(step);
     if (error) params.error = this.#mask(error);
@@ -467,6 +504,7 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** A try as every report shows it once it is over: its steps and errors, what it attached and printed, and what is noted of it. */
   #maskTry(test: TestCase, result: TestResult): void {
+    this.#of = test.id;
     const each = (steps: TestStep[]): void => {
       for (const s of steps) {
         this.#maskStep(s);
@@ -491,23 +529,38 @@ export default class PlayBlocksReporter implements Reporter {
   /**
    * What only a later try, or a later test, said is a secret stands in the tries before it: what the reports,
    * which are written once the run is over, tell of those is masked again, and so are the files of an earlier
-   * try of the same test, and those of any test whose steps, errors or attached texts hold one. A picture stays
-   * as it is: only the test's own worker, which is gone, sees where in it a text shows.
+   * try of the same test, and those of any test that said, attached or recorded one. A picture stays as it is:
+   * only the test's own worker, which is gone, sees where in it a text shows.
    */
   #maskEarlier(): void {
     const last = new Map(this.#over.map((o) => [o.test, o]));
-    this.#once = askedOnce(this.#maskNow);
+    this.#once = askedOnce(this.#maskWhole);
     const again = this.#over.filter((o) => {
-      if (o.known === this.#secrets.learned) return false;
+      if (o.known === this.#learned(o.test.id)) return o.shows;
       this.#masked = false;
       this.#maskTry(o.test, o.result);
-      return this.#masked || last.get(o.test)!.known > o.known;
+      return (
+        this.#masked ||
+        o.shows ||
+        last.get(o.test)!.known > o.known ||
+        this.#shows(o.frames) ||
+        this.#recorded(o)
+      );
     });
     this.#once = undefined;
     if (!again.length) return;
     for (const o of again) this.#maskFiles(o);
     const pages = (tries: Over[]) => tries.map((o) => o.frames.map((f) => f.id));
-    const now = keepFramesAgain(this.#dir, pages(again), pages(this.#over), (f) => this.#mask(f));
+    /** The tests that showed each page: two may have shown the same one, which is kept once. */
+    const showed = new Map<string, Set<string>>();
+    for (const { test, frames } of again)
+      for (const { id } of frames) showed.set(id, (showed.get(id) ?? new Set()).add(test.id));
+    const now = keepFramesAgain(this.#dir, pages(again), pages(this.#over), (f, id) =>
+      [...showed.get(id)!].reduce((page, test) => {
+        this.#of = test;
+        return this.#mask(page);
+      }, f),
+    );
     // Playwright's page of the run holds them too, and the report of the shards was told them by then.
     for (const { of, id } of this.#over.flatMap((o) => o.frames)) {
       const bytes = now.get(id);
@@ -516,6 +569,39 @@ export default class PlayBlocksReporter implements Reporter {
       this.#isNow(of.body!, bytes);
       of.body = bytes;
     }
+  }
+
+  /**
+   * Whether a text of a run's own files holds a value told by now. A shorter one stands in any row of numbers
+   * by chance: it is looked for in what a test said itself alone.
+   */
+  readonly #holds = (text: string): boolean =>
+    this.#secrets.stretchesIn(text).some(([from, to]) => to - from >= SURE);
+
+  /** Whether one of these kept pages does. */
+  #shows(frames: Over['frames']): boolean {
+    return frames.some(({ of }) => this.#holds(gunzipSync(of.body!).toString('utf8')));
+  }
+
+  /** Whether what a try recorded of its pages, or a file it attached, does. */
+  #recorded({ test, result, dir, kept }: Over): boolean {
+    const outDir = test.parent.project()?.outputDir;
+    const files: [string, string?][] = kept.map((k) => [join(dir, k.file), k.of.contentType]);
+    if (outDir) files.push([eventsFile(outDir, test.id, result.retry)]);
+    return files.some(([file, type]) => {
+      let holds = false;
+      const look = (text: string) => {
+        holds ||= this.#holds(text);
+        return text;
+      };
+      try {
+        if (existsSync(file)) changedFile(file, look, type);
+      } catch {
+        // One too long to look through is left out as the try is masked again.
+        return true;
+      }
+      return holds;
+    });
   }
 
   /** A file the run changed is changed in a trace that holds it too. */
@@ -529,6 +615,8 @@ export default class PlayBlocksReporter implements Reporter {
    */
   #maskTraces({ test, result, dir, kept }: Pick<Over, 'test' | 'result' | 'dir' | 'kept'>): void {
     if (this.#knowsNone) return;
+    this.#of = test.id;
+    const parts = this.#parts.get(test.id)?.told;
     const zips = result.attachments.filter((a) => a.path?.endsWith('.zip') && existsSync(a.path));
     if (!zips.length) return;
     const seen = this.#seenAt(test, result);
@@ -544,20 +632,28 @@ export default class PlayBlocksReporter implements Reporter {
       try {
         const changed = maskTrace(file, {
           words: this.#maskNow,
-          values: (text) => this.#secrets.replaceIn(maskText(text), MASK),
+          values: (text) => {
+            const whole = this.#secrets.replaceIn(maskText(text), MASK);
+            return parts?.replaceIn(whole, MASK) ?? whole;
+          },
           stretches: (text) => [
-            ...this.#secrets.stretchesIn(text),
+            ...this.#stretches(text),
             ...maskedStretches(text).map(([from, to]): [number, number] => [from, to]),
           ],
-          begins: (text) => this.#secrets.begins(text),
+          begins: (text) => this.#secrets.begins(text) || !!parts?.begins(text),
           together: (fields) => [
-            ...new Set([...this.#secrets.acrossFields(fields), ...fieldsTogether(fields).keys()]),
+            ...new Set([
+              ...this.#secrets.acrossFields(fields),
+              ...(parts?.acrossFields(fields) ?? []),
+              ...fieldsTogether(fields).keys(),
+            ]),
           ],
           attached: (text, as) => this.#maskFile(text, { ...as, path: as.name }),
           now: this.#filesNow,
           seen,
           grey: GREY,
-          clean: this.#clean.files,
+          // What holds a part of a secret here is clean in another test.
+          clean: parts ? new Set() : this.#clean.files,
         });
         if (changed && file === own) a.path = own;
         else if (changed && own) copyFileSync(file, own);
@@ -573,6 +669,7 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** The files of a try that is over, its record's and those in the test's own output folder, masked again. */
   #maskFiles({ test, result, dir, kept }: Over): void {
+    this.#of = test.id;
     const at = join(dir, 'record.json');
     const record = JSON.parse(readFileSync(at, 'utf8')) as RunRecord;
     for (const k of kept) {
@@ -630,6 +727,7 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** What the test's worker has told of secrets since it was last asked: a value is told before it is used. */
   #learnSoFar(test: TestCase, result: TestResult): void {
+    this.#of = test.id;
     const st = this.#attempts.get(result);
     const outDir = test.parent.project()?.outputDir;
     if (!st || !outDir) return;
@@ -648,7 +746,7 @@ export default class PlayBlocksReporter implements Reporter {
     const whole = bytes.lastIndexOf(10) + 1;
     st.read = from + whole;
     for (const line of bytes.subarray(0, whole).toString('utf8').split('\n'))
-      if (line.startsWith('{"type":"secrets"')) this.#learn(JSON.parse(line) as StampedEvent);
+      if (line.startsWith('{"type":"secrets"')) this.#learn(test, JSON.parse(line) as StampedEvent);
   }
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep): void {
@@ -669,14 +767,43 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** Whether nothing the run holds is known to be a secret: then nothing is looked for. */
   get #knowsNone(): boolean {
-    return !this.#secrets.size && !maskedValues().length;
+    return !this.#secrets.size && !this.#parts.size && !maskedValues().length;
   }
 
-  /** A file as the run may keep it, its secrets masked; undefined where it may as it is. */
+  /**
+   * A file as the run may keep it, its secrets masked; undefined where it may as it is. Of the packed ones
+   * Chrome's performance trace is looked into, where a secret was told since the worker wrote it.
+   */
   #maskedFile(file: string, kind: TextKind): Buffer | undefined {
     return this.#orLeftOut(basename(file), () =>
-      changedFile(file, (text) => this.#maskFile(text, kind), kind.contentType),
+      file.endsWith('.gz')
+        ? this.#maskedPerf(file)
+        : changedFile(file, (text) => this.#maskFile(text, kind), kind.contentType),
     );
+  }
+
+  #maskedPerf(file: string): Buffer | undefined {
+    // It is masked some time before it is written.
+    if (statSync(file).mtimeMs - 2000 > this.#toldAt) return undefined;
+    const bytes = readFileSync(file);
+    const is = createHash('sha1').update(bytes).digest('hex');
+    const known = this.#learned(this.#of ?? '');
+    if (this.#unpacked.is !== is || this.#unpacked.known !== known) {
+      const now = maskedPerfTrace(
+        bytes,
+        (text) => this.#stretches(text),
+        (json) => maskedJson(json, this.#maskWords),
+      );
+      this.#unpacked = { is, known, ...(now ? { now } : {}) };
+      if (now) this.#isNow(bytes, now);
+    }
+    return this.#unpacked.now;
+  }
+
+  /** Where what the workers told of stands in a text of the test. */
+  #stretches(text: string): [from: number, to: number][] {
+    const parts = this.#parts.get(this.#of ?? '')?.told;
+    return [...this.#secrets.stretchesIn(text), ...(parts?.stretchesIn(text) ?? [])];
   }
 
   /**
@@ -717,7 +844,8 @@ export default class PlayBlocksReporter implements Reporter {
   #uncovered(path: string, events: StampedEvent[]): boolean {
     if (!RUNNERS_PICTURE.test(path)) return false;
     const covered = events.find((e) => e.type === 'covered');
-    if (!covered) return this.#secrets.size > 0 && events.some((e) => e.type === 'network');
+    if (!covered)
+      return this.#secrets.size + this.#parts.size > 0 && events.some((e) => e.type === 'network');
     return covered.hides && !covered.pictures.includes(basename(path));
   }
 
@@ -844,15 +972,17 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   #writeLaunch(): void {
+    this.#of = undefined;
     writeFileSync(join(this.#dir, 'launch.json'), JSON.stringify(this.#mask(this.#launch), null, 1));
   }
 
   onTestBegin(test: TestCase, result: TestResult): void {
     this.#attempts.set(result, newAttempt());
-    if (!this.#knownAt.has(test.id)) this.#knownAt.set(test.id, this.#secrets.learned);
+    if (!this.#knownAt.has(test.id)) this.#knownAt.set(test.id, this.#learned(test.id));
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
+    this.#of = test.id;
     const st = this.#attempts.get(result);
     if (!st) return;
     const attached = result.attachments.slice(st.attached);
@@ -862,7 +992,7 @@ export default class PlayBlocksReporter implements Reporter {
     if (says || attached.length) this.#learnSoFar(test, result);
     if (says) this.#maskStep(step);
     // The report that is merged from several machines is told of them now.
-    if (this.#secrets.size) this.#maskAttached(attached);
+    if (!this.#knowsNone) this.#maskAttached(attached);
     this.#standIn(test, attached);
     if (step.category === 'pw:api') {
       // Every Playwright call through the reporter's public steps: its title, source line,
@@ -954,14 +1084,13 @@ export default class PlayBlocksReporter implements Reporter {
       if (!line.trim()) continue;
       try {
         const e = JSON.parse(line) as StampedEvent;
-        if (e.type === 'secrets') this.#learn(e);
+        if (e.type === 'secrets') this.#learn(test, e);
         else events.push(e);
       } catch {}
     }
     // An event may be written before what it holds is known to be a secret (a step's own sentence): the
     // test's output folder keeps none in clear text, nor what was told of them, which is read by now.
-    if (this.#secrets.size)
-      writeFileSync(file, this.#maskRows(text.replace(/^\{"type":"secrets".*\n/gm, '')));
+    if (!this.#knowsNone) writeFileSync(file, this.#maskRows(text.replace(/^\{"type":"secrets".*\n/gm, '')));
     // A picture painted over at the test's end is another file now.
     const now = new Map(events.flatMap((e) => (e.type === 'repainted' ? [[e.img, e.hash]] : [])));
     return events
@@ -970,6 +1099,7 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    this.#of = test.id;
     const st = this.#attempts.get(result) ?? newAttempt();
     this.#attempts.delete(result);
     this.#standBack(result.attachments);
@@ -983,7 +1113,7 @@ export default class PlayBlocksReporter implements Reporter {
 
     const events = this.#readEvents(test, result);
     // What was told of a secret only after a step that named it.
-    if (this.#secrets.size) this.#maskTry(test, result);
+    if (!this.#knowsNone) this.#maskTry(test, result);
     // What a step did names it as the record's own list has it.
     const { steps, numberOf, stacks } = this.#stepsOf(st, result);
     for (const e of events) {
@@ -1106,7 +1236,8 @@ export default class PlayBlocksReporter implements Reporter {
           writeFileSync(target, masked);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
           // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
-          if (outputOf(test, a.path)) writeOver(a.path, masked);
+          const folder = outputOf(test, a.path);
+          if (folder) writeOverBoth(folder, a.path, masked);
           else a.path = target;
         } else copyFileSync(a.path, target);
         // Playwright's page of the failure shows what a password field holds; the record's copy does not.
@@ -1248,7 +1379,7 @@ export default class PlayBlocksReporter implements Reporter {
       record.summary = ev.summary as unknown as Record<string, unknown>;
       record.files = ev.files;
       if (result.status !== 'passed' && result.status !== 'skipped') {
-        this.#failedLines.push(...ev.lines);
+        this.#failedLines.push(...ev.lines.map((line) => ({ of: test.id, line })));
         if (process.env.PLAYBLOCKS_QUIET_SUMMARY !== '1') process.stdout.write(`${ev.lines.join('\n')}\n`);
       }
       for (const h of ev.hits) this.#signalCounts.set(h.sig, (this.#signalCounts.get(h.sig) ?? 0) + 1);
@@ -1257,6 +1388,7 @@ export default class PlayBlocksReporter implements Reporter {
         const g = this.#groups.get(sig) ?? {
           tests: new Set<string>(),
           first: record.startedAt,
+          of: test.id,
           msg: ev.entries.find((e) => e.sig === sig)!.msg,
         };
         g.tests.add(test.title);
@@ -1270,7 +1402,8 @@ export default class PlayBlocksReporter implements Reporter {
     // a file ("Unexpected end of JSON input").
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
-    this.#over.push({ test, result, dir, frames, kept, known: this.#secrets.learned });
+    const known = this.#learned(test.id);
+    this.#over.push({ test, result, dir, frames, kept, known, shows: this.#shows(frames) });
     this.#standIn(test, result.attachments.slice(st.attached));
     // Whole-run mode: the finished test's records go back to the initiator now.
     if (process.env.PLAYBLOCKS_RUN_MAP)
@@ -1311,7 +1444,7 @@ export default class PlayBlocksReporter implements Reporter {
     this.#standBack(this.#standIns.keys());
     this.#maskEarlier();
     // A trace holds more than its test's record says.
-    for (const o of this.#over) if (o.known !== this.#secrets.learned) this.#maskTraces(o);
+    for (const o of this.#over) if (o.known !== this.#learned(o.test.id)) this.#maskTraces(o);
     // The report that reads these files now finds them where it was told, without the secrets in them: one that
     // lost its name twice under each it had.
     for (const { was, now } of this.#oldNames.toReversed()) if (existsSync(now)) copyFileSync(now, was);
@@ -1322,16 +1455,20 @@ export default class PlayBlocksReporter implements Reporter {
     this.#launch.counts = this.#counts;
     this.#hist?.close();
     // The launch summary: failed tests (up to 10), failure groups and signal counts.
+    const failed = this.#failedLines.filter(({ line }) => line.startsWith('FAIL '));
+    /** A line as the test it is of tells it. */
+    const said = (of: string, line: string) => {
+      this.#of = of;
+      return this.#mask(line);
+    };
     this.#launch.overview = {
-      failed: this.#failedLines.filter((l) => l.startsWith('FAIL ')).slice(0, 10),
-      ...(this.#failedLines.filter((l) => l.startsWith('FAIL ')).length > 10
-        ? { more: this.#failedLines.filter((l) => l.startsWith('FAIL ')).length - 10 }
-        : {}),
+      failed: failed.slice(0, 10).map(({ of, line }) => said(of, line)),
+      ...(failed.length > 10 ? { more: failed.length - 10 } : {}),
       groups: [...this.#groups].map(([sig, g]) => ({
         sig,
         tests: g.tests.size,
         first: g.first,
-        msg: g.msg.slice(0, 120),
+        msg: toldShort(said(g.of, g.msg), 120),
       })),
       signals: Object.fromEntries(this.#signalCounts),
     };
@@ -1360,7 +1497,7 @@ export default class PlayBlocksReporter implements Reporter {
   onExit(): Promise<void> {
     for (const { was } of this.#oldNames) rmSync(was, { force: true });
     rmSync(join(this.#dir, 'attached'), { recursive: true, force: true });
-    if (this.#secrets.size)
+    if (!this.#knowsNone)
       for (const file of this.#blobs()) {
         let why = 'it cannot be read';
         try {
@@ -1378,9 +1515,10 @@ export default class PlayBlocksReporter implements Reporter {
 
   readonly #templates = new Templates();
   #hist?: History | null;
-  readonly #failedLines: string[] = [];
+  readonly #failedLines: { of: string; line: string }[] = [];
   readonly #signalCounts = new Map<string, number>();
-  readonly #groups = new Map<string, { tests: Set<string>; first: string; msg: string }>();
+  /** The failures of a kind, with the message of the first and the test it is of. */
+  readonly #groups = new Map<string, { tests: Set<string>; first: string; of: string; msg: string }>();
 
   #historyDb(): History | undefined {
     if (this.#hist === undefined)

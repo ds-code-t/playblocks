@@ -7,10 +7,12 @@ import {
   fieldsHold,
   followKnown,
   halfTyped,
+  hearAgain,
   maskMap,
   maskStamp,
   maskText,
   onBeginnings,
+  onSecret,
   pageSays,
   repeated,
   screenMasks,
@@ -19,6 +21,7 @@ import {
   withoutBeginnings,
   withoutTyped,
 } from './index.ts';
+import { maskAs } from './resolve.ts';
 
 test("while a secret is typed, a page's words that tell how it begins are not kept", async () => {
   addSecret('ZQ7x-Vault9');
@@ -291,4 +294,67 @@ test('a page may write how a secret begins in another case', () => {
     ['for K', 'for KE', 'for KES'].map((t) => repeated(t, 'kestrel', seen)),
     [undefined, undefined, [1, 2, 3]],
   );
+});
+
+test('a text typed in plain that is kept secret after is heard again: how it begins is masked where a page repeated it', async () => {
+  const type = async (text: string) => {
+    await typed(text, async () => {});
+    return Date.now();
+  };
+  const shown = (at: number, words: string, ...letters: string[]): [number, unknown][] =>
+    letters.map((said) => [at, { text: `${words} ${said}` }]);
+  let asked = 0;
+  const hear = (...said: [number, unknown][][]) =>
+    hearAgain(() => {
+      asked++;
+      return said.flat();
+    });
+  const before = Date.now() - 1000;
+  const at = await type('Rx4-plain-tx');
+  hear(shown(at, 'You typed', 'Rx4', 'Rx4-', 'Rx4-p'));
+  assert.equal(asked, 0, 'nothing is heard again while none of it is a secret');
+  addSecret('Rx4-plain-tx');
+  assert.equal(maskText('Rx4-pl'), 'Rx4-pl');
+  hear(shown(at, 'You typed', 'Rx4', 'Rx4-', 'Rx4-p'));
+  assert.equal(maskText('Rx4-pl, Rx4, Rx'), '******, ******, Rx');
+  hear(shown(at, 'You typed', 'Rx4'));
+  assert.equal(asked, 1, 'once for each');
+  // One that no page repeated: its words are the page's own.
+  const harbour = (await type('Harbour-77')) + 1000;
+  addSecret('Harbour-77');
+  hear(shown(harbour, 'in', 'Harbour'), shown(harbour, 'by the', 'Harbour-side'));
+  assert.equal(maskText('Harbour'), 'Harbour');
+  // Nor one that stood there once the letters were in: a page read while they went in may show how far they were.
+  const during = await type('Meadow-3151');
+  addSecret('Meadow-3151');
+  hear(shown(during + 1000, 'a', 'Meadow-3'));
+  assert.equal(maskText('Meadow-3'), 'Meadow-3');
+  const read = await type('Meadow-4262');
+  addSecret('Meadow-4262');
+  hear(shown(read, 'a', 'Meadow-4'));
+  assert.equal(maskText('Meadow-4'), '******');
+  // Of one that begins as a word the page had before it was typed, that word stays.
+  const then = await type('Lantern123');
+  addSecret('Lantern123');
+  hear(shown(before, 'your', 'Lantern', 'Lantern123'), shown(then, 'for', 'Lante', 'Lantern1', 'Lantern12'));
+  assert.equal(maskText('Lantern, Lantern1'), 'Lantern, ******');
+});
+
+test('a piece of a secret that a page shows is told as one, and what an earlier mask left of a secret is a secret', () => {
+  const told: [string[], boolean][] = [];
+  onSecret((values, part) => told.push([values, part]));
+  addSecret('Tm8-orbit-55');
+  maskAs('Tm8-orbit-55', 'TM8 ORBIT 55');
+  maskAs('Tm8-orbit-55', 'Tm8-or');
+  assert.deepEqual(told, [
+    [['Tm8-orbit-55'], false],
+    [['TM8 ORBIT 55'], false],
+    [['Tm8-or'], true],
+  ]);
+  // What was kept of this one until now lost how the other begins.
+  const kept = maskText('it is Tm8-orion-99');
+  assert.equal(kept, 'it is ******ion-99');
+  addSecret('Tm8-orion-99');
+  assert.equal(maskText(kept), 'it is ******');
+  assert.deepEqual(told.at(-1), [['Tm8-orion-99', '******ion-99'], false]);
 });

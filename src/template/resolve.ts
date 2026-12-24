@@ -55,6 +55,7 @@ import { PbError, useTextMask } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import {
   askedOnce,
+  bareOf,
   beginningOf,
   type Begun,
   holdsValue,
@@ -151,10 +152,14 @@ export function registerSecretProvider(fn: (name: string) => string | undefined)
   secretProviders.push(fn);
 }
 
-const secretListeners: ((values: string[]) => void)[] = [];
+type SecretListener = (values: string[], part: boolean) => void;
+const secretListeners: SecretListener[] = [];
 
-/** Be told about new secret values, those that came at once together (run records use this to mask across processes). */
-export function onSecret(fn: (values: string[]) => void): void {
+/**
+ * Be told about new secret values, those that came at once together (run records use this to mask across
+ * processes); `part`: a page showed a piece of one so.
+ */
+export function onSecret(fn: SecretListener): void {
   secretListeners.push(fn);
 }
 
@@ -185,6 +190,7 @@ interface MaskEntry {
 }
 
 const masks = new Map<string, MaskEntry>();
+let made: MaskedNow | undefined;
 let maskSeq = 0;
 let maskTimes = 0;
 
@@ -206,6 +212,8 @@ interface MaskOptions {
   screens?: boolean;
   anyCase?: boolean;
   owner?: object;
+  /** It is a piece of a secret, as a page shows it: a group of it, its beginning. */
+  part?: boolean;
 }
 
 /**
@@ -218,8 +226,16 @@ const secretName = (name: string): boolean =>
 /** Put a value in the mask map (lists and maps are walked down: each single value goes in, and each name that is a secret itself). */
 export function addSecret(value: unknown, o: MaskOptions = {}): void {
   const added: string[] = [];
+  let before: MaskedNow | undefined;
   const add = (text: string) => {
-    if (addText(text, o) && text.length >= 3) added.push(text);
+    // What was kept until now lost what was a secret in it by then: the rest of it is this one's all the same
+    // (`******Wm5RvHj7`, where how another key begins was masked).
+    if (masks.size && !masks.has(text)) before ??= maskedNow();
+    if (!addText(text, o) || text.length < 3) return;
+    added.push(text);
+    const kept = before ? maskAll(text, before.whole, before.begun) : text;
+    if (kept !== text && bareOf(kept).length >= 3 && addText(kept, { ...o, screens: false }))
+      added.push(kept);
   };
   const walk = (v: unknown): void => {
     // What nobody can tell stands nowhere to be masked.
@@ -242,7 +258,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     }
   };
   walk(value);
-  if (added.length) for (const fn of secretListeners) fn(added);
+  if (added.length) for (const fn of secretListeners) fn(added, !!o.part);
 }
 
 /** One value, new or not: white space at its ends (a line break `echo` writes after it) is no part of the secret. */
@@ -371,7 +387,7 @@ export function maskBeginnings(value: string, least: number, owner?: object, bef
  */
 export function maskAs(value: string, written: string, owner?: object): void {
   const as = written.trim();
-  addSecret(as, owner ? { owner } : {});
+  addSecret(as, { ...(owner ? { owner } : {}), part: !bareOf(as).includes(bareOf(value)) });
   const m = masks.get(value);
   if (!m || as === value) return;
   (m.written ??= new Set()).add(as);
@@ -461,7 +477,6 @@ interface MaskedNow {
   /** Whether one of them begins so, made once something asks. */
   begins?: ReturnType<typeof beginningOf>;
 }
-let made: MaskedNow | undefined;
 function maskedNow(): MaskedNow {
   const short = maskShort();
   if (made?.at !== maskTimes || made.short !== short) {

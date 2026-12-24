@@ -15,6 +15,7 @@ import {
   type Templates,
   templateOf,
 } from './entries.ts';
+import { toldShort } from '../registry/index.ts';
 import { type History, type HistoryRun, readLog } from './logindex.ts';
 import { entriesOf, failedStep, STEP_PICTURE } from './moments.ts';
 import { saidOn, screenWords, writeScreen } from './screen.ts';
@@ -420,7 +421,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       const { median, mad } = medianMad(prev);
       if (s.ms > median * 4 && s.ms - median > Math.max(500, 5 * mad))
         slow.push(
-          `${s.title.slice(0, 40)}: ${(s.ms / 1000).toFixed(1)} s, usually ${(median / 1000).toFixed(1)} s`,
+          `${toldShort(s.title, 40)}: ${(s.ms / 1000).toFixed(1)} s, usually ${(median / 1000).toFixed(1)} s`,
         );
     }
     analysis.slow = slow;
@@ -429,7 +430,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     // templates in a row the baseline never had.
     const changes: { rule: 'new template' | 'count above baseline' | 'unseen pair'; what: string }[] = [];
     for (const t of newTpls)
-      changes.push({ rule: 'new template', what: `${t}: ${patternOfId(tpl, t) ?? ''}`.slice(0, 160) });
+      changes.push({ rule: 'new template', what: toldShort(`${t}: ${patternOfId(tpl, t) ?? ''}`, 160) });
     for (const [t, n] of Object.entries(tplCounts)) {
       const pat = patternOfId(tpl, t) ?? t;
       const max = Math.max(0, ...baseline.map((b) => b.tpls[pat] ?? 0));
@@ -438,7 +439,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     }
     const seenPairs = new Set(baseline.flatMap((b) => b.pairs));
     for (const pr of pairsOf(entries, tpl))
-      if (seenPairs.size && !seenPairs.has(pr)) changes.push({ rule: 'unseen pair', what: pr.slice(0, 160) });
+      if (seenPairs.size && !seenPairs.has(pr))
+        changes.push({ rule: 'unseen pair', what: toldShort(pr, 160) });
     analysis.changes = changes.slice(0, 50);
     const bursts = changes.filter((c) => c.rule === 'count above baseline').map((c) => c.what);
     analysis.bursts = bursts;
@@ -489,8 +491,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   const line = failed
     ? [
         `FAIL ${failStep ? `at step ${failStep.st ?? '?'}/${nSteps}` : `outside its ${nSteps} steps`}${failEntry ? ` (e${failEntry.id})` : ''}`,
-        ...(failStep ? [String(failStep.msg ?? '').slice(0, 80)] : []),
-        ...(failEntry ? [failEntry.msg.slice(0, 100)] : []),
+        ...(failStep ? [toldShort(failStep.msg ?? '', 80)] : []),
+        ...(failEntry ? [toldShort(failEntry.msg, 100)] : []),
       ].join(': ') +
       (later > 0 ? `; ${later} more after it${lastAt ? `, the last at step ${lastAt}` : ''}` : '')
     : `${inp.status.toUpperCase()} ${nSteps} steps`;

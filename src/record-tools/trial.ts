@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { defineOp, type OpDef, PbError, type TrialCall } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError, toldShort, type TrialCall } from '../registry/index.ts';
 
 const SCRIPTS = ['role-play', 'every-tool', 'real-work', 'efficiency'] as const;
 type TrialScript = (typeof SCRIPTS)[number];
@@ -201,7 +201,7 @@ export function measure(
         at: c.at,
         kind: 'error',
         call: c.call,
-        reply: `${c.err?.code}: ${c.err?.msg ?? ''}`.slice(0, 300),
+        reply: toldShort(`${c.err?.code}: ${c.err?.msg ?? ''}`, 300),
       });
     const prev = calls
       .slice(0, i)

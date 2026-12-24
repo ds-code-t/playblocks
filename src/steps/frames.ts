@@ -398,6 +398,12 @@ function pagesOf(ti: TestInfo): TestPages {
   if (!mine) pages.set(ti, (mine = { list: [], assets: new Map() }));
   return mine;
 }
+/** The words of each page a test keeps, as it was read, and when that was. */
+export const keptWords = (ti: TestInfo): [at: number, words: PageWords][] =>
+  (pages.get(ti)?.list ?? []).flatMap((w): [number, PageWords][] => {
+    const words = w.packed?.words ?? w.held?.words();
+    return words ? [[w.when.at, words]] : [];
+  });
 /** The page kept of each read. */
 const entryOf = new WeakMap<StepRead, Waiting>();
 /** The page kept of a read, for whoever holds the read no more. */

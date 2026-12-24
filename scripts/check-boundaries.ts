@@ -70,9 +70,12 @@ const COPIES_TO_MOVE: Record<string, string> = {};
  * piece no line holds any more goes.
  */
 const NO_COPIES: Record<string, string[]> = {
-  // What a run's record holds: every secret is masked in it, as it is known at the test's end, before it is cut.
-  'records/evidence.ts': ['`${s.title.slice(0, 40)}: ', 'failEntry.msg.slice(0, 100)'],
-  'records/reporter.ts': ['g.msg.slice(0, 120)'],
+  // What a run's record holds, read once the run is over: every secret of the run is masked in it before it is cut.
+  'dashboard/indexer.ts': [
+    "String(h.m ?? '').slice(0, 200)",
+    'String(e.msg).slice(0, 200)',
+    'Date.parse(r.startedAt)',
+  ],
   'record-tools/pages.ts': ['t.slice(0, TEXT_LENGTH)'],
   'record-tools/logtools.ts': [
     'expand ? text : text.slice(0, 600)',
@@ -103,11 +106,9 @@ const NO_COPIES: Record<string, string[]> = {
   'agent/ops.ts': ['Date.parse(String(rows[0].at))', 'Date.parse(String(at))'],
   'config/runner.ts': ['Date.parse(x.startTime)', 'Date.parse(report.stats.startTime)'],
   'dashboard/admin.ts': ['Date.parse(e.at)'],
-  'dashboard/indexer.ts': ['Date.parse(r.startedAt)'],
   'dashboard/triage.ts': ['Date.parse(firstFail.startedAt)', 'Date.parse(r.startedAt)'],
   'record-tools/trial.ts': ['Date.parse(meta.startedAt)'],
-  // A time, and a line of a run's log (its secrets are masked before it is cut).
-  'records/entries.ts': ['Date.parse(w.at)', '`${one.slice(0, n - 1)}…`'],
+  'records/entries.ts': ['Date.parse(w.at)'],
   'records/export.ts': ['Date.parse(run.startedAt)', 'Date.parse(r.startedAt)'],
   'records/prune.ts': ['Date.parse(l.startedAt)'],
   'sandbox/sandbox.ts': ['Date.parse(m.createdAt)'],
@@ -120,6 +121,7 @@ const NO_COPIES: Record<string, string[]> = {
   'steps/run.ts': ["if (typeof v === 'number') return new Date(v)"],
   'steps/runrecover.ts': ['new Date(last)'],
   'steps/tense.ts': ['new Date(t)'],
+  'steps/watching.ts': ['Date.parse(at)'],
   'template/times.ts': ['return onCalendar(new Date(v))'],
   // A length as the browser worked it out (`12px`), and one a drawing says.
   'driver-browser/domsnap.ts': [

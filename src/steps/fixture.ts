@@ -42,7 +42,7 @@ import { ensureProfile } from './profiles.ts';
 import { settleBackground } from './background.ts';
 import { afterEnd, softFail } from './outcome.ts';
 import { runAfterTest } from './pacing.ts';
-import { diagnoseUpTo, finishWatch, watchPage } from './watching.ts';
+import { diagnoseUpTo, finishWatch, hearPagesAgain, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { startTest } from '../settings/index.ts';
@@ -183,6 +183,7 @@ async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): 
     // The last changes on the page since its last picture.
     await recordDeltas(own).catch(() => undefined);
   }
+  hearPagesAgain(info);
   await finishAudits(info).catch(() => undefined);
   await finishRecording(info).catch(() => undefined);
   // Asked once more, so that what a page's script made of a typed secret at the very end is known to

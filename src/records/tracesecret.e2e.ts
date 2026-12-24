@@ -28,7 +28,7 @@ const part = (tag, text) => Object.assign(document.createElement(tag), { textCon
 note.oninput = () => hot(note);
 send.onclick = async () => {
   const v = note.value;
-  out.textContent = 'You typed ' + v; hot(out);
+  out.textContent = 'You typed ' + v; out.classList.toggle('hot', !!v);
   cut.replaceChildren(v.slice(0, 5), part('b', v.slice(5, 8)), part('i', v.slice(8))); hot(cut);
   tip.dataset.tip = v;
   console.log('saw ' + v, { v });

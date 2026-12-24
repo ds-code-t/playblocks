@@ -8,6 +8,7 @@ import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/inde
 import {
   begins,
   followKnown,
+  hearAgain,
   maskPieces,
   maskStamp,
   maskText,
@@ -16,10 +17,12 @@ import {
   withoutTyped,
   withoutValue,
 } from '../template/index.ts';
+import { eventsAfter } from '../records/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
 import { goneTo } from './focus.ts';
+import { keptWords } from './frames.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
@@ -187,6 +190,19 @@ async function markInvestigation(ti: TestInfo): Promise<string[]> {
     '',
   ];
 }
+
+/**
+ * What was typed in plain and kept secret by a later line may stand, up to some letter, in what was kept of the
+ * pages meanwhile: that is heard again before anything the test's end writes is masked.
+ */
+export const hearPagesAgain = (ti: TestInfo): void =>
+  hearAgain(function* () {
+    for (const e of eventsAfter(0).events)
+      if (e.type === 'delta') for (const { t, ...said } of e.changes as { t: number }[]) yield [t, said];
+      else if (e.kind === 'noticed') yield [e.at as number, e.msg];
+    for (const { at, ...row } of watches.get(ti)?.rows ?? []) yield [Date.parse(at), row];
+    yield* keptWords(ti);
+  });
 
 /** At the end of a test: attach the rows, and a diagnosis when it failed. */
 export async function finishWatch(ti: TestInfo): Promise<void> {

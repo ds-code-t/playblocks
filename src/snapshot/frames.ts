@@ -291,13 +291,13 @@ export function keepFramesAgain(
   store: string,
   again: string[][],
   tries: string[][],
-  as: (file: SnapshotFile) => SnapshotFile,
+  as: (file: SnapshotFile, id: string) => SnapshotFile,
 ): Map<string, Buffer> {
   const said = (f: SnapshotFile) => JSON.stringify([f.html, f.meta]);
   const now = new Map<string, SnapshotFile>();
   for (const id of new Set(again.flat())) {
     const was = readFrame(frameFile(store, id));
-    const f = as(was);
+    const f = as(was, id);
     if (said(f) !== said(was)) now.set(id, f);
   }
   const whole = new Map(now);

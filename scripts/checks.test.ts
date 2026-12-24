@@ -579,6 +579,10 @@ test('boundary check: a text cut short by hand in what is told is refused', (t) 
     'return { said: said.text.slice(0, MOST) };',
     'msg = msg.slice(0, 2_000);',
     'log(value.slice(0, max - 1));',
+    // And of what is put together or read first.
+    'what: `${t}: ${v}`.slice(0, 160),',
+    "said.push(String(v.msg ?? '').slice(0, 80));",
+    'return { sig, m: m.slice(0, 120) };',
   ])
     assert.ok(refused(line).length, line);
   // The short number of a commit, a day, and a text put together again are no text told short.

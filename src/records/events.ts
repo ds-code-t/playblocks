@@ -26,6 +26,7 @@ import {
 import { own } from '../own/index.ts';
 import { keptShort, PbError } from '../registry/index.ts';
 import {
+  bareOf,
   MASK,
   maskDeep,
   maskValue,
@@ -36,6 +37,7 @@ import {
   onTemplateNote,
   withoutTyped,
 } from '../template/index.ts';
+import { shapeOf } from './entries.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 import { toldRecord } from './masked.ts';
 import {
@@ -56,8 +58,15 @@ type PbEvent =
   | { type: 'error'; msg: string; scope: ErrorScope }
   | { type: 'plan'; sentence: string; plan: unknown }
   | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
-  | ({ type: 'secrets'; begun?: { of: string; least: number }; held?: ToldValues } & Partial<ToldValues>)
+  | ({ type: 'secrets'; held?: ToldValues } & Partial<ToldValues> & ToldPart)
   | { type: string; [k: string]: unknown };
+
+/** What a page made known of a secret in part, which is a secret in what is its own test's alone (`ShownParts`). */
+interface ToldPart {
+  part?: true;
+  /** It is how this value begins, from so many letters on. */
+  begun?: { of: string; least: number };
+}
 
 /** When something happened, and in which step. */
 export interface When {
@@ -232,16 +241,23 @@ onSkip((e) => {
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
-onSecret((values) => onSecretValues(values));
+onSecret((values, part) => onSecretValues(values, part));
 
-/** Report values as secrets: each whole, and each of its words. */
-export function onSecretValues(values: string[]): void {
+/** Values as the history of runs and an analysis say them, which keep a message's shape without its numbers. */
+const shapesOf = (values: string[]): string[] =>
+  values.map(shapeOf).filter((as, i) => as !== values[i] && bareOf(as.replace(/<[a-z*]+>/g, '')).length >= 3);
+
+/** Report values as secrets: each whole, and each of its words; `part`: a page showed a piece of one so. */
+export function onSecretValues(values: string[], part = false): void {
   if (values.length)
-    reportSecrets({
-      ...toldOf(values, values.flatMap(wordsOf)),
-      beginnings: [...new Set(values.flatMap(beginningsOf))],
-      letters: lettersToldOf(values),
-    });
+    reportSecrets(
+      {
+        ...toldOf([...values, ...shapesOf(values)], values.flatMap(wordsOf)),
+        beginnings: [...new Set(values.flatMap(beginningsOf))],
+        letters: lettersToldOf(values),
+      },
+      part ? { part } : {},
+    );
 }
 
 /**
@@ -255,17 +271,17 @@ export function onHeldSecrets(values: string[]): void {
 
 /** Report the words a page cuts a masked value into: the runner's page of the failure lists each. */
 export function onCutSecrets(words: string[]): void {
-  if (words.length) reportSecrets({ hashes: words.map(hashSecret), sums: [] });
+  if (words.length) reportSecrets({ hashes: words.map(hashSecret), sums: [] }, { part: true });
 }
 
 /** Tell the reporter of values; with no reporter of ours in the run, nobody asks. */
-function reportSecrets(told: ToldValues, more: { begun?: { of: string; least: number } } = {}): void {
+function reportSecrets(told: ToldValues, more: ToldPart = {}): void {
   if (process.env[RUN_KEY]) recordEvent({ type: 'secrets', ...told, ...more });
 }
 
 // A page repeats a secret: how it begins may stand in the runner's own files (its error page) too.
 onBeginnings((value, least, beginnings) =>
-  reportSecrets(toldOf(beginnings), { begun: { of: hashSecret(value), least } }),
+  reportSecrets(toldOf(beginnings), { part: true, begun: { of: hashSecret(value), least } }),
 );
 
 /** Record a business entity (account number, case id, test user) used by this test. */

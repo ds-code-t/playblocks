@@ -11,6 +11,7 @@
 import { type Box, matchesInImage } from '../search-core/index.ts';
 import { resize } from '../select/index.ts';
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
+import { toldShort } from '../registry/index.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Entry } from './entries.ts';
@@ -372,7 +373,7 @@ export function scanLog(
         src: 'log',
         ...(e.st ? { st: e.st } : {}),
         at: `e${e.id}`,
-        m: m.slice(0, 120),
+        m: toldShort(m, 120),
         t: e.t,
         scan,
       });

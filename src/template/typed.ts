@@ -15,6 +15,10 @@
 // comes as if it were typed, a code read out). That is found out by what the page says of it, once it has said
 // enough to tell it from words of its own (`followKnown`).
 //
+// Of a text typed in plain that only a later line says is a secret nothing was kept out meanwhile. So what the
+// run kept of its pages from its first letter on is heard again as the test ends (`hearAgain`): where it holds a
+// beginning, in the field or in what the page says, how the secret begins is masked in all of that too.
+//
 // And a page may write a secret its own way in the very field it is typed into: in capitals, in groups
 // of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
 // same, so the text it was made into is masked by value too, there and wherever else it stands. A long
@@ -23,7 +27,7 @@
 import { getTestScope } from '../data/index.ts';
 import { bareOf, type Begun, decoded, holdsValue, knownApart, type Masked, maskAll } from './masking.ts';
 import { fieldsTogether } from './pieces.ts';
-import { maskAs, maskBeginnings, maskedBeginnings, maskedValues, maskStamp } from './resolve.ts';
+import { maskAs, maskBeginnings, maskedBeginnings, maskedValues, maskStamp, onSecret } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
 const TAIL_MS = 300;
@@ -66,10 +70,63 @@ interface Followed {
 }
 const followed = new Map<string, Followed>();
 
-/** The page repeats a secret: how it begins is masked by value from now on. */
-function repeats(f: Followed): void {
+/** The page repeats a secret: how it begins is masked by value from now on, `before` in the pictures taken until now too. */
+function repeats(f: Followed, before = false): void {
   followed.delete(f.value);
-  maskBeginnings(f.value, Math.max(3, f.own + 1), f.owner);
+  maskBeginnings(f.value, Math.max(3, f.own + 1), f.owner, before);
+}
+
+/** A text on its way into a page: from when, and until when (the page's answer to the last key too). */
+interface TypedText {
+  at: number;
+  until: number;
+  owner?: object;
+}
+/** What the running test typed so far (outside a test: this process): a later line may say that it, or a part of it, is a secret. */
+const typedSoFar = new Map<string, TypedText>();
+/** How many of those are kept, the last ones. */
+const TYPED_MAX = 2000;
+/** Those that a line kept secret since. */
+const late = new Map<string, TypedText>();
+onSecret((values, part) => {
+  for (const value of part ? [] : values)
+    for (const [text, typed] of typedSoFar)
+      if (!typedSecrets.has(value) && text.includes(value) && !late.has(value)) late.set(value, typed);
+});
+
+/** Each text in a value that a run keeps. */
+const textsIn = (v: unknown): string[] =>
+  typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : [];
+
+/**
+ * What a run kept of the test's pages, each with when it was said, heard again where a line kept secret what was
+ * typed in plain before it. How it begins is masked, in what was kept before as well, where anything said it
+ * while the letters went in (a page that was read then, the page's console), or the page repeats it later. The
+ * words the page had before stay, however the secret begins.
+ */
+export function hearAgain(said: () => Iterable<[at: number, said: unknown]>): void {
+  if (!late.size) return;
+  const all = [...said()].flatMap(([at, words]) => textsIn(words).map((text) => ({ at, text })));
+  for (const [value, { at, until, owner }] of late) {
+    const f: Followed = { value, owner, own: 0, seen: new Map() };
+    for (const t of all) if (t.at < at) f.own = Math.max(f.own, begunIn(t.text, value));
+    const least = Math.max(3, f.own + 1);
+    const again = all.filter(
+      (t) =>
+        t.at >= at && ((t.at <= until && begunIn(t.text, value) >= least) || repeated(t.text, value, f.seen)),
+    );
+    if (again.length) repeats(f, true);
+  }
+  late.clear();
+}
+
+/** How many of a secret's first letters stand somewhere in a text, the whole of it left out. */
+function begunIn(text: string, value: string): number {
+  const secret = value.toLowerCase();
+  const rest = text.toLowerCase().split(secret).join(' ');
+  let n = 0;
+  while (n < secret.length && rest.includes(secret.slice(0, n + 1))) n++;
+  return n;
 }
 
 /** A page's words (a console line, an error, an address): whether one says a typed secret again, a letter longer. */
@@ -254,6 +311,19 @@ export function pageSays(text: () => string, rows: () => string[][] = () => []):
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */
 export async function typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T> {
+  const owner = getTestScope();
+  for (const [t, was] of typedSoFar) if (was.owner !== owner) typedSoFar.delete(t);
+  if (typedSoFar.size >= TYPED_MAX) typedSoFar.delete(typedSoFar.keys().next().value!);
+  const now = typedSoFar.get(text) ?? { at: Date.now(), until: Infinity, owner };
+  typedSoFar.set(text, now);
+  try {
+    return await typeTold(text, type, owner);
+  } finally {
+    now.until = Date.now() + TAIL_MS;
+  }
+}
+
+async function typeTold<T>(text: string, type: (typing?: Typing) => Promise<T>, owner?: object): Promise<T> {
   const now = maskedValues().flatMap(({ value, anyCase }) => {
     const from = anyCase ? text.toLowerCase().indexOf(value.toLowerCase()) : text.indexOf(value);
     return from < 0
@@ -261,7 +331,6 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
       : [{ text: text.slice(0, from + value.length), from, until: Infinity, half: true, value, anyCase }];
   });
   if (!now.length) return type();
-  const owner = getTestScope();
   // What another test typed ended with it.
   for (const f of followed.values()) if (f.owner !== owner) followed.delete(f.value);
   for (const m of typedSecrets.values()) if (m.owner !== owner) typedSecrets.delete(m.value);
@@ -293,7 +362,9 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
       own: (letters) => {
         for (const [i, f] of mine.entries()) f.own = letters[i] ?? 0;
       },
-      repeats: () => mine.forEach(repeats),
+      repeats: () => {
+        for (const f of mine) repeats(f);
+      },
       holds: (words, all) => held(words, all, now, owner),
     });
   } finally {
@@ -306,6 +377,8 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
 export function forgetTyped(owner: object): void {
   for (const f of followed.values()) if (f.owner === owner) followed.delete(f.value);
   for (const m of typedSecrets.values()) if (m.owner === owner) typedSecrets.delete(m.value);
+  for (const kept of [typedSoFar, late])
+    for (const [text, typed] of kept) if (typed.owner === owner) kept.delete(text);
   known = undefined;
   knownSeen.clear();
 }

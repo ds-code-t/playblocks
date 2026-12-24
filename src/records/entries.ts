@@ -4,6 +4,7 @@
 import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
 import type { Cost, TestCost } from '../own/index.ts';
+import { toldShort } from '../registry/index.ts';
 import { AT_FAILURE, entityText } from './moments.ts';
 import { FRAMEWORK, saidBy } from './saidby.ts';
 
@@ -44,17 +45,17 @@ export interface Entry {
   key?: string;
 }
 
-const clip = (s: string, n = 160) => {
-  const one = s.replace(/[​﻿]/g, '').replace(/\s+/g, ' ').trim();
-  return one.length > n ? `${one.slice(0, n - 1)}…` : one;
-};
+const clip = (s: string, n = 160) => toldShort(s.replace(/[​﻿]/g, '').replace(/\s+/g, ' ').trim(), n);
 
 /**
  * A message's template: what stays when the parts that vary are masked (quoted values, numbers,
  * ids, addresses, times). Drain-style, with PlayBlocks' own masks; no learning needed.
  */
-export function templateOf(msg: string): string {
-  return clip(msg, 400)
+export const templateOf = (msg: string): string => shapeOf(clip(msg, 400));
+
+/** A text with what varies in it left out. */
+export function shapeOf(text: string): string {
+  return text
     .replace(/https?:\/\/[^\s"'<>]+/g, '<url>')
     .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z?\b/g, '<time>')
     .replace(/"[^"]*"|'[^']*'/g, '"*"')
