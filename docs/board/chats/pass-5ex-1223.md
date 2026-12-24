@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ex of docs/plan.md: the second pass of 5em (every loop, every and a repeat group on a list that reloads)
 started: 2026-12-23T23:46:29Z
-last seen: 2026-12-24T01:56:24Z
+last seen: 2026-12-24T02:38:15Z
 inbox mark: 2026-12-24T02:18:11Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T02:18:11Z
 - 2026-12-24T00:14:31Z some 2,400 runs of loops and every on lists that reload: two ways a line passes with a row left out that is there; pages, frames, verbs, costs and put-backs next
 - 2026-12-24T01:05:03Z put-backs: every one the line names for turns.test.ts fails it; the browser ones run now; costs are the same as before the step; mends next
 - 2026-12-24T01:56:24Z every put-back the line names is noticed; dialogs, an app and scrolled boxes are the last to run
+- 2026-12-24T02:38:15Z the page is written; the whole check runs before the push
