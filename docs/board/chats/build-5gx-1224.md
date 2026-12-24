@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5gx of docs/plan.md, urgent: a kept thing in a list drawn anew is itself, and what else the pass of 5dv found, to completion
 started: 2026-12-24T09:20:08Z
-last seen: 2026-12-24T09:20:11Z
+last seen: 2026-12-24T09:28:15Z
 inbox mark: 2026-12-24T09:20:08Z
 
 ## Log
 - 2026-12-24T09:20:08Z started: Take step 5gx of docs/plan.md, urgent: a kept thing in a list drawn anew is itself, and what else the pass of 5dv found, to completion
 - 2026-12-24T09:20:11Z claimed step-5gx
+- 2026-12-24T09:28:15Z read the page and the code; reproducing findings 1 to 5 before the mends
