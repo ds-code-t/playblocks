@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fw of docs/plan.md, urgent for the first: a loop over them by one look, the small points of the pass of 5cp, and what step 5ft left, to completion
 started: 2026-12-24T06:11:30Z
-last seen: 2026-12-24T06:39:24Z
+last seen: 2026-12-24T06:54:38Z
 inbox mark: 2026-12-24T06:36:11Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T06:36:11Z
 - 2026-12-24T06:20:46Z changed what step-5fw touches
 - 2026-12-24T06:27:25Z building: one rule for a phrase and a loop on them (thoseThere), a cover waited out at each turn, one that goes while its press waits; the loop's members next
 - 2026-12-24T06:39:24Z the loop over them, all of them, covers, counts and one that goes while its press waits are built and right on a page and a session; loops the same next, then the small points and the guards
+- 2026-12-24T06:54:38Z all points built; unit tests of steps, lexicon and backbone green but a fake; writing the guards
