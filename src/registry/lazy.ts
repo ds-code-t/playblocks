@@ -4,11 +4,11 @@
 // HTML parser and the YAML library that only some steps need. On Windows each file read costs far
 // more than on Linux, so a start now reads only what it uses.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { existsSync, readFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { createRequire, registerHooks, type RegisterHooksOptions } from 'node:module';
-import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { types } from 'node:util';
+import { forget, isModule, nowOf, readAnew, stampOf, toolHooks } from './asrun.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -50,87 +50,55 @@ export function defaultOf(mod: unknown): unknown {
   return holds(own) && own.__esModule ? own.default : own;
 }
 
-/** Whether a file is a module: by its ending, else by the nearest package.json. */
-function isModule(path: string): boolean {
-  const ending = /\.([mc])[jt]s$/i.exec(path)?.[1].toLowerCase();
-  if (ending) return ending === 'm';
-  for (let dir = dirname(path); ; dir = dirname(dir)) {
-    const file = join(dir, 'package.json');
-    if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')).type === 'module';
-    if (dir === dirname(dir)) return false;
-  }
-}
-
 /** Whether Playwright finds and compiles what this process loads: it has the endings Node knows nothing of. */
 const inARun = (): boolean => '.tsx' in require.extensions;
 
-/** What an import may leave out, in the order it is looked for. */
-const ENDINGS = ['.ts', '.tsx', '.js', '.mts', '.cts', '.mjs', '.cjs', '/index.ts', '/index.js'];
-
-/** A file that imports or exports by the words of a module. */
-const WRITTEN_AS_MODULE = /^\s*(?:import\s*(?:[\w$*{]|['"])|export\s*(?:[*{]|[a-z]))/m;
-
 /**
- * How a file of the project, and what it imports, is read while it is run. Playwright takes what is asked
- * for at once for a script, also where the run has it as a module, and the two are not one file then: so it
- * is told that it is imported. A tool, which has no Playwright to read it, reads it as a run does: an import may
- * leave out the ending, and what is written as a module is one, though package.json says it is a script.
+ * Playwright takes what is asked for at once for a script, also where the run has it as a module, and the two are
+ * not one file then: so it is told that it is imported.
  */
-const READ_AS_IMPORTED: RegisterHooksOptions = {
-  resolve(specifier, context, next) {
-    try {
-      return next(specifier, context);
-    } catch (e) {
-      if (inARun() || !/^\.\.?\//.test(specifier)) throw e;
-      for (const ending of ENDINGS)
-        try {
-          return next(`${specifier}${ending}`, context);
-        } catch {
-          // Not this one.
-        }
-      throw e;
-    }
-  },
-  load(url, context, next) {
-    if (inARun()) return next(url, { ...context, conditions: [...context.conditions, 'import'] });
-    // Its ending, with no stamp behind it.
-    const ending = /\.[jt]s(?=\?|$)/.exec(url)?.[0];
-    const own = url.startsWith('file:') && !url.includes('/node_modules/');
-    const script = own && ending && !/^module/.test(context.format ?? '');
-    const source = script ? readFileSync(new URL(url), 'utf8') : '';
-    if (!WRITTEN_AS_MODULE.test(source)) return next(url, context);
-    return { format: ending === '.ts' ? 'module-typescript' : 'module', source, shortCircuit: true };
-  },
+const AS_IMPORTED: RegisterHooksOptions = {
+  load: (url, context, next) => next(url, { ...context, conditions: [...context.conditions, 'import'] }),
 };
 
-/** When each file was written that was run, where whoever asked for it said so. */
-const ran = new Map<string, number | undefined>();
+/** What tells whether a file of the project, or in a tool anything it imports, was written since it was last asked. */
+export const writtenSince = (path: string): string =>
+  inARun() ? String(statSync(path).mtimeMs) : stampOf(path);
 
 /**
- * Run a file of the project, once in a process, and give what it gives (`defaultOf`). With a `stamp` (when
- * it was written) a tool, which may go on for days, runs one that was written again since anew.
+ * Run a file of the project, once in a process, and give what it gives (`defaultOf`). `anew`: a tool, which may go
+ * on for days, runs one that was written again since, or that imports one that was, anew.
  */
-export async function importFile(path: string, stamp?: number): Promise<unknown> {
+export async function importFile(path: string, { anew }: { anew?: true } = {}): Promise<unknown> {
   // Playwright compiles a script to one, and finds what it imports only where it is required.
   if (inARun() && !isModule(path)) return requireFile(path);
-  if (!ran.has(path)) ran.set(path, stamp);
   const { href } = pathToFileURL(path);
-  const again = stamp !== undefined && stamp !== ran.get(path);
-  const hooks = inARun() ? undefined : registerHooks(READ_AS_IMPORTED);
+  if (inARun()) return defaultOf(await later(() => import(href)));
+  if (anew) readAnew(path);
+  const hooks = registerHooks(toolHooks());
   try {
-    return defaultOf(await later(() => import(again ? `${href}?v=${stamp}` : href)));
+    return defaultOf(await later(() => import(href)));
+  } catch (e) {
+    if (anew) forget(path);
+    throw e;
   } finally {
-    hooks?.deregister();
+    hooks.deregister();
   }
 }
 
-/** The same at once, for what is read as a value is worked out: a data file. All it exports is plain data. */
+/** The same at once, and anew, for what is read as a value is worked out: a data file. All it exports is plain data. */
 export function requireFile(path: string): unknown {
-  const hooks = !inARun() || isModule(path) ? registerHooks(READ_AS_IMPORTED) : undefined;
+  const tool = !inARun();
+  if (tool) readAnew(path);
+  const hooks = tool ? registerHooks(toolHooks()) : isModule(path) ? registerHooks(AS_IMPORTED) : undefined;
+  const { ask, of } = tool ? nowOf(path) : { ask: path, of: (got: unknown) => got };
   try {
-    const mod = outsideTests(() => require(path));
+    const mod = of(outsideTests(() => require(ask)));
     const all = types.isModuleNamespaceObject(mod) || (mod as { __esModule?: unknown } | null)?.__esModule;
-    return all && !('default' in mod) ? { ...mod } : defaultOf(mod);
+    return all && !('default' in (mod as object)) ? { ...(mod as object) } : defaultOf(mod);
+  } catch (e) {
+    if (tool) forget(path);
+    throw e;
   } finally {
     hooks?.deregister();
   }

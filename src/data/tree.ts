@@ -16,7 +16,7 @@
 // or its named exports); the Workbench never runs them, the run loads them.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { PbError, requireFile } from '../registry/index.ts';
+import { PbError, requireFile, writtenSince } from '../registry/index.ts';
 import { IGNORED } from './catalog.ts';
 import { parsePath, selectPath } from './path.ts';
 import { yaml } from './yaml.ts';
@@ -51,7 +51,7 @@ interface Folder {
 }
 
 const folders = new Map<string, { at: number; f: Folder }>();
-const parsed = new Map<string, { mtime: number; value: unknown }>();
+const parsed = new Map<string, { written: string | number; value: unknown }>();
 const trees = new Map<string, { at: number; mounts: Map<string, string> }>();
 const TTL = process.env.TEST_WORKER_INDEX !== undefined ? Number.POSITIVE_INFINITY : 3000;
 
@@ -131,11 +131,13 @@ export function registerFileShape(test: (v: unknown) => boolean, convert: (v: un
 }
 
 export function readDataFile(file: string): unknown {
-  const mtime = statSync(file).mtimeMs;
+  const run = /\.[cm]?[jt]s$/i.test(file);
+  // One that is run may import others, which may have been written since.
+  const written = () => (run ? writtenSince(file) : statSync(file).mtimeMs);
   const have = parsed.get(file);
-  if (have && have.mtime === mtime) return have.value;
+  if (have && have.written === written()) return have.value;
   let value: unknown;
-  if (/\.[cm]?[jt]s$/i.test(file)) {
+  if (run) {
     // Its default export is the value, else its named exports.
     try {
       value = requireFile(file);
@@ -151,7 +153,7 @@ export function readDataFile(file: string): unknown {
     }
   }
   for (const sh of shapes) if (sh.test(value)) value = sh.convert(value);
-  parsed.set(file, { mtime, value });
+  parsed.set(file, { written: written(), value });
   return value;
 }
 

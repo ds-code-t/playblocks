@@ -73,7 +73,7 @@ export {
   putDefinitions,
 } from './inforce.ts';
 export { LastUsed } from './lastused.ts';
-export { defaultOf, importFile, later, lazyModule, requireFile } from './lazy.ts';
+export { defaultOf, importFile, later, lazyModule, requireFile, writtenSince } from './lazy.ts';
 export {
   highest,
   type Impact,
