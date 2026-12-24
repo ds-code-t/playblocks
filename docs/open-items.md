@@ -2343,7 +2343,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 6b-9 (`docs/review/2026-12-23-6b9-second-pass.md`): 1 to 8, step 6b-12's, urgent for 1 and 2.
 - Found by the pass of 5cq (`docs/review/2026-12-23-5cq-second-pass.md`): 4 to 7, step 5fa's.
 - Left of what the pass of 5dr found (`docs/review/2026-12-23-5dr-second-pass.md`), its small points, all older, step 5gh's: a secret with no rectangle and nothing round it that says the words stands in clear, since nothing says where, and so does one that the helper leaves out of a very long list (past 2,000 in one parent); `take a screenshot of the "x" Text` while it glides holds 60 to 90% of it, since it is cut where the thing was found, before the picture; and some put-backs of step 5dr that no guard notices (`maskScreenshots: false` in an app, a trigger at a phrase's end asked where the steps are, the place of a phrase that failed asked late, `shots.timeline` with no tab named).
-- Left by step 6b-15, both older than it, in no step:
+- Left by step 6b-15, both older than it, step 5gq's:
   - What is said inside a call (a comment among its options, beside a row of a table) goes when that block's own fields are changed, and a call laid out over several lines is then written on one: its head and its end are written anew from the fields (`emitNew` in `src/workbench/spec.ts`), where an input of a flow is changed in its place (`withParts`).
   - A flow copied in a file's setup has a name of its own in code and still the title of the first, so two flows go by one name.
 - Found by the pass of 5de (`docs/review/2026-12-23-5de-second-pass.md`): a key written letter by letter stands in pictures; step 5gd's, urgent for 1 to 3.
