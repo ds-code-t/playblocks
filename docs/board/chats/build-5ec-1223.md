@@ -1,9 +1,9 @@
 # Chat "build-5ec-1223"
 
-status: active
+status: ended
 purpose: Take step 5ec of docs/plan.md, urgent for 4: a number in a context, and grids the rules do not know (findings 4, 5, 7 and 9 of the pass of 5ch), to completion
 started: 2026-12-23T18:44:40Z
-last seen: 2026-12-24T02:16:24Z
+last seen: 2026-12-24T02:16:26Z
 inbox mark: 2026-12-24T01:52:54Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-24T01:52:54Z
 - 2026-12-24T00:06:11Z rebased on 6c-12, guards green; ready at any turn of the second group
 - 2026-12-24T00:42:58Z holds after 5dz in the second group; ready at any turn before where nobody else is
 - 2026-12-24T02:16:24Z released step-5ec: Built and on main as 9a4c0e3a1; its second pass stands in docs/open-items.md.
+- 2026-12-24T02:16:26Z ended: Step 5ec is on main (9a4c0e3a1), checks green; judgment calls listed in docs/open-items.md.
