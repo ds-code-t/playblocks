@@ -1242,7 +1242,9 @@ function repeatSlot(
     }
     if (
       REPEAT_SLOTS.some((x) => x.option === m[1]) ||
-      ['check', 'counter', 'profile', 'context'].includes(m[1])
+      ['check', 'counter', 'profile', 'context'].includes(m[1]) ||
+      // One worked out in code stays as it is written.
+      (m[1] === 'skip' && m[2] === 'true')
     )
       out[m[1]] = m[2];
     else extra.push(`${m[1]}: ${m[2]}`);

@@ -122,6 +122,9 @@ test('on', async ({ page }) => {
   await repeat(2, async () => {
     await pb('click the "Next" Button');
   });
+  if (slow) {
+    await pb('click the "Next" Button');
+  }
 });
 `;
 
@@ -146,17 +149,34 @@ test('disabling: skip: true and test.skip open faded, and the switch saves back'
      return [on.isEnabled(), click.isEnabled(), rep.isEnabled()];`,
   )) as boolean[];
   assert.deepEqual([offOn, ...state], [false, true, false, true]);
-  // Switch them round: the first test on, the click on, the repeat off.
-  const set = `const set = (b, off) => (b.setDisabledReason ? b.setDisabledReason(off, 'MANUALLY_DISABLED') : b.setEnabled(!off));`;
-  await run(
-    page,
-    `${set}
-     const click = ${testBlock}.getInputTargetBlock('BODY');
-     const rep = click.getNextBlock();
-     set(click, false); set(rep, true);`,
+  // Switch them round from their menus: the click on, the repeat off, and the first test on.
+  const flip = (...found: string[]) =>
+    run(
+      page,
+      `const item = Blockly.ContextMenuRegistry.registry.getItem('pb_switch');
+       for (const block of [${found.join(', ')}])
+         if (item.preconditionFn({ block }) === 'enabled') item.callback({ block });`,
+    );
+  const click = `${testBlock}.getInputTargetBlock('BODY')`;
+  // Shown as text, and as blocks again, a step is still off.
+  for (const type of ['pb_step', 'pb_line']) {
+    await page.evaluate(
+      `(async () => { const ws = window.pbWorkspace; await window.pbToggleText(${click}); })()`,
+    );
+    assert.deepEqual(await run(page, `const b = ${click}; return [b.type, b.isEnabled()];`), [type, false]);
+  }
+  // An if holds no switch in the file, so its menu offers none.
+  assert.equal(
+    await run(
+      page,
+      `const block = ${click}.getNextBlock().getNextBlock();
+       return Blockly.ContextMenuRegistry.registry.getItem('pb_switch').preconditionFn({ block });`,
+    ),
+    'hidden',
   );
+  await flip(click, `${click}.getNextBlock()`);
   await page.evaluate(() => (window as any).pbSwitchTest('off'));
-  await run(page, `${set} set(${testBlock}, false);`);
+  await flip(testBlock);
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'd.spec.ts'), 'utf8');
@@ -165,6 +185,12 @@ test('disabling: skip: true and test.skip open faded, and the switch saves back'
     out,
     /await pb\('click the "Save" Button'\);\n {2}await repeat\(\{ times: 2, skip: true \}, async/,
   );
+  // Saved, the canvas shows the file: the repeat is off, and on again it is written as it was.
+  await page.evaluate(() => (window as any).pbSwitchTest('on'));
+  assert.equal(await run(page, `return ${click}.getNextBlock().isEnabled();`), false);
+  await flip(`${click}.getNextBlock()`);
+  await page.evaluate(() => (window as any).pbApp.save());
+  assert.match(readFileSync(join(dir, 'd.spec.ts'), 'utf8'), /\n {2}await repeat\(2, async/);
 });
 
 const RECORDED = `import { test, pb } from 'playblocks';

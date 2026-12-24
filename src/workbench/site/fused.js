@@ -5,7 +5,9 @@
    save they are written back as their own lines just above it, as they were.
    Whenever lines fuse too: consecutive whenever lines are one whenever block, one row each; the
    steps nested beneath the last are the block's body, and a line that carries nested steps ends its
-   stack. On save each row is a line again, the last one holding the body. */
+   stack. The settings the last line has for those steps are the block's, and so is being disabled: a
+   line switched off is in no block with one that is not, as the run passes it over. On save each row is
+   a line again, the last one holding the body and the settings. */
 (() => {
   /** Whether a step is a given line, from its plan. */
   const isGiven = (m) => {
@@ -17,12 +19,20 @@
     const acts = m && m.kind === 'step' && m.phrase && m.phrase.actions;
     return !!(acts && acts.length === 1 && acts[0].word === 'step.whenever');
   };
-  /** Consecutive whenever lines as whenever blocks: { kind: 'whenever', rows, body }. */
+  /** Consecutive whenever lines as whenever blocks: { kind: 'whenever', rows, body, settings, skip }. */
   const foldWhenever = (list) => {
     const out = [];
     let rows = [];
-    const flush = () => {
-      if (rows.length) out.push({ kind: 'whenever', rows, body: [] });
+    const flush = (body = []) => {
+      const { settings, skip } = rows.at(-1) ?? {};
+      if (rows.length)
+        out.push({
+          kind: 'whenever',
+          rows,
+          body,
+          ...(settings ? { settings } : {}),
+          ...(skip ? { skip } : {}),
+        });
       rows = [];
     };
     for (const m of list) {
@@ -31,11 +41,9 @@
         out.push(m);
         continue;
       }
+      if (rows.length && !rows[0].skip !== !m.skip) flush();
       rows.push(m);
-      if (m.body?.length) {
-        out.push({ kind: 'whenever', rows, body: m.body });
-        rows = [];
-      }
+      if (m.body?.length) flush(m.body);
     }
     flush();
     return out;
@@ -67,14 +75,19 @@
     out.push(...top);
     return out;
   };
-  /** A block's model back to lines: its given lines, then the step itself (a whenever block: its rows, the last holding the body). */
+  /**
+   * A block's model back to lines: its given lines, then the step itself (a whenever block: its rows, the
+   * last holding the body and the settings, each switched off where the block is).
+   */
   const unfold = (m, fusedTop) => {
     if (m.kind !== 'whenever') return [...(fusedTop || []), m];
-    const rows = m.rows.map((r) => ({ ...r }));
+    const rows = m.rows.map(({ skip: _, ...r }) => (m.skip ? { ...r, skip: true } : r));
     const last = rows.at(-1);
     if (last) {
       if (m.body?.length) last.body = m.body;
       else delete last.body;
+      if (m.settings) last.settings = m.settings;
+      else delete last.settings;
     }
     return [...(fusedTop || []), ...rows];
   };

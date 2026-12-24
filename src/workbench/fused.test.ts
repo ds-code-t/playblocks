@@ -9,7 +9,17 @@ import { runInNewContext } from 'node:vm';
 import { parseSentence } from '../steps/index.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
-type M = { kind: string; sentence?: string; phrase?: unknown; body?: M[]; fusedTop?: M[] };
+type M = {
+  kind: string;
+  sentence?: string;
+  phrase?: unknown;
+  body?: M[];
+  fusedTop?: M[];
+  raw?: string;
+  rows?: M[];
+  settings?: Record<string, unknown>;
+  skip?: boolean;
+};
 type Api = {
   isGiven(m: M): boolean;
   fold(l: M[]): M[];
@@ -81,5 +91,49 @@ test('a step line is a given line only by its plan, never by its text', () => {
   assert.equal(
     F.isGiven({ kind: 'step', phrase: { actions: parseSentence('given "x" is "1"').actions } }),
     true,
+  );
+});
+
+test("a whenever block's settings and being switched off are its own, and go back to its lines", () => {
+  const src = `import { pb, test } from 'playblocks';
+
+test('w', async () => {
+  await pb('whenever the page loads, log "a"');
+  await pb('whenever a step ends, log "b"', { profile: { stepPause: 1 } }, async () => {
+    await pb('log "in"');
+  });
+  await pb('whenever the page loads, log "c"');
+  await pb('whenever a step ends, log "d"', { skip: true }, async () => {
+    await pb('log "in"');
+  });
+});
+`;
+  const model = parseSpec(src);
+  const body = (model.blocks.find((b) => b.kind === 'test') as unknown as M).body!;
+  annotate(body);
+  const folded = F.fold(body);
+  const says = (m: M) => ({ rows: m.rows!.length, settings: { ...m.settings }, skip: !!m.skip });
+  // A line switched off is in no block with one that is not: the run passes it over, and its steps.
+  assert.deepEqual(
+    [...folded.map(says)],
+    [
+      { rows: 2, settings: { stepPause: 1 }, skip: false },
+      { rows: 1, settings: {}, skip: false },
+      { rows: 1, settings: {}, skip: true },
+    ],
+  );
+  /** The file with these blocks in its test. */
+  const written = (list: M[]) => {
+    const lines = list.flatMap((m) => F.unfold(m));
+    const blocks = model.blocks.map((b) => (b.kind === 'test' ? { ...b, body: lines } : b));
+    return emitSpec({ ...model, blocks: blocks as unknown as typeof model.blocks });
+  };
+  assert.equal(written(folded), src);
+  const [first, ...others] = folded;
+  assert.equal(
+    written([{ ...first!, settings: { stepPause: 2 }, skip: true }, ...others]),
+    src
+      .replace(`log "a"');`, `log "a"', { skip: true });`)
+      .replace('{ profile: { stepPause: 1 }', '{ skip: true, profile: { stepPause: 2 }'),
   );
 });

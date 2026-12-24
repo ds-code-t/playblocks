@@ -126,3 +126,117 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
     [5, '3600000', 'hours'],
   );
 });
+
+const HELD = `import { pb, test } from 'playblocks';
+
+test('w', async () => {
+  // Says what has loaded.
+  await pb('whenever the page loads, log "loaded"');
+  // Watches the steps.
+  await pb('whenever a step ends, set the "waitTime" setting to 9000', { profile: { stepPause: 146 } }, async () => {
+    await pb('log "in"');
+    // And no more.
+  });
+  await pb('log "after"');
+});
+`;
+
+test('a whenever block has settings of its own and is switched off as a whole, and both are saved', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'w.spec.ts': HELD });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  const open = async () => {
+    await page.goto(`${wb.url}&file=w.spec.ts`);
+    await page.waitForSelector('body[data-opened="w.spec.ts"]');
+  };
+  const saved = async () => {
+    await page.evaluate(() => (window as any).pbApp.save());
+    return readFileSync(join(dir, 'w.spec.ts'), 'utf8');
+  };
+  /** Run something on the whenever block. */
+  const block = <T>(fn: string): Promise<T> =>
+    page.evaluate(
+      `((w) => { ${fn} })(window.pbWorkspace.getAllBlocks(true).find((b) => b.type === 'pb_whenever'))`,
+    );
+  const settings = async (of: string) => {
+    await page.evaluate(`window.pbEditSettings(window.pbWorkspace.getAllBlocks(true).find((b) => ${of}))`);
+    await page.waitForSelector('#settings-dialog[open]');
+  };
+  const close = async (how: string) => {
+    await page.click(`#settings-dialog button[value="${how}"]`);
+    await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+  };
+  /** What the panel of a line says of the pause and of the wait while it sets neither. */
+  const there = async (line: string) => {
+    await settings(`b.type === 'pb_line' && b.sentence_() === '${line}'`);
+    const shown = [];
+    for (const k of ['stepPause', 'waitTime'])
+      shown.push(await page.getAttribute(`#settings-dialog [data-setting="${k}"]`, 'placeholder'));
+    await close('cancel');
+    return shown;
+  };
+  const MAY = 'may be set to 9000 by the line "set the "waitTime" setting to 9000"';
+  await open();
+  assert.deepEqual(await there('log "in"'), ['146 (the whenever block)', `unset; ${MAY}`]);
+  assert.deepEqual(await there('log "after"'), ['0 (default)', `unset; ${MAY}`]);
+  assert.equal(await saved(), HELD);
+
+  /** Pick an item of the block's own menu. */
+  const pick = (id: string) =>
+    block(
+      `const x = Blockly.ContextMenuRegistry.registry.getItem('${id}');
+       if (x.preconditionFn({ block: w }) !== 'enabled') throw new Error('${id} is not offered');
+       x.callback({ block: w });`,
+    );
+  // Its own menu has the panel, which shows what the block sets and saves what is set there.
+  await pick('pb_settings');
+  await page.waitForSelector('#settings-dialog[open]');
+  assert.equal(await page.textContent('#settings-title'), 'Settings for the whenever block');
+  assert.equal(await page.inputValue('[data-setting="stepPause"]'), '146');
+  await page.fill('[data-setting="phrasePause"]', '7');
+  await close('ok');
+  const set = HELD.replace('stepPause: 146 }', 'stepPause: 146, phrasePause: 7 }');
+  assert.equal(await saved(), set);
+
+  // Its code is its lines.
+  await pick('pb_view_code');
+  await page.waitForFunction(() => (document.querySelector('#editor') as HTMLDialogElement).open);
+  assert.equal(
+    await page.inputValue('#editor-text'),
+    [
+      `await pb('whenever the page loads, log "loaded"');`,
+      `await pb('whenever a step ends, set the "waitTime" setting to 9000', { profile: { stepPause: 146, phrasePause: 7 } }, async () => {`,
+      `  await pb('log "in"');`,
+      '  // And no more.',
+      '});',
+    ].join('\n'),
+  );
+  await page.evaluate(() => (document.querySelector('#editor') as HTMLDialogElement).close());
+
+  // Switched off, each of its lines is: a trigger left on would still fire. Nothing of it counts then.
+  await pick('pb_switch');
+  assert.deepEqual(await there('log "after"'), ['0 (default)', 'unset']);
+  const off = set
+    .replace(`log "loaded"');`, `log "loaded"', { skip: true });`)
+    .replace('{ profile: {', '{ skip: true, profile: {');
+  assert.equal(await saved(), off);
+  await open();
+  assert.equal(await block('return w.isEnabled();'), false);
+  assert.equal(await saved(), off);
+  await pick('pb_switch');
+  assert.equal(await saved(), set);
+
+  // A new row stands behind the others: what the last one held for the steps goes to it with them.
+  await block(`w.addRow_({ on: 'page blocked', step: 'dismiss the Dialog' });`);
+  assert.equal(
+    await saved(),
+    set
+      .replace(/, (\{ profile: \{[^}]*\} \}), async \(\) => \{/, ');')
+      .replace(
+        `    await pb('log "in"');`,
+        `  await pb('whenever the page is blocked, dismiss the Dialog', { profile: { stepPause: 146, phrasePause: 7 } }, async () => {\n    await pb('log "in"');`,
+      ),
+  );
+});

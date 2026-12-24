@@ -2082,6 +2082,7 @@ window.pbBlocks = (() => {
       // Whenever lines fused into one block: each row's line kept whole, its fields drawn from its row.
       case 'whenever':
         extra.rows = m.rows;
+        if (m.settings) extra.settings = m.settings;
         b.loadExtraState({ rows: [] });
         b.loadExtraState({ rows: m.rows.map((r) => r.phrase.actions[0].whenever) });
         break;
@@ -2210,10 +2211,12 @@ window.pbBlocks = (() => {
       .filter((c) => c !== b.getNextBlock())
       .flatMap((c) => c.getDescendants(false));
 
+  /** Switch a block off, or on again. */
   function setDisabled(b, off) {
     if (b.setDisabledReason) b.setDisabledReason(off, 'MANUALLY_DISABLED');
     else b.setEnabled?.(!off);
   }
+  /** Whether a block is switched off itself, as the canvas keeps it. */
   const disabledOf = (b) => (b.isEnabled ? !b.isEnabled() : false);
 
   /**
@@ -2395,19 +2398,20 @@ window.pbBlocks = (() => {
           body: body(),
         });
       // A whenever block: its rows as lines again, an edited row written by the server from its fields.
-      case 'pb_whenever':
+      case 'pb_whenever': {
+        const lines = d.rows ?? [];
+        // What the last line says for the steps in the block (its options, how it is written around them,
+        // what its result is called) goes with them to a new row behind it.
+        const { kind, sentence, phrase, raw, sig, ...held } = lines.at(-1) ?? {};
+        const moves = b.rows_ > lines.length && Object.values(held).some((x) => x !== undefined);
+        const lineAt = (i) => {
+          if (moves && i === lines.length - 1) return { kind, sentence, phrase, raw };
+          return lines[i] ?? { kind: 'step', sentence: '', ...(i === b.rows_ - 1 ? held : {}) };
+        };
         return {
           kind: 'whenever',
-          rows: Array.from(
-            { length: b.rows_ },
-            (_, i) => (d.rows ?? [])[i] ?? { kind: 'step', sentence: '' },
-          ).map((row, i) => {
-            // Only the last row holds the nested steps: a row that held them before is written anew.
-            const { body: held, ...r } = row;
-            if (held?.length && i < b.rows_ - 1) {
-              delete r.raw;
-              delete r.sig;
-            }
+          rows: Array.from({ length: b.rows_ }, (_, i) => {
+            const r = lineAt(i);
             const w = b.readRow_(i);
             const was = r.phrase?.actions?.[0]?.whenever;
             const same =
@@ -2419,8 +2423,11 @@ window.pbBlocks = (() => {
             // An edited or new row: the server writes its line from the row.
             return { ...r, phrase: { actions: r.phrase?.actions ?? [], row: w } };
           }),
+          ...(d.settings ? { settings: d.settings } : {}),
+          ...(disabledOf(b) ? { skip: true } : {}),
           body: body(),
         };
+      }
       case 'pb_using':
         return keep({
           kind: 'log',
@@ -2847,6 +2854,8 @@ window.pbBlocks = (() => {
     holdUnder,
     holders,
     heldBy,
+    setDisabled,
+    disabledOf,
     refKey,
     decodeRows,
   };

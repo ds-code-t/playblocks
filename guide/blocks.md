@@ -171,6 +171,8 @@ await pb('whenever the page loads, log "loaded"');
 Its parts:
 
 - **triggers** (`rows`): One whenever line per trigger: its condition, the step it runs and its options. Whenever lines.
+- **settings** (`settings`): Its own unnamed profile: settings for it and what is inside it (Settings…). Settings.
+- **switched off** (`skip`): Skipped when the test runs, with everything inside it. Yes or no.
 - **steps** (`body`): The steps inside it. Steps.
 
 ### step group (`pb_group`)
@@ -256,6 +258,7 @@ await log('using the "admin" Profile', async () => {
 Its parts:
 
 - **profile** (`profileName`): The profile in force for the steps inside. Text.
+- **switched off** (`skip`): Skipped when the test runs, with everything inside it. Yes or no.
 - **steps** (`body`): The steps inside it. Steps.
 
 ### on the screen (`pb_screen`)

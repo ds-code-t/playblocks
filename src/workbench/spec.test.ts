@@ -810,8 +810,8 @@ test('b', async () => {
   assert.match(emitSpec(m), /\n {2}await upload\(\{ file: 'a\.txt' \}\);/);
 });
 
-test('disabling groups and log blocks: skip: true reads and writes back', () => {
-  const src = `import { test, pb, log, step } from 'playblocks';
+test('disabling groups, log blocks and repeats: skip: true reads and writes back', () => {
+  const src = `import { test, pb, log, repeat, step } from 'playblocks';
 
 test('t', async ({ page }) => {
   await step('Group', async () => {
@@ -820,21 +820,33 @@ test('t', async ({ page }) => {
   await log('Quiet', async () => {
     await pb('click the "B" Button');
   }, { type: 'container', skip: true });
+  await repeat({ times: 2, skip: true }, async () => {
+    await pb('click the "C" Button');
+  });
+  await repeat({ times: 3, skip: slow }, async () => {
+    await pb('click the "D" Button');
+  });
 });
 `;
   const m = parseSpec(src);
   const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
-  const [g, l] = t.body as [Extract<Block, { kind: 'group' }>, Extract<Block, { kind: 'log' }>];
+  type Kind<K> = Extract<Block, { kind: K }>;
+  const [g, l, r, coded] = t.body as [Kind<'group'>, Kind<'log'>, Kind<'repeat'>, Kind<'repeat'>];
   assert.equal(g.kind, 'group');
   assert.equal(g.skip, true);
   assert.equal(l.kind, 'log');
   assert.equal(l.skip, true);
+  assert.deepEqual([r.skip, r.extra], [true, undefined]);
+  // Worked out in code, it is no switch of the block's.
+  assert.deepEqual([coded.skip, coded.extra], [undefined, 'skip: slow']);
   assert.equal(emitSpec(m), src);
   g.skip = false;
   l.skip = false;
+  r.skip = false;
   g.head = undefined as never;
   const out = emitSpec(m);
   assert.match(out, /await step\('Group', async \(\) => \{[\s\S]*?\}\);/);
+  assert.match(out, /await repeat\(2, async/);
   assert.doesNotMatch(out, /skip: true/);
 });
 

@@ -102,9 +102,9 @@
     const f = activeFile();
     if (!f) return false;
     const m = fileOf(f);
-    const now = modelText();
-    m.dirty = now !== m.baseline;
-    m.held = m.dirty ? JSON.parse(now) : undefined;
+    m.dirty = modelText() !== m.baseline;
+    // As the blocks say it: what is written from it keeps its order.
+    m.held = m.dirty ? structuredClone(app().currentModel()) : undefined;
     return m.dirty;
   }
   /** Close the tabs past the maximum: the one untouched longest first, never one with unsaved edits. */

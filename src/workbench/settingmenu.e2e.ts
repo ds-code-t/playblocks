@@ -62,6 +62,19 @@ test('places', async () => {
   }
 });
 `;
+/** A line switched off, and one in a container that is. */
+const OFF = `import { log, pb, test } from 'playblocks';
+
+test('off', async () => {
+  await pb('set the "waitTime" setting to 8', { skip: true });
+  await pb('click the "Next" Button');
+  await log('Part', async () => {
+    await pb('set the "stepPause" setting to 5');
+  }, { type: 'container', skip: true });
+  await pb('click the "Next" Button');
+  await pb('set the "stepPause" setting to 6');
+});
+`;
 const SLOW = "import { profile } from 'playblocks';\n\nexport default profile({ waitTime: 1900 });\n";
 
 async function open(t: TestContext, spec = SPEC): Promise<{ dir: string; page: Page }> {
@@ -213,11 +226,26 @@ test('the panel and the hint know a pin, a named profile, the pass before and th
     await close(page);
   }
   assert.deepEqual(shown, [
-    '7000 (this step)',
+    '7000 (the block "in the "Orders" Section:")',
     '1900 (the profile "Slow")',
     'unset; may be set to 60 by the line "set the "waitTime" setting to 60"',
     'unset; may be set to 60 by the line "set the "waitTime" setting to 60"',
   ]);
+});
+
+test('a line switched off, or in a block that is, sets nothing: neither the panel nor the hint counts it', async (t) => {
+  const { page } = await open(t, OFF);
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace.getAllBlocks(false).some((b: any) => b.hints_?.length),
+  );
+  assert.deepEqual(
+    (await hints(page)).map((x) => x.length),
+    [0, 0, 0, 0, 1],
+  );
+  for (const line of [1, 3]) {
+    assert.deepEqual(await panel(page, line), ['unset', '0 (default)']);
+    await close(page);
+  }
 });
 
 test('a line that sets a setting says until when, and the panel of a step below shows its value', async (t) => {

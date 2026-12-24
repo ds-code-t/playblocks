@@ -307,11 +307,11 @@
     preconditionFn: () => 'enabled',
     callback: async (s) => {
       const m = window.pbBlocks.toModel(s.block);
-      const [{ text }] = await call('spec.emit', {
-        model: { blocks: [{ ...m, raw: undefined }], trailer: '' },
-      });
+      const blocks = window.pbFused.unfold(m).map((x) => ({ ...x, raw: undefined }));
+      const [{ text }] = await call('spec.emit', { model: { blocks, trailer: '' } });
       $('#editor-title').textContent = 'Code (read only here; edit in Code view)';
-      setText('#editor-text', text.trim());
+      // The import its names need is the file's, not the block's.
+      setText('#editor-text', (m.kind === 'code' ? text : text.replace(/^import .*\n/, '')).trim());
       $('#editor').showModal();
       $('#editor').onclose = null;
     },
@@ -1963,6 +1963,7 @@
     if (b.type === 'pb_repeat') return 'the repeat block';
     if (b.type === 'pb_using') return `the profile "${b.getFieldValue('NAME')}"`;
     if (b.type === 'pb_test') return 'the test';
+    if (b.type === 'pb_whenever') return 'the whenever block';
     return 'this step';
   }
   /**
@@ -2016,11 +2017,11 @@
       const held = holderOf(b);
       const branch = branchOf(b, held);
       if (b.isInsertionMarker?.()) continue;
-      const { settings, skip } = window.pbBlocks.getData(b);
+      const { settings } = window.pbBlocks.getData(b);
       const holder = at.get(held);
       const role = about(b)?.role;
       // A disabled step runs nothing, nor does what is in it.
-      if (skip || off.has(held)) off.add(b);
+      if (window.pbBlocks.disabledOf(b) || off.has(held)) off.add(b);
       at.set(b, steps.length);
       steps.push({
         sentence: off.has(b) ? '' : (logView.sentenceOf(b) ?? ''),
@@ -2034,9 +2035,12 @@
         ...(role === 'loop' ? { again: true } : {}),
         ...(holder !== undefined && steps[holder].sometimes ? { branch } : {}),
       });
-      // A whenever block's rows each run a step of their own.
+      // A whenever block's rows each run a step of their own, once what they wait for has happened.
       for (let i = 0; !off.has(b) && i < (b.rows_ ?? 0); i++)
-        steps.push({ sentence: b.getFieldValue(`STEP_${i}`) ?? '', in: at.get(b), sometimes: true });
+        steps.push(
+          { sentence: '', in: at.get(b), sometimes: true },
+          { sentence: b.getFieldValue(`STEP_${i}`) ?? '', in: steps.length },
+        );
     }
     return { steps, at };
   }
@@ -2067,7 +2071,7 @@
       const whence = (there) => {
         if (there.line) return line(there.line);
         const b = blocks.find((x) => at.get(x) === there.step);
-        return b && blockTitle(b);
+        return b && (STEP_BLOCKS.includes(b.type) ? `the block "${logView.sentenceOf(b)}"` : blockTitle(b));
       };
       for (const [k] of rowsOf(info)) {
         const there = set[words[k] ? `${k}.${words[k]}` : k];
@@ -2392,6 +2396,17 @@
   );
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+  // Only a block whose file can say so is switched off: with `skip: true`, and a test with `test.skip`.
+  const SWITCHED = [...window.pbBlocks.withPart('skip'), 'pb_test'];
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_switch',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (s) =>
+      window.pbBlocks.disabledOf(s.block) ? 'Switch on' : 'Switch off (a run skips it, with what is in it)',
+    preconditionFn: (s) => (SWITCHED.includes(s.block?.type) ? 'enabled' : 'hidden'),
+    callback: ({ block }) => window.pbBlocks.setDisabled(block, !window.pbBlocks.disabledOf(block)),
+    weight: 1,
+  });
   /** The block's own resolved view as a standalone profile: the profile in force at the block, and
    *  every setting it holds or inherits from its parents (not PlayBlocks' defaults), each with where it came from. */
   async function exportBlockView(block) {
@@ -2797,6 +2812,7 @@
     const swap = (fresh) => {
       for (const d of fresh.getDescendants(false)) d.initSvg();
       fresh.render();
+      window.pbBlocks.setDisabled(fresh, window.pbBlocks.disabledOf(b));
       const prev = b.previousConnection?.targetConnection;
       const xy = b.getRelativeToSurfaceXY();
       const under = b.getInputTargetBlock('THEN');
@@ -5438,7 +5454,7 @@
     if (st.ids.includes(b.id)) out.push(st.by[b.id] === 'agent' ? 'selected-agent' : 'selected');
     if (st.anchor === b.id) out.push('anchor');
     if (st.highlights.includes(b.id)) out.push('highlighted');
-    if (window.pbBlocks.getData(b)?.skip || b.isEnabled?.() === false) out.push('disabled');
+    if (window.pbBlocks.disabledOf(b)) out.push('disabled');
     if (window.pbBlocks.isLoose(ws, b.getRootBlock())) out.push('parked');
     return out;
   };
