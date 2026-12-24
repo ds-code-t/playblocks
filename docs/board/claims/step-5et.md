@@ -1,3 +1,0 @@
-chat: build-5et-1223
-since: 2026-12-24T01:54:47Z
-touches: docs/review/2026-12-23-5cq-second-pass.md findings 1 to 3 and docs/review/2026-12-23-5dm-second-pass.md finding 2: src/watch/observer.ts (typingOn, lastEl: one entry of what is typed), its tests; src/records: reporter.ts (#learn, onBeginnings kept by test, #maskEarlier and #maskTry: attached files, entities and log() of an earlier test; the cut in overview groups), evidence.ts (cuts), told.ts or a new file (beginnings by test), their tests, typedsecret.e2e.ts, shownsecret.e2e.ts; src/watch's performance trace of a try before; scripts/check-boundaries (a cut by hand); guide, README; docs/plan.md, docs/open-items.md (5et's lines)
