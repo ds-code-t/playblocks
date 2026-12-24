@@ -1,5 +1,6 @@
 // The settings in force and where each came from: PlayBlocks' defaults (the table's), the master
 // block, the launch block, then each block's own profile. What a setting is, is its row (table.ts).
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { TestInfo } from '@playwright/test';
 import { setCallNetwork } from '../calls/index.ts';
@@ -69,6 +70,7 @@ import {
   settingWords,
   sets,
   timelineOf,
+  unreadOnSession,
   unsetSays,
   valueAt,
   workbenchDefaults,
@@ -440,6 +442,7 @@ export function setSettings(scope: Scope, patch: SettingsPatch, where = blockNam
  */
 export function replaceSettings(scope: Scope, patch: SettingsPatch, where: string): void {
   checkSettings(patch, where, FROM_OUTSIDE);
+  refuseUnknownSignals(offIn(patch), scope, where);
   change(scope, ({ lines }) => withPatch(marksOf({}, lines, {}), patch));
 }
 
@@ -552,12 +555,28 @@ function blockProfile(p: string | Record<string, unknown>, where: string): Setti
   return p as SettingsPatch;
 }
 
+const offIn = ({ signals }: SettingsPatch): string[] =>
+  Object.entries(signals ?? {}).flatMap(([name, d]) => (d === 'off' ? [name] : []));
+
 /** A block, or a line, switches off a signal there is where it stands: PlayBlocks' own, or a profile's in force. */
 function refuseUnknownSignals(names: string[], scope: Scope, where: string): void {
   if (!names.length) return;
   const there = Object.keys({ ...effectiveSignals(), ...currentSettings(scope).signals });
   for (const name of names)
     if (!there.includes(name)) throw nobody('signal', name, `signals.${name}`, where, there);
+}
+
+/**
+ * A profile's file, or the launch, switches off a signal there is as well: PlayBlocks' own, one it defines
+ * itself, or one of a profile around it.
+ */
+function refuseStrayOff(layers: Iterable<Layer>): void {
+  const there = new Set(Object.keys(effectiveSignals()));
+  for (const { patch, from, file, launch } of layers)
+    for (const [name, d] of Object.entries(patch?.signals ?? {}))
+      if (d !== 'off') there.add(name);
+      else if ((file || launch) && !there.has(name))
+        throw nobody('signal', name, `signals.${name}`, file?.where ?? from, [...there]);
 }
 
 /** One setting as a block's start or a line changed it: what it was and is, a definition or a map as it is written. */
@@ -605,6 +624,7 @@ function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   const own = blockProfile(p, where);
   refuseUnknownSignals(Object.keys(own.signals ?? {}), scope, where);
   setSettings(scope, own, where);
+  if (own.profile !== undefined) refuseStrayOff(layersOf(chainOf(scope), process.cwd(), 'launch', []));
   if (typeof p === 'string') {
     // Its body (its standalone whenever lines) runs before the block's next step, and what the one before it
     // set in its body goes with that one.
@@ -674,8 +694,12 @@ export async function startTest(info: TestInfo): Promise<void> {
 
 /** The settings of the root profile, and of the one it switches on, are filled for a test, and their code is there. */
 export async function startSettings(scope: Scope): Promise<void> {
-  const files = [...layersOf(chainOf(scope), process.cwd(), 'launch', [])].map((l) => l.file?.header);
-  await waitedFor(files, () => filledOrStop(scope));
+  const layers = [...layersOf(chainOf(scope), process.cwd(), 'launch', [])];
+  refuseStrayOff(layers);
+  await waitedFor(
+    layers.map((l) => l.file?.header),
+    () => filledOrStop(scope),
+  );
   await runInScope(scope, () => blockBegins());
 }
 
@@ -787,6 +811,53 @@ export function blockLayers(
   return [...levels.filter((n) => !had.includes(n)).flatMap((n) => levelPatches(root, n)), own].filter(
     (p) => p !== undefined,
   );
+}
+
+/**
+ * Refuse what a profile's file sets that no run under it takes: a key or a value no setting has, a signal
+ * switched off that there is none of. `name`: a named profile; none: the root one.
+ */
+export function checkProfileFile(root: string, name?: string): void {
+  const levels = name === undefined ? [] : namedLevels(root, name);
+  const its = levels.at(-1);
+  const where = its === undefined ? MASTER_FILE : profileFile(root, its).rel;
+  const patch = its === undefined ? masterSettings(root) : namedProfileSettings(root, its);
+  // What the profiles around it define is there too; what is wrong in them is theirs.
+  const around = [
+    readMaster(root),
+    ...levels.slice(0, -1).map((n) => ({ header: headerOf(profileFile(root, n)) })),
+  ];
+  refuseStrayOff([
+    ...(its === undefined ? [] : around).map(({ header }) => ({ patch: header as SettingsPatch, from: '' })),
+    { patch, from: where, file: { header: patch, where } },
+  ]);
+}
+
+/**
+ * What nothing on a live session reads of the settings it is given, each with why: a setting by its key, those
+ * of the named profile it switches on among them, and by its file a profile's body, which only a test runs.
+ * `starts`: the session starts with them, so the root profile's body counts too.
+ */
+export function unreadBySession(
+  given: SettingsPatch | undefined,
+  root: string,
+  starts = false,
+): Record<string, string> | undefined {
+  const levels = typeof given?.profile === 'string' ? namedLevels(root, given.profile) : [];
+  const out: Record<string, string> = {};
+  for (const { file, rel } of [
+    ...(starts ? [{ file: join(root, MASTER_FILE), rel: MASTER_FILE }] : []),
+    ...levels.map((n) => profileFile(root, n)),
+  ])
+    if ((readBlockFile(file, 'profile', rel)?.args ?? 0) > 1)
+      out[rel] = 'its body runs in a test alone, so what it sets, saves and starts is not here';
+  for (const layer of blockLayers(given, root))
+    for (const [k, v] of Object.entries(layer))
+      for (const [key] of piecesOf(k, v)) {
+        const why = unreadOnSession(key);
+        if (why) out[key] = why;
+      }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** What stands above every block of a test: what the project and the run set, where each came from, and their profiles. */

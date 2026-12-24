@@ -96,8 +96,9 @@ const installed = new WeakSet<Page>();
  * the level in force `reach`: below page it is refused by the one rule.
  */
 export async function recordCanvasText(page: Page | undefined, reach: Reach): Promise<void> {
-  if (!page || installed.has(page) || typeof page.addInitScript !== 'function') return;
+  if (!page || typeof page.addInitScript !== 'function') return;
   mayRun('canvas text (the setting canvasText)', sourceLevel('canvas-text'), reach);
+  if (installed.has(page)) return;
   installed.add(page);
   await page.addInitScript(canvasTextRecorder).catch(() => undefined);
   await page.evaluate(canvasTextRecorder).catch(() => undefined);

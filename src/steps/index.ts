@@ -37,6 +37,7 @@ export { readAxTree, writtenAxTree } from './axtree.ts';
 export { keptTrace } from './recording.ts';
 export { keptWindow } from './maskshot.ts';
 export { serviceSettings } from './settingsblocks.ts';
+export { needNamed, wrongSettings } from './settingline.ts';
 export { definitionsAnywhere, kindsHere } from './defs.ts';
 export { checkClip } from './clips.ts';
 export {

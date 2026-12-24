@@ -634,3 +634,32 @@ test('t', async () => {
   ]);
   assert.deepEqual(await uses('project/Shop/state/lit'), ['profiles/Shop/ask.ts:5']);
 });
+
+test('check names what the settings of a profile say that there is none of', async (t) => {
+  const cwd = tempDir(t, 'pb-names-');
+  const profile = (name: string, settings: string) => {
+    mkdirSync(join(cwd, 'profiles', name), { recursive: true });
+    writeFileSync(
+      join(cwd, 'profiles', name, 'profile.ts'),
+      `import { profile } from 'playblocks';\nexport default profile(${settings});\n`,
+    );
+  };
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  const problems = async () =>
+    ((await main(['check'], { out: () => {}, cwd, env: {} })).items as CheckProblem[]).map(
+      (p) => `${p.file}: ${p.problem}`,
+    );
+  profile('default', "{ comparison: 'losely', signals: { 'page-not-fond': 'off' } }");
+  profile('Shop', "{ composite: 'nosuch' }");
+  const wrong = await problems();
+  assert.equal(wrong.length, 3, wrong.join('\n'));
+  assert.match(
+    wrong.join('\n'),
+    /default\/profile\.ts: no comparison is called "losely"; did you mean "loosely"\?/,
+  );
+  assert.match(wrong.join('\n'), /default\/profile\.ts: .*there is no signal "page-not-fond"/);
+  assert.match(wrong.join('\n'), /Shop\/profile\.ts: .*"composite" in profiles\/Shop\/profile\.ts/);
+  profile('default', "{ comparison: 'loosely', signals: { 'page-not-found': 'off' } }");
+  profile('Shop', "{ composite: 'light', waitTime: '{{pause}}' }");
+  assert.deepEqual(await problems(), []);
+});

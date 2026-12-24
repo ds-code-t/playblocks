@@ -1,6 +1,6 @@
 // What no pointer gets to (not drawn, cut away, of no size, off the page), given something in full mode: a
 // press is an event of its own on that very thing, whatever is drawn where it stands, and a key or a text goes
-// there where it takes the focus and nowhere else. One way in a test and on a live session.
+// there where it takes the focus and nowhere else. One way in a test, on a live session and for an agent's act.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
@@ -49,11 +49,13 @@ async function both(t: TestContext) {
   const sessions = new SessionManager(cwd);
   sessions.adopt(new BrowserDriver(page), { page });
   const reg = new Registry().add(...ops);
-  const step = async (sentence: string) => {
-    const call = { surface: SURFACES.mcp, cwd, services: { sessions }, mode: 'full' as const };
-    const env = await invoke(reg, 'step', { sentence, timeout: 400 }, call);
+  const call = async (op: string, input: Record<string, unknown>) => {
+    const how = { surface: SURFACES.mcp, cwd, services: { sessions }, mode: 'full' as const };
+    const env = await invoke(reg, op, input, how);
     if (!env.ok) throw new Error(env.err?.msg);
   };
+  const step = (sentence: string) => call('step', { sentence, timeout: 400 });
+  const act = (action: string, target: string, more = {}) => call('act', { action, target, ...more });
   const inTest = (sentence: string) =>
     runInScope(new Scope('test', 'a test'), () =>
       runSentence(page, sentence, { timeout: 400, mode: 'full' }),
@@ -68,11 +70,11 @@ async function both(t: TestContext) {
     );
     return { why, got: (await page.evaluate('got.join(", ")')) as string };
   };
-  return { ways: { 'in a test': inTest, 'on a session': step }, gets };
+  return { ways: { 'in a test': inTest, 'on a session': step }, act, gets };
 }
 
 test('full mode presses what no pointer gets to itself, once, and gives a key or a text only where the focus goes', async (t) => {
-  const { ways, gets } = await both(t);
+  const { ways, act, gets } = await both(t);
   for (const [way, run] of Object.entries(ways)) {
     const passes = async (line: string, got: string) =>
       assert.deepEqual(await gets(run, line), { why: undefined, got }, `${way}: ${line}`);
@@ -101,4 +103,14 @@ test('full mode presses what no pointer gets to itself, once, and gives a key or
     await passes('right-click the "B off" Button', 'right off');
     await fails('hover over the "B cut" Button', /no pointer gets to it \(clipped to nothing\)/);
   }
+  for (const k of ['none', 'off', 'clear']) {
+    const target = `the "B ${k}" Button`;
+    const click = await gets(() => act('click', target), `act click ${k}`);
+    assert.deepEqual(click, { why: undefined, got: `press ${k}` });
+  }
+  const off = await gets(() => act('click', 'the "D none" Button'), 'act on one switched off');
+  assert.deepEqual(off, { why: 'it is disabled', got: '' });
+  const key = await gets(() => act('press', 'the "B none" Button', { key: 'Enter' }), 'act press');
+  assert.match(key.why ?? 'it passed', /cannot take the focus/);
+  assert.equal(key.got, '');
 });

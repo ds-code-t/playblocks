@@ -2,11 +2,19 @@
 // (`set the "waitTime" setting to 10 seconds`) or takes off what a line set (`clear …`), and a block sets
 // its own as it starts. Where a line's change goes and what a pin holds is the settings module's.
 import { basename } from 'node:path';
-import { currentTestInfo, flowScopes, getTestScope, runningStep, type Scope } from '../data/index.ts';
+import {
+  currentTestInfo,
+  flowScopes,
+  getTestScope,
+  runInScope,
+  runningStep,
+  type Scope,
+} from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import {
   blockName,
+  checkProfileFile,
   clearByLine,
   currentSettings,
   onBlockProfile,
@@ -14,14 +22,17 @@ import {
   type Settings,
   setByLine,
   settingsByBlocks,
+  settingsWithSources,
   unreadOnSession,
 } from '../settings/index.ts';
 import { RECIPES } from '../snapshot/index.ts';
-import { apart, forUse, maskText, takeHoles } from '../template/index.ts';
+import { apart, forUse, hasReference, maskText, takeHoles } from '../template/index.ts';
 import { needModifier } from './adverbs.ts';
 import type { DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { asWritten } from './itvalue.ts';
+import { profileSettings, ROOT_PROFILE } from './profilefiles.ts';
+import { ensureProfile } from './profiles.ts';
 import { needActing } from './users.ts';
 
 /** A setting's value in the log: a word or a number as it is, a map or a list as it is written. */
@@ -52,9 +63,36 @@ const changeWords = ({ key, was, now, wasFrom }: SettingChange): string => {
 const lineWords = (change: SettingChange, block: Scope, line: 'set' | 'clear'): string =>
   `${changeWords(change)}, ${line === 'set' ? `to the end of ${blockWords(block)}` : 'as the blocks have it'}`;
 
+/** Refuse a profile, and a comparison no adverb of it has, that the settings in force here name. */
+export function needNamed(): void {
+  const { settings, sources } = settingsWithSources();
+  const { profile, comparison } = settings;
+  ensureProfile(profile);
+  if (comparison) needModifier(String(comparison), `setting "comparison" (${sources.comparison}): `);
+}
+
+/** What a profile's own settings say that no test under it takes: a key, a value, or a name there is none of. */
+export function wrongSettings(cwd: string, profile: string): string[] {
+  const { comparison } = profileSettings(cwd, profile);
+  return [
+    () => checkProfileFile(cwd, profile === ROOT_PROFILE ? undefined : profile),
+    () => {
+      if (typeof comparison === 'string' && !hasReference(comparison)) needModifier(comparison);
+    },
+  ].flatMap((look) => {
+    try {
+      look();
+      return [];
+    } catch (e) {
+      return [(e as Error).message];
+    }
+  });
+}
+
 // Each change is told once, where it is made: the run's record says which settings held at any step.
 onBlockProfile((block, changes, line) => {
   if (!changes.length) return;
+  if (!line && changes.some((c) => c.key === 'comparison')) runInScope(block, needNamed);
   recordEvent({
     type: 'setting',
     msg: line

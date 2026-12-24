@@ -29,14 +29,18 @@ export function compareWords(): [string, string][] {
   return [['(no adverb)', 'default'], ...modifierNames().map((w): [string, string] => [w, w])];
 }
 
-/** Refuse a comparison by a name no adverb has here. */
-export function needModifier(name: string): void {
-  const candidates = modifierNames();
+/** Refuse a comparison by a name no adverb has here; `where`: what names it. */
+export function needModifier(name: string, where = ''): void {
+  // By its definition: that its meaning is code nothing has read yet is no reason to refuse it.
+  const defs = stepDefinitions();
+  const candidates = defs.words
+    .filter((w) => w.kind === 'adverb' && 'comparison' in (w.appliesTo ?? {}) && !saysWhen(w.key, defs))
+    .map((w) => w.key);
   if (candidates.includes(name)) return;
   const near = candidates.find((n) => nearBy(name, n) !== undefined);
   throw new PbError(
     'E_INPUT',
-    `no comparison is called "${name}"${near ? `; did you mean "${near}"?` : ''}`,
+    `${where}no comparison is called "${name}"${near ? `; did you mean "${near}"?` : ''}`,
     {
       possibleCause: `this may be because a profile that is not in force defines it (here: ${candidates.join(', ')})`,
       candidates,

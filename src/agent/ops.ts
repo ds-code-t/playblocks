@@ -58,6 +58,7 @@ import {
   shortened,
   VALUE_LENGTH,
   pressOn,
+  unreached,
 } from '../snapshot/index.ts';
 import {
   dialogLine,
@@ -69,7 +70,7 @@ import {
   type SessionManager,
   withCallProfile,
 } from './sessions.ts';
-import { piecesOf, runReachOf, type SettingsPatch, unreadOnSession } from '../settings/index.ts';
+import { runReachOf, type SettingsPatch, unreadBySession } from '../settings/index.ts';
 import { told, toldAnswer, toldValue } from './told.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (level.agents).
@@ -180,6 +181,12 @@ async function revealNode(
   return revealOn(sessionHost(m, s), snap, node);
 }
 
+/** What a session was given that no line of it reads, for its reply; as it starts, the root profile's body too. */
+const unreadOn = (s: Session, starts?: boolean): { unread?: Record<string, string> } => {
+  const unread = unreadBySession(s.profile, process.cwd(), starts);
+  return unread ? { unread } : {};
+};
+
 const sessionStart = defineOp({
   name: 'session.start',
   group: 'sessions',
@@ -238,6 +245,7 @@ const sessionStart = defineOp({
       session: s.id,
       url: s.page?.url(),
       ...(s.dense ? { timeline: 'dense' } : {}),
+      ...unreadOn(s, true),
       ...(s.debugPort ? { debugPort: s.debugPort } : {}),
     };
   },
@@ -260,17 +268,11 @@ const sessionProfile = defineOp({
     const s = sessionsOf(ctx).get(i.session);
     if (i.profile !== undefined) giveSettings(s, i.profile);
     const timeline = await keepTimeline(s);
-    const unread = Object.entries(s.profile ?? {})
-      .flatMap(([k, v]) => piecesOf(k, v))
-      .flatMap(([key]) => {
-        const why = unreadOnSession(key);
-        return why ? [[key, why]] : [];
-      });
     return {
       session: s.id,
       profile: s.profile ?? {},
       timeline,
-      ...(unread.length ? { unread: Object.fromEntries(unread) } : {}),
+      ...unreadOn(s),
     };
   },
 });
@@ -754,6 +756,7 @@ async function actOnElement(
     older: r.snap === before,
     signal: ctx.signal,
     noted: (said) => noted.push(said),
+    full: ctx.mode === 'full',
   });
   return {
     ref: r.node.ref,
@@ -801,7 +804,7 @@ function ticked(snap: Snapshot, n: SNode): boolean | undefined {
  * Give an element one of act's gestures, found again once when the page changed since its snapshot. A
  * box is asked how it is now: a snapshot from before the call (`older`) may be older than what ticked
  * it. One ticked in part goes either way when it is pressed, so it is pressed once more where it went
- * the other way.
+ * the other way. `full`: an element of a page that no pointer gets to is given it all the same.
  */
 export async function giveGesture(
   m: SessionManager,
@@ -809,7 +812,7 @@ export async function giveGesture(
   at: { snap: Snapshot; node: SNode },
   name: ActName,
   fields: ActFields,
-  o: { older: boolean } & Heard,
+  o: { older: boolean; full?: boolean } & Heard,
 ): Promise<void> {
   let to = at;
   const again = async () => {
@@ -821,6 +824,8 @@ export async function giveGesture(
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
     const act = () => {
+      const away = o.full && s.page ? unreached(to.node) : undefined;
+      if (away !== undefined) return give(m, s, to.node.ref, { ...gesture, away }, to.node, o);
       const at = 'pointer' in gesture ? pressOn(to.snap, to.node) : to.node;
       return give(m, s, at.ref, aimed(gesture, at.spot), to.node, o);
     };

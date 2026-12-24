@@ -1,6 +1,8 @@
 // What a line on a live session reads of the settings is what a line in a test reads, wherever they were set:
 // by a line, by the session's own block, for one call. One that only a test reads is told as it is set.
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
@@ -157,8 +159,11 @@ test('the pause between phrases, and what a line changes of the session itself',
   assert.equal(session.dense, true);
   await step('clear the "timeline" setting');
   assert.equal(session.dense, false);
-  // Text a page draws is found from the line that asks for it on.
+  // Text a page draws is found from the line that asks for it on, at the level a test's line needs for it.
   await step('set the "canvasText" setting to "true"');
+  await assert.rejects(step('ensure the "Go" Button is visible'), /canvas text .* needs the level page/);
+  await step('ensure the "Go" Button is visible', {}, 'full');
+  await step('set the "level" setting to "page"');
   await step('ensure the "Go" Button is visible');
   await page.evaluate("document.querySelector('canvas').getContext('2d').fillText('Peak 42', 10, 20)");
   await step('ensure the "Peak 42" Text is visible');
@@ -211,4 +216,79 @@ test('a setting only a test reads is told as it is set, and a call says itself h
   await assert.rejects(step('click the "Go" Button'), /level.steps, from a line of the session/);
   await step('click the "Go" Button', {}, 'full');
   assert.equal(await out(), 'unseen pressed ');
+});
+
+test('what no line of a session reads is told wherever it is given, and a name there is none of is refused', async (t) => {
+  const { call, step, fresh, session } = await both(t);
+  await fresh();
+  const dir = tempDir(t, 'pb-unread-');
+  const file = (name: string, text: string) => {
+    mkdirSync(join(dir, 'profiles', name), { recursive: true });
+    writeFileSync(
+      join(dir, 'profiles', name, 'profile.ts'),
+      `import { profile } from 'playblocks';\n${text}\n`,
+    );
+  };
+  file('default', 'export default profile({}, () => { profile({ phrasePause: 88 }); });');
+  file(
+    'Shop',
+    'export default profile({ stepPause: 9, waitTime: 700 }, () => { profile({ phrasePause: 88 }); });',
+  );
+  const was = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(was));
+  // One call: with what it gives back, and where it fails with why.
+  const human = 'each call says how it sees (--mode full)';
+  const done = await step('ensure the "Go" Button is visible', { profile: { humanMode: 'full' } });
+  assert.deepEqual(done.unread, { humanMode: human });
+  await assert.rejects(
+    step('click the "Clear" Button', { profile: { humanMode: 'full' } }),
+    /no line of a session reads humanMode \(each call says how it sees \(--mode full\)\)/i,
+  );
+  // The session's own: what a named profile sets, and its body.
+  const body = 'its body runs in a test alone, so what it sets, saves and starts is not here';
+  const given = await call('session.profile', { profile: { profile: 'Shop' } });
+  assert.deepEqual(given.unread, {
+    'profiles/Shop/profile.ts': body,
+    stepPause: 'its lines come one call at a time',
+  });
+  assert.equal((await call('session.profile', { profile: {} })).unread, undefined);
+  // A name nobody has is refused as it is given, and what held before holds.
+  await call('session.profile', { profile: { waitTime: 900 } });
+  for (const [profile, why] of [
+    [{ comparison: 'losely' }, /no comparison is called "losely"; did you mean "loosely"\?/],
+    [{ signals: { 'page-not-fond': 'off' } }, /there is no signal "page-not-fond"/],
+    [{ profile: 'Shp' }, /Shp/],
+  ] as const) {
+    await assert.rejects(call('session.profile', { profile }), why);
+    await assert.rejects(step('ensure the "Go" Button is visible', { profile }), why);
+  }
+  assert.deepEqual(session.profile, { waitTime: 900 });
+  await step('ensure the "Go" Button is visible');
+});
+
+test('a session starts with its settings: canvas text from the first page on, and what no line of it reads is told', async (t) => {
+  const cwd = tempDir(t, 'pb-starts-');
+  const sessions = new SessionManager(cwd);
+  t.after(() => sessions.stopAll());
+  const reg = new Registry().add(...ops);
+  const call = async (op: string, input: Record<string, unknown>, mode?: 'full') => {
+    const env = await invoke(reg, op, input, {
+      surface: SURFACES.mcp,
+      cwd,
+      services: { sessions },
+      ...(mode ? { mode } : {}),
+    });
+    if (!env.ok) throw new Error(env.err?.msg);
+    return env.items?.[0] as { unread?: Record<string, string> };
+  };
+  await assert.rejects(
+    call('session.start', { profile: { comparison: 'losely' } }),
+    /no comparison is called/,
+  );
+  assert.equal(sessions.sessions.size, 0, 'one that does not start leaves no browser');
+  const url = `data:text/html,${encodeURIComponent('<canvas width="200" height="40"></canvas><script>document.querySelector("canvas").getContext("2d").fillText("Peak 42", 10, 20)</script>')}`;
+  const { unread } = await call('session.start', { url, profile: { canvasText: true, stepPause: 5 } });
+  assert.deepEqual(unread, { stepPause: 'its lines come one call at a time' });
+  await call('step', { sentence: 'ensure the "Peak 42" Text is visible', timeout: 500 }, 'full');
 });

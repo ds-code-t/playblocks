@@ -684,8 +684,10 @@ function onDriver(
       // A line means there what it means in a test, so it goes as far as a test's steps may; in full mode the
       // call goes as far as an agent may.
       if (h.page && mode === 'human') mayRun(`"${said(a)}"`, browserNeeds(a), reachOf('steps'));
-      // The notes of text drawn on a canvas are the session's own, from its start or from here on.
-      if (canvasTextOn()) await recordCanvasText(h.page, runReachOf('agents', h.cwd));
+      // The notes of text drawn on a canvas are the session's own, from its start or from here on, and a line
+      // that looks for anything reads them where one in a test may.
+      if (canvasTextOn() && (mode === 'full' || a.target || a.lex))
+        await recordCanvasText(h.page, mode === 'full' ? runReachOf('agents', h.cwd) : reachOf('steps'));
     }
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;

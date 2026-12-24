@@ -818,6 +818,10 @@ onBlockBegins(async (named) => {
     const { ensureProfile } = await later(() => import('./profiles.ts'));
     ensureProfile(currentSettings().profile);
   }
+  if (currentSettings().comparison) {
+    const { needNamed } = await later(() => import('./settingline.ts'));
+    needNamed();
+  }
   const reached = unreadIn(layersOf(process.cwd(), profileChain())).filter((h) => REACHED.has(h.kind));
   for (const h of reached) await importCode([h]).catch(() => undefined);
 });

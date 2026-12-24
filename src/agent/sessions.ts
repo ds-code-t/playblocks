@@ -5,7 +5,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { currentScope, getWorkerScope, ownRunFolder, Scope } from '../data/index.ts';
+import { currentScope, getWorkerScope, ownRunFolder, runInScope, Scope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -17,10 +17,10 @@ import {
   joinSettings,
   replaceSettings,
   runReachOf,
-  runSettings,
   type Settings,
   type SettingsPatch,
   timelineOf,
+  unreadBySession,
 } from '../settings/index.ts';
 import {
   applyOverrides,
@@ -39,6 +39,7 @@ import {
   keptFrame,
   keptWindow,
   maskedFile,
+  needNamed,
   toldPage,
   windowHolds,
   withThresholds,
@@ -326,11 +327,16 @@ export class SessionManager {
       viewport: { width: o.width ?? 1280, height: o.height ?? 720 },
     });
     const page = await context.newPage();
-    // Text drawn on a canvas is noted as it is drawn where the run switches canvas text on, as in tests.
-    await this.#canvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
-    if (o.profile) giveSettings(s, o.profile);
+    try {
+      if (o.profile) giveSettings(s, o.profile);
+      // Text drawn on a canvas is noted as it is drawn, from the first page on, where canvas text is on, as in tests.
+      await this.#canvasText(s, page);
+    } catch (e) {
+      await this.stop(s.id);
+      throw e;
+    }
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
@@ -354,7 +360,7 @@ export class SessionManager {
     const old = s.context;
     const context = await s.browser.newContext(options);
     const page = await context.newPage();
-    await this.#canvasText(page);
+    await this.#canvasText(s, page);
     // The old page's DevTools session ends with its context.
     s.cdp = undefined;
     s.cdpDomains = undefined;
@@ -419,8 +425,8 @@ export class SessionManager {
   }
 
   /** Canvas text on a session's page where the run switches it on (the setting canvasText). */
-  async #canvasText(page: Page): Promise<void> {
-    if (!runSettings(this.cwd).canvasText) return;
+  async #canvasText(s: Session, page: Page): Promise<void> {
+    if (!settingsOn(s).canvasText) return;
     const { recordCanvasText } = await import('../steps/index.ts');
     await recordCanvasText(page, runReachOf('agents', this.cwd));
   }
@@ -599,6 +605,12 @@ export function blockedBy(s: Session): void {
 /** Give a session's block its settings, in place of those it had. */
 export function giveSettings(s: Session, patch: SettingsPatch): void {
   replaceSettings(s.block, patch, 'the session');
+  try {
+    runInScope(s.block, needNamed);
+  } catch (e) {
+    replaceSettings(s.block, s.profile ?? {}, 'the session');
+    throw e;
+  }
   s.profile = patch;
 }
 
@@ -627,18 +639,30 @@ export const PROFILE_PARAM = {
 
 /**
  * Run one call with its own profile (`step`, `act`, `batch` take `profile`): its timeline for that
- * call alone, then the session's again.
+ * call alone, then the session's again. What of it no line of a session reads is told with what the call
+ * gives back, or why it failed.
  */
-export async function withCallProfile<T>(
+export async function withCallProfile<T extends object>(
   s: Session,
   profile: SettingsPatch | undefined,
   fn: () => Promise<T>,
 ): Promise<T> {
   if (!profile) return fn();
   checkSettings(profile, 'the call', FROM_OUTSIDE);
+  const place = s.block.child('step', 'the call');
+  replaceSettings(place, profile, 'the call');
+  runInScope(place, needNamed);
+  const unread = unreadBySession(profile, process.cwd());
   await keepTimeline(s, profile);
   try {
-    return await fn();
+    const r = await fn();
+    return unread ? { ...r, unread } : r;
+  } catch (e) {
+    if (unread && e instanceof Error)
+      e.message += `\nNo line of a session reads ${Object.entries(unread)
+        .map(([key, why]) => `${key} (${why})`)
+        .join(', ')}`;
+    throw e;
   } finally {
     await keepTimeline(s).catch(() => undefined);
   }

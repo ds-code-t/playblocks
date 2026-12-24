@@ -252,7 +252,10 @@ export const stepOp = defineOp({
   host: 'session',
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
-    timeout: { type: 'number', desc: 'ms for waits and checks (default: the setting waitTime, else 5000)' },
+    timeout: {
+      type: 'number',
+      desc: 'ms for waits and checks (default: the setting waitTime, else 5000, where `wait for` a thing in a test has 30000)',
+    },
     session: { type: 'string', desc: 'session id (default: current)' },
     counters: {
       type: 'string',

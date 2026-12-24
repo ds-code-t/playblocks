@@ -15,6 +15,7 @@ export { spelledProfile } from './profilefolder.ts';
 export {
   blockLayers,
   blockName,
+  checkProfileFile,
   clearByLine,
   currentSettings,
   envLayer,
@@ -55,6 +56,7 @@ export {
   startTest,
   takeRows,
   triggersInForce,
+  unreadBySession,
   writeMasterSettings,
 } from './settings.ts';
 export {

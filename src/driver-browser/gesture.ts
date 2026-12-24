@@ -298,6 +298,7 @@ async function giving(
       return;
     }
     if (g.away !== undefined) {
+      if (!(await at.isEnabled({ timeout }))) throw new PbError('E_STATE', 'it is disabled');
       const held = (key: string) => !!modifiers?.includes(key as 'Alt');
       const keys = {
         altKey: held('Alt'),
