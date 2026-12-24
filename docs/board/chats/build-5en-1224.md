@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5en of docs/plan.md, urgent for 2 and 3: the rest of what the pass of 5cg found, to completion
 started: 2026-12-24T10:59:35Z
-last seen: 2026-12-24T12:09:20Z
+last seen: 2026-12-24T12:28:45Z
 inbox mark: 2026-12-24T11:27:11Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-24T11:27:11Z
 - 2026-12-24T11:38:28Z finding 2 and 5fw's find built (what a name keeps is looked for together until a few looks agree); testing on lists drawn anew
 - 2026-12-24T11:59:02Z findings 2 to 6 built; now 8, 9 and 11 (places in stacks, a project of no modules on Playwright below 1.61)
 - 2026-12-24T12:09:20Z 8 and 9 built (places in stacks; a throw in a flow, a custom step or a function says where); now 11, Playwright below 1.61
+- 2026-12-24T12:28:45Z all of 5en's findings built and rebased on 6c-13 and 5gu; units, neighbours and docs now
