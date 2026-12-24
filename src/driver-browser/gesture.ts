@@ -160,7 +160,7 @@ export async function giveGesture(
   const { away } = g;
   if (away === undefined) return giving(page, el, g, timeout, node);
   await giving(page, el, g, timeout, node).catch((e: Error) => {
-    throw e.name === 'TimeoutError' ? outOfReach('no pointer gets to it', away) : e;
+    throw e.name === 'TimeoutError' ? noPointer(away) : e;
   });
 }
 
@@ -170,6 +170,9 @@ const outOfReach = (what: string, away: string): PbError =>
     possibleCause:
       'this may be because it shows only after something else is done: a step that does that first brings it there',
   });
+
+/** The same of what only the mouse gives. */
+export const noPointer = (away: string): PbError => outOfReach('no pointer gets to it', away);
 
 async function giving(
   page: Page,

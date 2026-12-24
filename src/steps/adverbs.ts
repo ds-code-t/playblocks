@@ -31,11 +31,12 @@ export function compareWords(): [string, string][] {
 
 /** Refuse a comparison by a name no adverb has here; `where`: what names it. */
 export function needModifier(name: string, where = ''): void {
-  // By its definition: that its meaning is code nothing has read yet is no reason to refuse it.
+  // One a profile defines is there by its definition, though its code is read only once a line needs it.
   const defs = stepDefinitions();
-  const candidates = defs.words
-    .filter((w) => w.kind === 'adverb' && 'comparison' in (w.appliesTo ?? {}) && !saysWhen(w.key, defs))
-    .map((w) => w.key);
+  const defined = defs.words.filter(
+    (w) => w.kind === 'adverb' && 'comparison' in (w.appliesTo ?? {}) && !saysWhen(w.key, defs),
+  );
+  const candidates = [...new Set([...modifierNames(), ...defined.map((w) => w.key)])];
   if (candidates.includes(name)) return;
   const near = candidates.find((n) => nearBy(name, n) !== undefined);
   throw new PbError(

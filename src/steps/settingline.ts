@@ -63,21 +63,37 @@ const changeWords = ({ key, was, now, wasFrom }: SettingChange): string => {
 const lineWords = (change: SettingChange, block: Scope, line: 'set' | 'clear'): string =>
   `${changeWords(change)}, ${line === 'set' ? `to the end of ${blockWords(block)}` : 'as the blocks have it'}`;
 
-/** Refuse a profile, and a comparison no adverb of it has, that the settings in force here name. */
+/** Refuse a composite recipe there is none of; `where`: what names it. */
+function needRecipe(given: Settings['composite'] | undefined, where = ''): void {
+  const name = typeof given === 'string' ? given : given?.recipe;
+  if (name === undefined || name in RECIPES) return;
+  const all = Object.keys(RECIPES);
+  throw new PbError('E_INPUT', `${where}there is no composite recipe "${name}": ${all.join(', ')}`);
+}
+
+/** The settings that `needNamed` asks for what they name. */
+const NAMES: string[] = ['comparison', 'composite'];
+
+/** Refuse a profile, a comparison no adverb of it has and a recipe, that the settings in force here name. */
 export function needNamed(): void {
   const { settings, sources } = settingsWithSources();
-  const { profile, comparison } = settings;
+  const { profile, comparison, composite } = settings;
+  const from = (key: string) => `setting "${key}" (${sources[key]}): `;
   ensureProfile(profile);
-  if (comparison) needModifier(String(comparison), `setting "comparison" (${sources.comparison}): `);
+  if (comparison) needModifier(String(comparison), from('comparison'));
+  needRecipe(composite, from('composite'));
 }
 
 /** What a profile's own settings say that no test under it takes: a key, a value, or a name there is none of. */
 export function wrongSettings(cwd: string, profile: string): string[] {
-  const { comparison } = profileSettings(cwd, profile);
+  const { comparison, composite } = profileSettings(cwd, profile);
   return [
     () => checkProfileFile(cwd, profile === ROOT_PROFILE ? undefined : profile),
     () => {
       if (typeof comparison === 'string' && !hasReference(comparison)) needModifier(comparison);
+    },
+    () => {
+      if (!hasReference(JSON.stringify(composite ?? ''))) needRecipe(composite as Settings['composite']);
     },
   ].flatMap((look) => {
     try {
@@ -92,7 +108,7 @@ export function wrongSettings(cwd: string, profile: string): string[] {
 // Each change is told once, where it is made: the run's record says which settings held at any step.
 onBlockProfile((block, changes, line) => {
   if (!changes.length) return;
-  if (!line && changes.some((c) => c.key === 'comparison')) runInScope(block, needNamed);
+  if (!line && changes.some((c) => NAMES.includes(c.key.split('.')[0]!))) runInScope(block, needNamed);
   recordEvent({
     type: 'setting',
     msg: line
@@ -121,11 +137,7 @@ function given(a: StepAction, k: DoKit): unknown {
   // recipe one there is.
   if (a.setting === 'user') needActing(String(value));
   if (a.setting === 'comparison') needModifier(String(value));
-  if (a.setting === 'composite' && !(String(value) in RECIPES))
-    throw new PbError(
-      'E_INPUT',
-      `there is no composite recipe "${value}": ${Object.keys(RECIPES).join(', ')}`,
-    );
+  if (a.setting === 'composite') needRecipe(String(value));
   return forUse(value);
 }
 

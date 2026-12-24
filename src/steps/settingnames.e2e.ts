@@ -1,4 +1,4 @@
-// A name in the settings that nothing goes by (a comparison, a signal switched off) stops the test where the
+// A name in the settings that nothing goes by (a comparison, a composite recipe, a signal switched off) stops the test where the
 // settings start to hold: the root profile's before its first step, a named profile's and a block's as they
 // begin. A comparison a profile defines itself is one there is.
 import assert from 'node:assert/strict';
@@ -20,6 +20,8 @@ test('names', async () => {
   await expect(block('Losely')).rejects.toThrow('no comparison is called "losely"');
   await expect(block('Fond')).rejects.toThrow('"signals.page-not-fond" in profiles/Fond/profile.ts: there is no signal "page-not-fond"; did you mean "page-not-found"?');
   expect(() => profile({ comparison: 'losely' })).toThrow('no comparison is called "losely"');
+  await expect(block({ composite: 'nosuch' })).rejects.toThrow('there is no composite recipe "nosuch"');
+  await expect(block({ composite: { recipe: 'nosuch' } })).rejects.toThrow('there is no composite recipe "nosuch"');
 });
 test('there', async () => {
   await block('Shop', () => pb('ensure "Ada" is "ada"'));

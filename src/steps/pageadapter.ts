@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { goneSaid, readsMember, saidRead, WHY_GONE } from '../lexicon/index.ts';
-import { dragIt, giveGesture, goInHistory, turnWheel } from '../driver-browser/index.ts';
+import { dragIt, giveGesture, goInHistory, noPointer, turnWheel } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -140,12 +140,16 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (!(await readyBy(l, Date.now() + (timeout ?? 5000))))
       throw new PbError('E_STALE_REF', goneSaid(1, 1), { possibleCause: WHY_GONE });
   };
+  /** Why no pointer gets to one that full mode has all the same; undefined of any other. */
+  const awayNow = async (l: Locator): Promise<string | undefined> => {
+    const n = mode === 'full' ? (await nodeLeft(l))?.node : undefined;
+    return n && unreached(n);
+  };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
     if (to) await there(to);
     // What full mode reaches where no pointer does is given its press itself, never silently one that lands
     // on another thing, or on what is drawn for it.
-    const hidden = to && mode === 'full' ? (await nodeLeft(to))?.node : undefined;
-    const away = hidden && unreached(hidden);
+    const away = to && (await awayNow(to));
     const aim = to ? aimed(given, await spotNow(to)) : given;
     const g = away === undefined ? aim : { ...aim, away };
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
@@ -192,6 +196,9 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
     await there(what);
     if (!('by' in to)) await there(to);
+    // Said before the button goes down: nothing would let it go.
+    const away = (await awayNow(what)) ?? ('by' in to ? undefined : await awayNow(to));
+    if (away !== undefined) throw noPointer(away);
     const from = pressedAt(what);
     const drag = (reach: () => Promise<void>, carry: () => Promise<void>) =>
       dragIt(page, from, { reach, carry }, timeout);

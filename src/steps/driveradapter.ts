@@ -2,7 +2,7 @@
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import type { Page } from '@playwright/test';
 import { aimed, type Driver, type Gesture, gestureKind } from '../driver/index.ts';
-import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
+import { type BrowserDriver, goInHistory, noPointer } from '../driver-browser/index.ts';
 import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -85,6 +85,7 @@ export function driverSurface(
   /** An element as the last frame has it, and where a press on it goes there. */
   const nowOf = (n: SNode): SNode => h.last?.byRef.get(n.ref) ?? n;
   const pressed = (n: SNode): Aim => (h.last ? pressOn(h.last, nowOf(n)) : n);
+  const awayNow = (n: SNode): string | undefined => (page && full ? unreached(nowOf(n)) : undefined);
   /**
    * Input to elements found: one that is gone when it is asked for was drawn again since, so it is found
    * anew and given it. Nothing was given to one that is gone.
@@ -163,7 +164,7 @@ export function driverSurface(
       // than a press reported that did nothing (the form behind an open message box is disabled).
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
-      const away = n && page && full ? unreached(nowOf(n)) : undefined;
+      const away = n && awayNow(n);
       // A press on a control the page draws itself goes to its drawing.
       const to = (x: SNode): Aim => ('pointer' in g && away === undefined ? pressed(x) : nowOf(x));
       const give = (more?: Pick<Extract<Gesture, { text: string }>, 'untold' | 'noted'>) =>
@@ -185,6 +186,8 @@ export function driverSurface(
       const drag = h.driver.drag?.bind(h.driver);
       if (!drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
       const onto = 'by' in to ? undefined : to;
+      const away = awayNow(from) ?? (onto && awayNow(onto));
+      if (away !== undefined) throw noPointer(away);
       await giving(
         onto ? [from, onto] : [from],
         (x, i) => (i ? x : pressed(x)),

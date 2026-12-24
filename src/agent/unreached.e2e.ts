@@ -102,6 +102,8 @@ test('full mode presses what no pointer gets to itself, once, and gives a key or
     await passes('double-click the "B none" Button', 'press none, press none, double none');
     await passes('right-click the "B off" Button', 'right off');
     await fails('hover over the "B cut" Button', /no pointer gets to it \(clipped to nothing\)/);
+    // A drag says so before the button goes down, whichever of the two it is.
+    await fails('drag the "Order 42" Text to the "Name" Textbox', /no pointer gets to it/);
   }
   for (const k of ['none', 'off', 'clear']) {
     const target = `the "B ${k}" Button`;

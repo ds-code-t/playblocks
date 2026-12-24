@@ -71,7 +71,7 @@ import {
 } from './profilefiles.ts';
 import { loadValueTypes } from './valuetypedef.ts';
 import { MEANING_OF } from './wordkinds.ts';
-import { currentSettings, onBlockBegins } from '../settings/index.ts';
+import { currentSettings, onBlockBegins, SETTINGS_DEFAULTS } from '../settings/index.ts';
 
 let given: ProjectDefinitions | undefined;
 const built = new LastUsed<Engine>(KEPT_GRAMMARS);
@@ -818,7 +818,8 @@ onBlockBegins(async (named) => {
     const { ensureProfile } = await later(() => import('./profiles.ts'));
     ensureProfile(currentSettings().profile);
   }
-  if (currentSettings().comparison) {
+  const { comparison, composite } = currentSettings();
+  if (comparison || composite !== SETTINGS_DEFAULTS.composite) {
     const { needNamed } = await later(() => import('./settingline.ts'));
     needNamed();
   }
