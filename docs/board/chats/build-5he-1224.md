@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5he of docs/plan.md, urgent: a drawn unit under every, to completion
 started: 2026-12-24T12:33:51Z
-last seen: 2026-12-24T13:11:54Z
+last seen: 2026-12-24T13:44:09Z
 inbox mark: 2026-12-24T13:42:13Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T13:42:13Z
 - 2026-12-24T12:33:54Z claimed step-5he
 - 2026-12-24T12:40:01Z changed what step-5he touches
 - 2026-12-24T12:55:18Z 5he built for every thing that is no field, and the past of several (every … did not); unit tests of lexicon, snapshot, steps, agent green; guards and neighbours on Chrome next
+- 2026-12-24T13:44:09Z 5he rebased on 5hb (962bc3aac), static parts green, 21 put-backs noticed; the whole of npm run check runs now, then its guards and some 30 neighbours on Chrome
