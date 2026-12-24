@@ -267,3 +267,43 @@ test('Main Area, look everywhere, built-in profiles per frame', async () => {
     await browser.close();
   }
 });
+
+test("a type of the project's own is the page where its rule finds the body or the root, as it is a box", async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
+    const bad = (s: string) => assert.rejects(() => runSentence(page, s, { timeout: 300 }), s);
+    registerCategory('Dark Page', { css: '.dark' });
+    const holds = `<h1>Shop</h1><button onclick="this.textContent = 'Gone'">Go</button>`;
+    const on = 'class="dark toast-open" onmousedown="this.dataset.hit = 1"';
+    for (const html of [
+      `<html ${on}><body>${holds}</body></html>`,
+      `<html><body ${on}>${holds}</body></html>`,
+      `<html><body><div ${on}>${holds}</div></body></html>`,
+    ]) {
+      await page.setContent(`<!doctype html>${html}`);
+      await bad('ensure no Dark Page exists');
+      await bad('ensure the Dark Page is not visible');
+      await ok("ensure the Dark Pages' count is 1");
+      await ok('ensure the Dark Page contains "Shop"');
+      await bad('ensure the Dark Page does not contain "Shop"');
+      await ok('click the "Go" Button in the Dark Page');
+      await ok('in the Dark Page, ensure the "Gone" Button is visible');
+      await page.evaluate(() => delete document.querySelector<HTMLElement>('.dark')!.dataset.hit);
+      await ok('click the Dark Page');
+      assert.equal(await page.locator('.dark').getAttribute('data-hit'), '1', html);
+      // The theme taken off, there is none, in the lines that found one too.
+      await page.evaluate(() => document.querySelector('.dark')!.classList.remove('dark'));
+      await ok('ensure no Dark Page exists');
+      await bad('ensure the Dark Page exists');
+    }
+    // A class on the page says what is on it, and makes it no Toast, by its words neither.
+    await page.setContent(`<!doctype html><html><body ${on}>${holds}</body></html>`);
+    await ok('ensure no Toast exists');
+    await bad('ensure the "Shop" Toast exists');
+  } finally {
+    unregisterCategory('Dark Page');
+    await browser.close();
+  }
+});

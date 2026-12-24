@@ -3,7 +3,14 @@
 // or above another thing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getCategory, registerCategory, unregisterCategory } from '../element-types/index.ts';
+import {
+  type Category,
+  getCategory,
+  registerCategory,
+  setProfileTypes,
+  shippedType,
+  unregisterCategory,
+} from '../element-types/index.ts';
 import { pageWords, query, severityOf, Snapshot } from './index.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
 import '../steps/index.ts';
@@ -505,6 +512,83 @@ test('the words right in a place are a Text in it, and no other thing is in itse
   assert.deepEqual(ids(s, 'the Alert >> NOT the "Paid" Text'), []);
   assert.deepEqual(ids(s, 'the Alert >> NOT the "Paid" Text OR the "Lost" Text'), []);
   assert.deepEqual(ids(s, 'the Text containing the "ripe" Text'), ['i2']);
+});
+
+test("what a project's own rule finds is of its type, the page itself too; no shipped type's rule finds the page", () => {
+  const holds = '<h2 id="h">Two</h2><button id="b">Go</button>';
+  const on = 'id="it" class="dark loading toast-open"';
+  const places = [
+    `<html ${on}><body>${holds}</body></html>`,
+    `<html><body ${on}>${holds}</body></html>`,
+    `<html><body><div ${on}>${holds}</div></body></html>`,
+  ];
+  const pages = places.map(page);
+  const asked = ['every Night', 'the Night containing "Two"', 'the Button in the Night', 'the 2nd Night'];
+  const found: [rule: Partial<Category>, thePage: boolean][] = [
+    [{ css: '.dark' }, true],
+    [{ query: 'css=.dark' }, true],
+    [{ css: '.dark', innermost: true }, true],
+    [{ css: '.loading' }, true],
+    [{ variants: [{ usual: 'Toast' }, { css: '.dark' }] }, true],
+    [{ variants: [{ name: 'by its class', variants: [{ css: '.dark', keep: 'css=.loading' }] }] }, true],
+    // What PlayBlocks ships it finds as PlayBlocks does, by a reference, or by the rule of a copy.
+    [{ variants: [{ usual: 'Toast' }, { css: '.light' }] }, false],
+    [{ variants: [{ ref: 'toast' }] }, false],
+    [{ variants: [{ usual: 'Toast' }, { variants: [{ css: '.dark' }], keep: 'css=.light' }] }, false],
+    [{ ...(shippedType('Toast') as Partial<Category>), aliases: ['Message'] }, false],
+  ];
+  for (const [rule, thePage] of found) {
+    const said = JSON.stringify(rule).slice(0, 80);
+    const inBoth: [string, () => void, () => void][] = [
+      ['project', () => registerCategory('Night', rule), () => unregisterCategory('Night')],
+      [
+        'profile',
+        () => setProfileTypes([{ name: 'Night', def: rule, from: 'it' }]),
+        () => setProfileTypes([]),
+      ],
+    ];
+    for (const [whose, give, take] of inBoth) {
+      give();
+      try {
+        const [root, body, box] = pages.map((s) => asked.map((q) => ids(s, q)));
+        assert.deepEqual(box, [['it'], ['it'], ['b'], []], `${whose}: ${said}`);
+        assert.deepEqual(
+          [root, body],
+          thePage
+            ? [box, box]
+            : [
+                [[], [], [], []],
+                [[], [], [], []],
+              ],
+          `${whose}: ${said}`,
+        );
+      } finally {
+        take();
+      }
+    }
+  }
+  // Built on the Page, or on another type of the project's own, it is the page where that one is.
+  registerCategory('Dusk', { css: '.dark' });
+  try {
+    for (const [on, at] of [
+      [{ usual: 'Page' }, [[], ['it'], []]],
+      [{ ref: 'page' }, [[], ['it'], []]],
+      [{ ref: 'dusk' }, [['it'], ['it'], ['it']]],
+    ] as const) {
+      registerCategory('Night', { variants: [{ ...on, keep: 'css=.dark' }] });
+      const got = pages.map((s) => ids(s, 'every Night'));
+      assert.deepEqual(got, at, JSON.stringify(on));
+    }
+  } finally {
+    for (const type of ['Night', 'Dusk']) unregisterCategory(type);
+  }
+  // Words lead to it no more than its class does.
+  for (const asked of ['every Toast', 'every Loading', 'the "Two" Toast', 'every Toast containing "Two"'])
+    assert.deepEqual(
+      pages.map((s) => ids(s, asked)),
+      [[], [], ['it']],
+      asked,
+    );
 });
 
 test('words right on the page are a Text, and a page with none is no Text', () => {

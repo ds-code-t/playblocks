@@ -2,6 +2,7 @@
 import {
   atPlace,
   type Category,
+  categoryQuery,
   categoryWord,
   type Description,
   thingLabel,
@@ -12,6 +13,7 @@ import {
   hasProjectCategory,
   isStateTold,
   nests,
+  ownRule,
   thingReader,
   stateRow,
   stateByVariant,
@@ -704,11 +706,27 @@ export function matchDescription(
   // A type told by where it sits (a Parent, a Child) is any element: what it is `of` says which.
   const tags = typeTags(d.category);
   const relative = tags.includes('relative');
-  // The page itself holds what stands on it, and is what a context starts in; it is no other type, but for
-  // the words right on it.
+  // The page itself holds what stands on it, and is what a context starts in; it is no other type PlayBlocks
+  // ships (a class on it says what is on the page), but for the words right on it. What a type of the project's
+  // own says that it is found by is of that type, the page too.
   const page = relative || tags.includes('context');
+  let own: ((n: SNode) => boolean) | undefined;
+  const isOwn = (n: SNode): boolean => {
+    if (!own) {
+      const rule = d.category && ownRule(d.category);
+      const found =
+        rule && rule !== categoryQuery(cat!)
+          ? new Set(select(snapshotBackend(snap, { mode: 'full' }), rule).nodes)
+          : undefined;
+      own = found ? (x) => found.has(x) : rule ? byItself : () => false;
+    }
+    return own(n);
+  };
   const isPage = (n: SNode) =>
-    n.tag === 'html' || n.tag === 'head' || (isBody(n.el) && !page && !(cat?.textOnly && saysItself(n.el)));
+    (n.tag === 'html' ||
+      n.tag === 'head' ||
+      (isBody(n.el) && !page && !(cat?.textOnly && saysItself(n.el)))) &&
+    !isOwn(n);
   // Called by the name of what it is in (a Dropdown Selection by its Dropdown): the words in front
   // name that one, and only what a comparison word reads is its own.
   const holder = d.text !== undefined && (d.exact || d.byName) ? cat?.namedBy : undefined;
@@ -821,6 +839,7 @@ export function matchDescription(
           (n): n is SNode =>
             !!n &&
             inPool.has(n) &&
+            !isPage(n) &&
             // In human mode an element not shown yet is called only by its own words, never by
             // words a route found elsewhere on the page.
             (!human || !behind(n) || d.text === undefined || reachableNamed(n, d)) &&

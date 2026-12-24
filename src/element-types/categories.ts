@@ -618,6 +618,12 @@ export function activeVariants(c: Category, holds?: Holds): Variant[] {
   });
 }
 
+/** What any of some find rules finds, as one rule. */
+function anyOf(rules: (string | undefined)[]): string | undefined {
+  const said = rules.filter((r) => !!r);
+  return said.length > 1 ? said.map((r) => `(${r})`).join(' OR ') : said[0];
+}
+
 /**
  * A type with its references folded in: one query (variants in page order, each with its keep),
  * and the settings of the first reference unless the type sets its own (CS 36: a reference carries
@@ -645,7 +651,7 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
     if (!q) continue;
     parts.push(v.keep ? `(${q}) AND (${v.keep})` : q);
   }
-  const query = parts.length > 1 ? parts.map((p) => `(${p})`).join(' OR ') : parts[0];
+  const query = anyOf(parts);
   const from: Partial<Category> = base ?? {};
   return {
     roles: [],
@@ -810,14 +816,39 @@ export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>(
     q =
       v.query ??
       categoryQuery({ roles: v.roles ?? [], ...(v.css ? { css: v.css } : {}) }) ??
-      (() => {
-        const subs = activeVariants({ roles: [], variants: variantList(v.variants) }, holds)
-          .map((x) => variantFind(x, holds, seen))
-          .filter((x): x is string => !!x);
-        return subs.length > 1 ? subs.map((x) => `(${x})`).join(' OR ') : subs[0];
-      })();
+      anyOf(
+        activeVariants({ roles: [], variants: variantList(v.variants) }, holds).map((x) =>
+          variantFind(x, holds, seen),
+        ),
+      );
   if (!q) return undefined;
   return v.keep ? `(${q}) AND (${v.keep})` : q;
+}
+
+/** Each rule PlayBlocks ships a type with, as it is written: one that a copy leaves as it was is still that rule. */
+const SHIPPED_RULES = new Set(
+  Object.values(builtins).map((b) => categoryQuery({ ...b, variants: undefined })),
+);
+
+/**
+ * What a project or a profile says itself that a type is found by: its rule without what it takes over from a type
+ * PlayBlocks ships (a reference to one, a rule a copy leaves as it was), but where that one is the page itself.
+ * Undefined where it says nothing itself, and of a type PlayBlocks ships.
+ */
+export function ownRule(type: string): string | undefined {
+  const isOwn = (own: string) => profileTypes.has(own) || custom.has(own);
+  const isPage = (name: string) => !!builtinOf(name)?.tags?.includes('context');
+  const said = (v: Variant): string | undefined => {
+    const [of] = v.ref?.split('/') ?? [];
+    const rule = categoryQuery({ ...v, roles: v.roles ?? [], variants: undefined });
+    if (v.usual) return isPage(v.usual) ? variantFind(v) : undefined;
+    if (of) return isOwn(names().get(key(of))?.own ?? '') || isPage(of) ? variantFind(v) : undefined;
+    if (rule) return SHIPPED_RULES.has(rule) ? undefined : variantFind(v);
+    const all = anyOf(variantList(v.variants).map(said));
+    return all && v.keep ? `(${all}) AND (${v.keep})` : all;
+  };
+  const own = names().get(key(type))?.own ?? '';
+  return isOwn(own) ? said(rawOf(own) as Variant) : undefined;
 }
 
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */

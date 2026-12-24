@@ -26,6 +26,7 @@ export {
   guessPlural,
   getCategory,
   nests,
+  ownRule,
   categoryWord,
   holdsValue,
   namedApart,
