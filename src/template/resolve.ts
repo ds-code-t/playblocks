@@ -89,6 +89,7 @@ import {
 import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
 import { addSource, HISTORY_PICKS, LAYERS, readHead, SOURCES, scan } from './reference.ts';
 import { type Parts, useParts } from './reserved.ts';
+import { textsIn } from './written.ts';
 
 export interface ResolveOptions {
   /** Values looked up before the data scopes. */
@@ -512,14 +513,20 @@ export function maskText(text: string): string {
  */
 export function maskJson(json: string): string {
   if (maskKnown(json) === json) return json;
-  return json.replace(/"(?:[^"\\]|\\.)*"/g, (text) => {
-    if (maskKnown(text) === text) return text;
+  let out = '';
+  let done = 0;
+  for (const [from, to] of textsIn(json)) {
+    const text = json.slice(from, to);
+    if (maskKnown(text) === text) continue;
+    out += json.slice(done, from);
     try {
-      return JSON.stringify(maskKnown(JSON.parse(text) as string));
+      out += JSON.stringify(maskKnown(JSON.parse(text) as string));
     } catch {
-      return `"${MASK}"`;
+      out += `"${MASK}"`;
     }
-  });
+    done = to;
+  }
+  return out + json.slice(done);
 }
 
 /** The same for what a browser tells of its texts as drawn: a style may draw a value in other letters (capitals). */

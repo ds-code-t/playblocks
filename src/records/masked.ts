@@ -2,7 +2,7 @@
 // element a step acted on, a page, a picture, a run, a moment. A secret of a few digits is in many of
 // them, and one that lost a part leads nowhere.
 import { withPointers, withWords } from '../snapshot/index.ts';
-import { askedOnce, mapTold, MASK, maskText } from '../template/index.ts';
+import { askedOnce, mapTold, MASK, maskText, textsIn } from '../template/index.ts';
 
 const HEX = /^[0-9a-f]{8,40}$/;
 /** What stands in a record under its own key alone, in a form the text around it does not tell. */
@@ -32,11 +32,10 @@ const OWN_NAME = /^[a-z]\w*$/i;
  * A number that may be a secret by itself (a card's, an account's), as it is written: one of eight digits or
  * more. Of fewer, any time and size holds some.
  */
-const LONG_NUMBER = /^-?(\d{8,})$/;
-const secretNumber = (written: string, mask: (text: string) => string): boolean => {
-  const digits = LONG_NUMBER.exec(written)?.[1];
-  return digits !== undefined && mask(digits) === MASK;
-};
+const LEAST_DIGITS = 8;
+const LONG_NUMBER = new RegExp(`^-?\\d{${LEAST_DIGITS},}(?:\\.0+)?$`);
+const secretNumber = (written: string, mask: (text: string) => string): boolean =>
+  LONG_NUMBER.test(written) && mask(written.replace(/^-|\.0+$/g, '')) === MASK;
 
 /**
  * A record, or a part of one, with each of its texts masked, and each number that is a secret as a whole
@@ -73,21 +72,39 @@ function isJson(text: string): boolean {
   }
 }
 
+/** What stands behind a text in JSON that is a name. */
+const COLON = /\s*:/y;
+
 /**
  * A JSON text with each text in it, and each number that is a secret as a whole, masked by itself: the rest
  * of it stays as it is written. One that no reader takes for JSON (`{ card: '…' }`) is masked as any text is.
  */
 export function maskedJson(json: string, mask: (text: string) => string): string {
   if (!isJson(json)) return textOf(json, undefined, mask);
+  let out = '';
+  let done = 0;
+  const put = (from: number, to: number, as: string) => {
+    out += json.slice(done, from) + as;
+    done = to;
+  };
+  /** The numbers from the end of one text to the next. */
+  const numbers = (from: number, to: number) => {
+    if (to - from < LEAST_DIGITS) return;
+    for (const { 0: n, index } of json.slice(from, to).matchAll(/-?\d[\d.eE+-]*/g))
+      if (secretNumber(n, mask)) put(from + index, from + index + n.length, `"${MASK}"`);
+  };
   let key: string | undefined;
-  return json.replace(
-    /("(?:[^"\\]|\\.)*")(\s*:)?|-?\d[\d.eE+-]*/g,
-    (token, written: string | undefined, colon: string | undefined) => {
-      if (written === undefined) return secretNumber(token, mask) ? `"${MASK}"` : token;
-      const text = JSON.parse(written) as string;
-      const out = textOf(text, colon ? undefined : key, mask);
-      if (colon) key = text;
-      return out === text ? token : `${JSON.stringify(out)}${colon ?? ''}`;
-    },
-  );
+  let last = 0;
+  for (const [from, to] of textsIn(json)) {
+    numbers(last, from);
+    last = to;
+    const text = JSON.parse(json.slice(from, to)) as string;
+    COLON.lastIndex = to;
+    const names = COLON.test(json);
+    const told = textOf(text, names ? undefined : key, mask);
+    if (names) key = text;
+    if (told !== text) put(from, to, JSON.stringify(told));
+  }
+  numbers(last, json.length);
+  return out + json.slice(done);
 }

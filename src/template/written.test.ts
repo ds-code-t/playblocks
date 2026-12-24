@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { addSecret, maskJson } from './index.ts';
 import { maskWhole } from './masking.ts';
-import { type ReadBack, readings, readThrough, spacesAsOne } from './written.ts';
+import { type ReadBack, readings, readThrough, spacesAsOne, textsIn } from './written.ts';
 
 const numbered = (as: (c: string) => string) => (s: string) => s.replace(/[&<>"'\u0080-\uffff]/g, as);
 /** How a file writes a text. */
@@ -90,4 +91,19 @@ test('where two texts are compared, the sign a line begins with parts the words 
       assert.equal(readIn(page, value), '');
       assert.ok(performance.now() - t0 < 1000, `${JSON.stringify(line)}: ${performance.now() - t0} ms`);
     }
+});
+
+test('each text in quotes of a JSON text is found by its quotes, however long it is', () => {
+  const texts = ['', 'a', '\\', 'a"', '"', '\\"', '\\\\', 'x\\\\"y', '\n"\\'];
+  for (const space of [0, 2]) {
+    const json = JSON.stringify({ texts, 'n"': [1, { '\\': null }] }, null, space);
+    const found = [...textsIn(json)].map(([from, to]) => JSON.parse(json.slice(from, to)));
+    assert.deepEqual(found, ['texts', ...texts, 'n"', '\\']);
+  }
+  assert.deepEqual([...textsIn('["a", "cut \\"')], [[1, 4]]);
+  addSecret('Zq7"vault-9');
+  // The engine has room for some ten million places it may go back to.
+  const film = 'A\\"'.repeat(8_000_000);
+  const json = (key: string) => JSON.stringify([film, key, 'end']);
+  assert.ok(maskJson(json('of Zq7"vault-9')) === json('of ******'));
 });

@@ -3,6 +3,7 @@ import { traceWaitLogs } from './tracelog.ts';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   copyFileSync,
   cpSync,
@@ -185,6 +186,12 @@ function outputOf(test: TestCase, file: string): string | undefined {
   const outDir = test.parent.project()?.outputDir;
   const at = outDir ? relative(outDir, file) : '..';
   return isAbsolute(at) || at.startsWith('..') ? undefined : join(outDir!, at.split(sep)[0]!);
+}
+
+/** Write over a file, one nobody may write to as well: Playwright's copy of such a one (Perforce has every file so) is one too. */
+function writeOver(file: string, bytes: Buffer): void {
+  chmodSync(file, statSync(file).mode | 0o200);
+  writeFileSync(file, bytes);
 }
 
 /** What is known of a text: what it is attached as, where it stands, and its kind. */
@@ -372,7 +379,10 @@ export default class PlayBlocksReporter implements Reporter {
       const was = a.name;
       a.name = this.#mask(was);
       if (a.name !== was && !this.#called.has(a)) this.#called.set(a, was);
-      a.body &&= changedText(a.body, (text) => this.#maskFile(text, a), a.contentType) ?? a.body;
+      const { body } = a;
+      if (!body) continue;
+      const look = () => changedText(body, (text) => this.#maskFile(text, a), a.contentType);
+      a.body = this.#orLeftOut(a.name, look) ?? body;
     }
   }
 
@@ -518,7 +528,7 @@ export default class PlayBlocksReporter implements Reporter {
    * copies them. A test that no secret was told of leaves them as they are.
    */
   #maskTraces({ test, result, dir, kept }: Pick<Over, 'test' | 'result' | 'dir' | 'kept'>): void {
-    if (!this.#secrets.size && !maskedValues().length) return;
+    if (this.#knowsNone) return;
     const zips = result.attachments.filter((a) => a.path?.endsWith('.zip') && existsSync(a.path));
     if (!zips.length) return;
     const seen = this.#seenAt(test, result);
@@ -585,14 +595,9 @@ export default class PlayBlocksReporter implements Reporter {
     for (const file of files) {
       // The record is written after the rest: it says where each part of the log stands.
       if (!existsSync(file) || file === at || file === join(dir, 'log.jsonl')) continue;
-      const contentType = kinds.get(file);
-      const masked = changedFile(
-        file,
-        (text) => this.#maskFile(text, { path: file, contentType }),
-        contentType,
-      );
+      const masked = this.#maskedFile(file, { path: file, contentType: kinds.get(file) });
       if (!masked) continue;
-      writeFileSync(file, masked);
+      writeOver(file, masked);
       // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
       const { of } = kept.find((k) => join(dir, k.file) === file) ?? {};
       if (of?.path && !outputOf(test, of.path)) of.path = file;
@@ -662,8 +667,36 @@ export default class PlayBlocksReporter implements Reporter {
     if (step.category === 'test.step' && step.location) st.byRef.set(st.refOf(step.location, titles), step);
   }
 
+  /** Whether nothing the run holds is known to be a secret: then nothing is looked for. */
+  get #knowsNone(): boolean {
+    return !this.#secrets.size && !maskedValues().length;
+  }
+
+  /** A file as the run may keep it, its secrets masked; undefined where it may as it is. */
+  #maskedFile(file: string, kind: TextKind): Buffer | undefined {
+    return this.#orLeftOut(basename(file), () =>
+      changedFile(file, (text) => this.#maskFile(text, kind), kind.contentType),
+    );
+  }
+
+  /**
+   * What `look` makes of an attached thing. One that cannot be looked through (it is longer than there is room
+   * for) is left out: these words stand in its place, and a warning says so. It costs its test no more than that.
+   */
+  #orLeftOut(what: string, look: () => Buffer | undefined): Buffer | undefined {
+    try {
+      return look();
+    } catch (e) {
+      const said = `PlayBlocks could not look for the secrets of the run in ${what} and left it out: ${(e as Error).message}`;
+      process.emitWarning(said, { code: 'PLAYBLOCKS_FILE' });
+      return Buffer.from(`${said}\n`);
+    }
+  }
+
   /** A text without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
   #maskFile(text: string, kind: TextKind): string {
+    // A tag of PlayBlocks' own in it is shown as what it stands for.
+    if (this.#knowsNone && !text.includes('[~')) return text;
     if (/\.(ndjson|jsonl)$/.test(kind.path ?? '')) return this.#maskRows(text);
     if (mayBeJson(kind)) return maskedJson(text, this.#maskWords);
     // The runner's own page of a failure names nothing of PlayBlocks'.
@@ -1062,18 +1095,18 @@ export default class PlayBlocksReporter implements Reporter {
       }
       if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) {
         this.#isNow(readFileSync(a.path), GREY);
-        writeFileSync(a.path, GREY);
+        writeOver(a.path, GREY);
       }
       if (a.path && existsSync(a.path)) {
         const name = `${attachments.length}-${this.#keptAs(a)}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
-        const masked = changedFile(a.path, (text) => this.#maskFile(text, a), a.contentType);
+        const masked = this.#maskedFile(a.path, a);
         if (masked) {
           writeFileSync(target, masked);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
           // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
-          if (outputOf(test, a.path)) writeFileSync(a.path, masked);
+          if (outputOf(test, a.path)) writeOver(a.path, masked);
           else a.path = target;
         } else copyFileSync(a.path, target);
         // Playwright's page of the failure shows what a password field holds; the record's copy does not.
@@ -1103,8 +1136,8 @@ export default class PlayBlocksReporter implements Reporter {
       const from = join(out, 'diagnosis');
       if (existsSync(from)) {
         for (const path of filesIn(from)) {
-          const masked = changedFile(path, (text) => this.#maskFile(text, { path }));
-          if (masked) writeFileSync(path, masked);
+          const masked = this.#maskedFile(path, { path });
+          if (masked) writeOver(path, masked);
         }
         cpSync(from, join(dir, 'diagnosis'), { recursive: true });
       }

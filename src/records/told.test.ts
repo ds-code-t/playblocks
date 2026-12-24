@@ -262,6 +262,25 @@ test('a JSON file is masked text by text, and stays JSON written as it was', () 
   );
 });
 
+test('a name in JSON is none of what stands under the name before it', () => {
+  assert.equal(
+    maskedJson('{"frame":"608add9beaa1","608add9beaa1":1}', mask),
+    '{"frame":"608add9beaa1","******add9beaa1":1}',
+  );
+});
+
+test('a text of many millions of signs is masked as a short one is', () => {
+  // The engine has room for some ten million places it may go back to: no pattern may keep one for each sign.
+  const known = (text: string) => text.replaceAll('Zqfhxk-7731', '******');
+  for (const signs of ['A', '\\"']) {
+    const film = signs.repeat(20_000_000 / signs.length);
+    const json = (key: string) => JSON.stringify({ film, key, n: 1 });
+    assert.ok(maskedJson(json('Zqfhxk-7731'), known) === json('******'), `signs like ${signs}`);
+  }
+  const white = ' '.repeat(20_000_000);
+  assert.ok(told('Zqfhxk-7731', 'two words').maskIn(`${white}Zqfhxk-7731`) === `${white}******`);
+});
+
 test('a number that is a secret as a whole is masked where it is long, and JSON that no reader takes as a text is', () => {
   const secrets = told('4929187655283071', '608', '20261223');
   const known = (text: string) => secrets.maskIn(text);
@@ -280,6 +299,11 @@ test('a number that is a secret as a whole is masked where it is long, and JSON 
     '{ "card": "******", "n":608,"x":["******", 20261223.5, 120261223,2026122300] }',
   );
   assert.equal(maskedJson('4929187655283071', known), '"******"');
+  // As Java and Python write one.
+  assert.equal(
+    maskedJson('[-4929187655283071.00, 4929187655283071.05]', known),
+    '["******", 4929187655283071.05]',
+  );
   assert.equal(maskedJson("{ card: '4929187655283071', n: 608 }", known), "{ card: '******', n: ****** }");
   assert.equal(maskedJson('\ufeff{"n":608}', known), '\ufeff{"n":608}');
 });

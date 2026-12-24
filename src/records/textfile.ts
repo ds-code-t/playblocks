@@ -1,42 +1,132 @@
 // Which files a secret is looked for in. A file is a text where its bytes are one, whatever it is called: a
 // record of the network (`.har`), a `.env` and a file with no ending are of no kind that Playwright names a
-// text. In bytes that are none (a picture, a film, a packed file) no text is found, and none can be changed;
-// nor in a file longer than one text may be, half a gigabyte.
+// text. One that is no whole text any more (cut inside a letter, a few zeros where a machine went down) or is
+// written in an old alphabet is read in each way it may be, and written back byte for byte but for what is
+// changed. In bytes that are none (a picture, a film, a packed file) no text is found, and none can be
+// changed; nor in a file longer than one text may be, half a gigabyte.
 import { constants, isUtf8 } from 'node:buffer';
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 
-/** The kinds that say of themselves that they are a text, in whatever letters it is written. */
-const SAYS_TEXT = /^text\/|json|markdown|xml/;
+/** The kinds that say of themselves that they are a text, whatever stands in it. An `openxml` is a packed file. */
+const SAYS_TEXT = /^text\/|json|markdown|[-/+]xml/;
+
+/** What no text is written with: the signs before the space, but for a break, a tab, a bell and a colour's. */
+const NO_SIGN = Uint8Array.from({ length: 256 }, (_, b) =>
+  (b < 32 && (b < 7 || b > 13) && b !== 27) || b === 127 ? 1 : 0,
+);
 
 /**
- * How bytes write a text, undefined where they are none. One in an alphabet of its own (an older program's,
- * each letter a byte) is known only by its `kind`; two bytes a letter, as Windows writes a log, begin with a mark.
+ * Whether bytes hold next to none of those. A text that was cut or left half written has one in hundreds;
+ * what is drawn, played, packed or run has one in fifteen and more.
  */
-function writtenIn(bytes: Buffer, kind: string): BufferEncoding | undefined {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe && bytes.length % 2 === 0) return 'utf16le';
-  if (bytes.includes(0)) return undefined;
-  if (isUtf8(bytes)) return 'utf8';
-  return SAYS_TEXT.test(kind) ? 'latin1' : undefined;
+function reads(bytes: Buffer): boolean {
+  let none = 0;
+  for (let i = 0; i < bytes.length; i++) none += NO_SIGN[bytes[i]];
+  return none <= 1 + bytes.length / 25;
+}
+
+/** How many bytes tell what is no text, which has a zero among its first few. */
+const HEAD = 4096;
+
+/** Whether what a file is called, or the mark a text of two bytes a letter begins with, says that it is a text. */
+const saysText = (bytes: Buffer, kind: string): boolean =>
+  SAYS_TEXT.test(kind) ||
+  (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+  (bytes[0] === 0xfe && bytes[1] === 0xff);
+
+/** Bytes as a text, and that text, once it is changed, as bytes: those that are no letter come back as they were. */
+type Way = (bytes: Buffer) => { text: string; back: (text: string) => Buffer };
+
+const inUtf8: Way = (bytes) => ({ text: bytes.toString('utf8'), back: (text) => Buffer.from(text, 'utf8') });
+
+/** An alphabet of its own, as an older program writes one: each letter a byte. */
+const inBytes: Way = (bytes) => ({
+  text: bytes.toString('latin1'),
+  back: (text) => Buffer.from(text, 'latin1'),
+});
+
+/** Two bytes a letter, the low one first or last; a last byte alone is half a letter. */
+const inPairs =
+  (lowLast: boolean): Way =>
+  (bytes) => {
+    const turned = (of: Buffer) => (lowLast ? of.swap16() : of);
+    const end = bytes.length - (bytes.length % 2);
+    return {
+      text: turned(Buffer.from(bytes.subarray(0, end))).toString('utf16le'),
+      back: (text) => Buffer.concat([turned(Buffer.from(text, 'utf16le')), bytes.subarray(end)]),
+    };
+  };
+
+/**
+ * The first byte of the letters that stand for a byte which is none (`\uf780` to `\uf7ff`: nobody writes in
+ * them), and whether one of these begins at a place. One that a file does hold is read as three such bytes.
+ */
+const LOOSE = 0xef;
+const looseAt = (bytes: Buffer, at: number): boolean =>
+  bytes[at] === LOOSE && (bytes[at + 1] & 0xfe) === 0x9e;
+
+/** How many bytes the letter takes that begins at a place, 0 where none does. */
+function letterAt(bytes: Buffer, at: number): number {
+  const first = bytes[at];
+  if (first < 0x80) return 1;
+  const many = first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+  return !looseAt(bytes, at) && isUtf8(bytes.subarray(at, at + many)) ? many : 0;
+}
+
+/** UTF-8 with bytes in it that are no letter: each is read as a letter of nobody's. */
+const inCutUtf8: Way = (bytes) => {
+  const whole = Buffer.allocUnsafe(bytes.length * 3);
+  let to = 0;
+  for (let at = 0; at < bytes.length; ) {
+    const many = letterAt(bytes, at);
+    for (const end = at + many; at < end; ) whole[to++] = bytes[at++];
+    if (many) continue;
+    const byte = bytes[at++];
+    whole[to++] = LOOSE;
+    whole[to++] = byte < 0xc0 ? 0x9e : 0x9f;
+    whole[to++] = byte & 0xbf;
+  }
+  return {
+    text: whole.toString('utf8', 0, to),
+    back: (text) => {
+      const out = Buffer.from(text, 'utf8');
+      let end = 0;
+      for (let at = 0; at < out.length; at++) {
+        const loose = looseAt(out, at);
+        out[end++] = loose ? out[at + 2] | ((out[at + 1] & 1) << 6) : out[at];
+        if (loose) at += 2;
+      }
+      return out.subarray(0, end);
+    },
+  };
+};
+
+/** The ways bytes may be read as a text, none where they are no text. */
+function waysOf(bytes: Buffer, kind: string): Way[] {
+  const zeros = bytes.includes(0);
+  const whole = isUtf8(bytes);
+  if (whole && !zeros) return [inUtf8];
+  if (!saysText(bytes, kind)) {
+    // A picture of one colour has hardly any of those, and a PDF says at which of its bytes each part stands.
+    if (/^image\//.test(kind) || bytes.toString('latin1', 0, 5) === '%PDF-') return [];
+    if (!reads(bytes.subarray(0, HEAD)) || !reads(bytes)) return [];
+  }
+  return [inCutUtf8, ...(whole ? [] : [inBytes]), ...(zeros ? [inPairs(false), inPairs(true)] : [])];
 }
 
 /** Bytes with their text as `change` gives it, written as it was; undefined where they are no text or it stays. */
 export function changedText(bytes: Buffer, change: (text: string) => string, kind = ''): Buffer | undefined {
-  const as = writtenIn(bytes, kind);
-  if (!as) return undefined;
-  const text = bytes.toString(as);
-  const now = change(text);
-  return now === text ? undefined : Buffer.from(now, as);
+  let now = bytes;
+  for (const way of waysOf(bytes, kind)) {
+    const { text, back } = way(now);
+    const as = change(text);
+    if (as !== text) now = back(as);
+  }
+  return now === bytes ? undefined : now;
 }
 
-/** How many bytes tell a film or a picture, which holds a zero in its first few, from a text. */
-const HEAD = 4096;
-
 /** The same of a file. A long one that is no text is known by how it begins, and not read. */
-export function changedFile(
-  file: string,
-  change: (text: string) => string,
-  kind?: string,
-): Buffer | undefined {
+export function changedFile(file: string, change: (text: string) => string, kind = ''): Buffer | undefined {
   const { size } = statSync(file);
   if (size > constants.MAX_STRING_LENGTH) return undefined;
   if (size > HEAD) {
@@ -47,7 +137,7 @@ export function changedFile(
     } finally {
       closeSync(fd);
     }
-    if (head.includes(0) && !(head[0] === 0xff && head[1] === 0xfe)) return undefined;
+    if (head.includes(0) && !saysText(head, kind) && !reads(head)) return undefined;
   }
   return changedText(readFileSync(file), change, kind);
 }

@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -7,7 +16,7 @@ import { inflateRawSync } from 'node:zlib';
 import { classifyError, newLaunchId, PlayBlocksReporter, recordEvent, slug, zip } from './index.ts';
 import { type BlobRow, maskBlob } from './blob.ts';
 import { eventsFile } from './events.ts';
-import { toldOf } from './told.ts';
+import { ToldSecrets, toldOf } from './told.ts';
 import { openZip, unzipEntries } from './zip.ts';
 
 test('error scopes', () => {
@@ -264,4 +273,86 @@ test('a test has its record, and the report of a shard no secret, where Playwrig
     ['about', 'skip'].map((type) => ({ type, description: 'for ******' })),
   );
   assert.equal(Buffer.from(params.result.attachments[0].base64, 'base64').toString(), 'it is ******');
+});
+
+test('a file nobody may write to, and one that cannot be looked through, cost no test its record', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pb-odd-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const key = 'Kv7-less-qZ9x';
+  const outputDir = join(root, 'test-results');
+  const spec = join(root, 'a.spec.ts');
+  writeFileSync(spec, "test('a', () => {});\n");
+  const said: string[] = [];
+  t.mock.method(process, 'emitWarning', (w: string) => said.push(w));
+  const look = ToldSecrets.prototype.maskIn;
+  t.mock.method(ToldSecrets.prototype, 'maskIn', function (this: ToldSecrets, text: string) {
+    if (text.startsWith('no end')) throw new RangeError('too long');
+    return look.call(this, text);
+  });
+  const tc = {
+    id: 'abcdef123456',
+    title: 'a',
+    titlePath: () => ['', '', 'a.spec.ts', 'a'],
+    location: { file: spec, line: 1, column: 1 },
+    parent: { project: () => ({ name: '', outputDir }) },
+    outcome: () => 'expected',
+    expectedStatus: 'passed',
+    annotations: [],
+    tags: [],
+  };
+  const contentType = 'text/plain';
+  const [locked, odd] = ['locked.txt', 'odd.txt'].map((name) => {
+    const path = join(outputDir, 'a', name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${name === 'odd.txt' ? 'no end' : 'it'} is ${key}`);
+    return { name, path, contentType };
+  });
+  chmodSync(locked.path, 0o444);
+  const body = { name: 'body', contentType, body: Buffer.from(`no end to ${key}`) };
+  const result = {
+    status: 'passed',
+    retry: 0,
+    steps: [],
+    errors: [],
+    stdout: [],
+    stderr: [],
+    attachments: [locked, odd, body],
+    startTime: new Date(),
+    duration: 5,
+  };
+  const config = { version: '1.50.0', workers: 1, reporter: [], projects: [] };
+  const rep = new PlayBlocksReporter({ rootDir: root, outputDir: join(root, 'out'), library: false });
+  type R = Parameters<PlayBlocksReporter['onTestEnd']>;
+  rep.onBegin(config as never, { allTests: () => [tc] } as never);
+  rep.onTestBegin(tc as unknown as R[0], result as unknown as R[1]);
+  const events = eventsFile(outputDir, tc.id, 0);
+  mkdirSync(dirname(events), { recursive: true });
+  writeFileSync(events, `${JSON.stringify({ type: 'secrets', ...toldOf([key]) })}\n`);
+  rep.onTestEnd(tc as unknown as R[0], result as unknown as R[1]);
+  await rep.onEnd({ status: 'passed' } as never);
+
+  const [launchId] = readdirSync(join(root, 'out'));
+  const dir = join(
+    root,
+    'out',
+    launchId,
+    readdirSync(join(root, 'out', launchId)).find((n) => n.startsWith('a-'))!,
+  );
+  const record = JSON.parse(readFileSync(join(dir, 'record.json'), 'utf8')) as {
+    attachments: { file: string }[];
+  };
+  const left = (what: string) =>
+    `PlayBlocks could not look for the secrets of the run in ${what} and left it out: too long`;
+  const want = ['it is ******', `${left('odd.txt')}\n`, `${left('body')}\n`];
+  assert.deepEqual(
+    record.attachments.map((a) => readFileSync(join(dir, a.file), 'utf8')),
+    want,
+  );
+  // As the reports that Playwright writes from them show them.
+  assert.deepEqual(
+    [readFileSync(locked.path, 'utf8'), readFileSync(odd.path, 'utf8'), body.body.toString()],
+    want,
+  );
+  assert.ok(statSync(locked.path).mode & 0o200, 'who runs as the first user of a machine may write anywhere');
+  assert.deepEqual(said.sort(), [left('body'), left('odd.txt')]);
 });

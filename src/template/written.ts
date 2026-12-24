@@ -187,8 +187,29 @@ export function* readings(text: string): Generator<ReadBack> {
 export const readThrough = (value: string): string =>
   ([...readings(value)].at(-1)?.text ?? value).replace(/\\+$/, '');
 
-/** Any white space, a form's `+` and how a line begins where two texts are compared. */
-const SPACED = /(?:\n-(?=\s)|[\s\u21b5\u21c6+])+/g;
+/**
+ * Any white space, a form's `+` and how a line begins where two texts are compared. Of one sign after the
+ * other, not one of two: for that the engine keeps a place at each, and has room for some millions.
+ */
+const SPACED = /[\s\u21b5\u21c6+]+(?:(?<=\n)-(?=\s)[\s\u21b5\u21c6+]+)*/g;
 
 /** A text with one space for all that parts its words, a form's `+` too: so a value of several words is looked for. */
 export const spacesAsOne = (said: ReadBack): ReadBack => readAs(said, SPACED, () => ' ') ?? said;
+
+/**
+ * Where each text in quotes of a JSON text stands, its quotes with it. Looked for quote by quote: a pattern
+ * keeps a place for each letter of one, and a film or a picture in it has more than the engine has room for.
+ */
+export function* textsIn(json: string): Generator<[from: number, to: number]> {
+  for (let from = json.indexOf('"'); from >= 0; ) {
+    let to = from;
+    // A quote behind an odd number of `\` is a letter of the text.
+    for (let slashes = 1; slashes % 2; ) {
+      to = json.indexOf('"', to + 1);
+      if (to < 0) return;
+      for (slashes = 0; json[to - 1 - slashes] === '\\'; ) slashes++;
+    }
+    yield [from, to + 1];
+    from = json.indexOf('"', to + 1);
+  }
+}

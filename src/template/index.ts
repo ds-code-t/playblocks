@@ -109,7 +109,7 @@ export {
   withoutBeginnings,
   withoutTyped,
 } from './typed.ts';
-export { type ReadBack, readings, readThrough, spacesAsOne } from './written.ts';
+export { type ReadBack, readings, readThrough, spacesAsOne, textsIn } from './written.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery, useProjectFunctions } from './query.ts';
 export {
   builtInReserved,
