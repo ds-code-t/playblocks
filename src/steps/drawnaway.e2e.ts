@@ -1,6 +1,7 @@
 // What a page draws away while it is given its input: a field filled in part and drawn anew holds the whole text in
 // the end, once, a box of tags and a scanner's field have what they were given once, and what is dragged is dropped,
-// on a page and on a live session alike. One the page draws anew at each letter says so.
+// on a page and on a live session alike, each of several in a list that is loaded once more after each drop too. One
+// the page draws anew at each letter says so.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -73,6 +74,33 @@ const EACH: [line: string, want: string][] = [
   ['for every List Item, set the Textbox in it to "y"', 'y,y,y'],
 ];
 
+/**
+ * Rows that are dropped in a bin one by one, their list loaded once more after each drop, as the mouse comes to the
+ * next one, presses it or carries it (`when`), and away for `back`: dragged by its own script, or as Chrome drags.
+ */
+const reloaded = (native: boolean, when: string, back: number) => `<table><tbody id="t"></tbody></table>
+<section id="bin" aria-label="Bin" style="position: absolute; left: 400px; top: 20px; width: 200px; height: 200px"></section><script>
+const st = { log: [] };
+let rows = ['Ann', 'Bob', 'Cid', 'Dee'], held, due = false;
+const draw = () => { t.innerHTML = rows.map((n) => '<tr draggable="${native}" data-n="' + n + '" style="height: 30px"><td style="width: 150px">' + n + '</td></tr>').join(''); };
+const drop = (n) => { st.log.push(n); bin.textContent = st.log.length; rows = rows.filter((x) => x !== n); due = true; };
+addEventListener('${when}', (e) => {
+  if (!due || ('${when}' === 'pointermove' && !e.buttons) || (e.type === 'pointerover' && !e.target.closest?.('tr'))) return;
+  due = false;
+  t.innerHTML = '';
+  ${back ? `setTimeout(draw, ${back})` : 'draw()'};
+}, true);
+${
+  native
+    ? `t.ondragstart = (e) => e.dataTransfer.setData('text', e.target.closest('tr').dataset.n);
+bin.ondragover = (e) => e.preventDefault();
+bin.ondrop = (e) => { e.preventDefault(); drop(e.dataTransfer.getData('text')); };`
+    : `t.onpointerdown = (e) => { held = e.target.closest('tr'); e.preventDefault(); };
+addEventListener('pointerup', (e) => { if (held?.isConnected && document.elementFromPoint(e.clientX, e.clientY) === bin) drop(held.dataset.n); held = undefined; });`
+}
+draw();
+</script>`;
+
 for (const how of ['page', 'session'] as const)
   test(`what is drawn away while it is given its input has it in the end, once (${how})`, async (t) => {
     const ch = detectBrowsers()[0];
@@ -124,6 +152,17 @@ for (const how of ['page', 'session'] as const)
       const is = await page.evaluate("[...document.querySelectorAll('input')].map((i) => i.value).join()");
       if (is !== want || said) wrong.push(`${line}: ${is}${said}`);
     }
+    for (const native of [false, true])
+      for (const when of ['pointerover', 'pointerdown', native ? 'dragover' : 'pointermove'])
+        for (const back of [0, 150]) {
+          const said = await run(reloaded(native, when, back), 'drag every Row to the "Bin" Section').then(
+            () => '',
+            (e: Error) => ` ${e.message}`,
+          );
+          const is = String(await page.evaluate('st.log'));
+          if (is !== 'Ann,Bob,Cid,Dee' || said)
+            wrong.push(`dragged ${native ? 'by Chrome' : 'by a script'}, ${when} ${back}: ${is}${said}`);
+        }
     assert.deepEqual(wrong, []);
     await assert.rejects(
       run(form('input', -1), 'enter "hello there" into the "Note" Textbox'),
