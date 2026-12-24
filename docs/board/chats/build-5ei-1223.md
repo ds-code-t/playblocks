@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ei of docs/plan.md, urgent: them as the pass of 5cp found (findings 1 to 5, and a drop-down in its own label), to completion
 started: 2026-12-23T18:45:03Z
-last seen: 2026-12-24T02:00:24Z
+last seen: 2026-12-24T02:35:48Z
 inbox mark: 2026-12-23T21:40:32Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-23T21:40:32Z
 - 2026-12-24T00:43:38Z green; holds for its turn in the row
 - 2026-12-24T01:15:45Z rebased on 5dv, guards green; holds for its turn in the row
 - 2026-12-24T02:00:24Z rebased on 5dz; holds for its turn, after 5eg
+- 2026-12-24T02:35:48Z rebased on 5ec; holds for its turn, after 5eg
