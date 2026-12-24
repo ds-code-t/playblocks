@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5gz of docs/plan.md, urgent: typing into fields that write the text their own way, what the pass of 5dy found, to completion
 started: 2026-12-24T10:59:24Z
-last seen: 2026-12-24T10:59:27Z
+last seen: 2026-12-24T12:08:01Z
 inbox mark: 2026-12-24T11:18:24Z
 
 ## Log
 - 2026-12-24T10:59:24Z started: Take step 5gz of docs/plan.md, urgent: typing into fields that write the text their own way, what the pass of 5dy found, to completion
 - 2026-12-24T10:59:27Z claimed step-5gz
+- 2026-12-24T12:08:01Z 5gz: code and guards written (findings 1 to 6, 8 and part of 7; and older: a text typed twice went between a person's two _); the 7 guards of typing green, put-backs next, then the row
