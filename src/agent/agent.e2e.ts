@@ -36,11 +36,11 @@ const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
 
 test('CLI: open, snap, find off screen, reveal, act; human mode filtering', async (t) => {
   const cwd = tempDir(t, 'pb-agent-');
-  // Canvas text is switched on for the run, on the master block.
+  // Canvas text is switched on for the run, on the master block, with the level its lines need for it.
   mkdirSync(join(cwd, 'profiles', 'default'), { recursive: true });
   writeFileSync(
     join(cwd, 'profiles', 'default', 'profile.ts'),
-    "import { profile } from 'playblocks';\nexport default profile({ canvasText: true });\n",
+    "import { profile } from 'playblocks';\nexport default profile({ canvasText: true, level: 'page' });\n",
   );
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   try {
