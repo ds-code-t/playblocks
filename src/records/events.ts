@@ -269,7 +269,7 @@ export function onHeldSecrets(values: string[]): void {
     recordEvent({ type: 'secrets', held: toldOf(values, values.flatMap(wordsOf)) });
 }
 
-/** Report the words a page cuts a masked value into: the runner's page of the failure lists each. */
+/** Report the words a page cuts a masked value into: its change feed and the runner's page of the failure tell of each. */
 export function onCutSecrets(words: string[]): void {
   if (words.length) reportSecrets({ hashes: words.map(hashSecret), sums: [] }, { part: true });
 }

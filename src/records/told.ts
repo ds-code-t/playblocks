@@ -13,10 +13,12 @@ import {
   bareOf,
   MASK,
   maskCut,
+  mayTouch,
   type ReadBack,
   readings,
   readThrough,
   spacesAsOne,
+  spacesLeftOut,
   WORD,
 } from '../template/index.ts';
 import { toPosix } from './paths.ts';
@@ -68,8 +70,10 @@ const BEGINNINGS = Array.from({ length: 9 }, (_, i) => LEAST_CUT * 2 ** i);
 export interface ToldValues {
   hashes: string[];
   sums: ToldSum[];
-  /** The same of those with white space in them, its words parted by one space each. */
+  /** The same of those with white space in them, their words parted by one space each. */
   spaced?: ToldSum[];
+  /** The same of those whose words may touch (`mayTouch`), with nothing between them. */
+  touching?: ToldSum[];
   beginnings?: string[];
   /** The letters and digits of each value alone, their case aside: how a code's boxes hold it together. */
   letters?: ToldValues;
@@ -96,11 +100,14 @@ export function toldOf(told: readonly string[], words = told): ToldValues {
     .flatMap((v) => [readThrough(v), ...(v.includes('\\') ? [toPosix(v)] : [])])
     .filter((v) => v.length >= LEAST_CUT);
   const values = [...new Set([...told, ...read])];
-  const spaced = values.filter((v) => /\s/.test(v)).map((v) => spacesAsOne({ text: v }).text);
+  const several = values.filter((v) => /\s/.test(v));
+  const spaced = several.filter((v) => !mayTouch(v)).map((v) => spacesAsOne({ text: v }).text);
+  const touching = several.filter(mayTouch).map((v) => spacesLeftOut({ text: v }).text);
   return {
-    hashes: [...new Set([...values, ...words, ...spaced])].map(hashSecret),
+    hashes: [...new Set([...values, ...words, ...spaced, ...touching])].map(hashSecret),
     sums: values.map(sumOf),
     ...(spaced.length ? { spaced: spaced.map(sumOf) } : {}),
+    ...(touching.length ? { touching: touching.map(sumOf) } : {}),
   };
 }
 
@@ -194,6 +201,8 @@ export class ToldSecrets {
   readonly #sums = new Sums();
   /** Those with white space in them, their words parted by one space each: a page may break one over lines. */
   readonly #spaced = new Sums();
+  /** Those whose words may touch, with nothing between them: a page's text has them so where a block parts them. */
+  readonly #touching = new Sums();
   /** The letters and digits of each alone. */
   #letters?: ToldSecrets;
   #learned = 0;
@@ -213,10 +222,18 @@ export class ToldSecrets {
     this.#first.clear();
     this.#sums.clear();
     this.#spaced.clear();
+    this.#touching.clear();
     this.#letters = undefined;
   }
 
-  add({ hashes = [], sums = [], spaced = [], beginnings = [], letters }: Partial<ToldValues>): void {
+  add({
+    hashes = [],
+    sums = [],
+    spaced = [],
+    touching = [],
+    beginnings = [],
+    letters,
+  }: Partial<ToldValues>): void {
     if (hashes.some((h) => !this.#hashes.has(h)) || beginnings.some((h) => !this.#beginnings.has(h)))
       this.#learned++;
     for (const h of hashes) this.#hashes.add(h);
@@ -224,6 +241,7 @@ export class ToldSecrets {
     if (beginnings.length) this.#first.clear();
     this.#sums.add(sums);
     this.#spaced.add(spaced);
+    this.#touching.add(touching);
     if (letters) (this.#letters ??= new ToldSecrets()).add(letters);
   }
 
@@ -302,7 +320,7 @@ export class ToldSecrets {
 
   /**
    * Where the values stand in a text, the longest first: as they are, with other white space between their
-   * words, and as an address, markup or a text in quotes writes them.
+   * words or, in a longer one, none, and as an address, markup or a text in quotes writes them.
    */
   stretchesIn(text: string): [from: number, to: number][] {
     const has = (value: string) => this.has(value);
@@ -312,6 +330,13 @@ export class ToldSecrets {
     };
     const spaced = (said: ReadBack) => {
       if (!this.#spaced.empty) look(this.#spaced, spacesAsOne(said));
+      if (this.#touching.empty) return;
+      const { text: close, at } = spacesLeftOut({ text: said.text });
+      for (const [from, to] of this.#touching.foundIn(close, has)) {
+        // What stands after the last letter is no part of it.
+        const [first, last] = at ? [at[from], at[to - 1] + 1] : [from, to];
+        found.push(said.at ? [said.at[first], said.at[last]] : [first, last]);
+      }
     };
     spaced({ text });
     for (const said of readings(text)) {

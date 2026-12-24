@@ -37,7 +37,7 @@ export interface ChangeEntry {
 export interface KeptEntry extends ChangeEntry {
   /** Its element, by number. */
   el: number;
-  /** The text that touches its own on either side, where one word goes on past it (`Sek<b>ret</b>`). */
+  /** The page's words on either side of its own: a value may begin or go on there (`Sek<b>ret</b>`). */
   beside?: [before: string, after: string];
   /** The text as the page wrote it, where a style draws other letters: a mask looks for what was written. */
   written?: string;
@@ -555,7 +555,7 @@ export function feedObserver(
       .map((text) => text.slice(1, -1).replace(/\\(.)/g, '$1'))
       .join('');
   /** What is drawn in something: its words in a row and each by itself, and what its fields hold in a row with those round it. */
-  type Drawn = Pick<Turning, 'says' | 'fields'>;
+  type Drawn = Pick<Turning, 'says' | 'fields' | 'beside'>;
   const FIELDS = 'input, textarea, select';
   /** What a field shows; nothing of one that shows dots, or none. */
   const shownBy = (e: Element): string => {
@@ -631,7 +631,8 @@ export function feedObserver(
     if (words.length > 1) says.push(words.join(' '));
     if (styled.some((text, i) => text !== words[i])) says.push(styled.join(''), styled.join(' '));
     says.push(...new Set(said));
-    const drawn = told ? { says, fields: fieldsRound(own) } : undefined;
+    const beside = says[0].length < 100 ? { beside: wordsRound(el) } : {};
+    const drawn = told ? { says, fields: fieldsRound(own), ...beside } : undefined;
     drawnThen.set(el, { any, drawn });
     return drawn;
   };
@@ -681,8 +682,7 @@ export function feedObserver(
   const turning = () => {
     const out: Turning[] = [];
     /** Whether so many are told already; the last then says that the page may have moved anything. */
-    const add = (el: Element, leg: string | number, drawn: Drawn): boolean => {
-      const { says, fields } = drawn;
+    const add = (leg: string | number, { says, fields, beside }: Drawn): boolean => {
       if (says && !says.some((text) => text.trim())) return false;
       if (out.length === TURNING) {
         out.push({ leg: `${doc}.${performance.now()}` });
@@ -692,19 +692,17 @@ export function feedObserver(
         leg: `${doc}.${leg}`,
         says,
         ...(fields ? { fields } : {}),
-        ...(says && says[0]!.length < 100
-          ? { beside: [touching(el, 'previousSibling'), touching(el, 'nextSibling')] as [string, string] }
-          : {}),
+        ...(beside ? { beside } : {}),
       });
       return false;
     };
     for (const e of unlistedHere()) {
       const moves = ours(e) ? undefined : unlisted(e);
-      if (moves && add(e, moves.leg, moves)) return out;
+      if (moves && add(moves.leg, moves)) return out;
     }
     for (const r of [document, ...rootsHere()]) {
       const transition = hasTransitions && r.querySelector(TRANSITION);
-      if (transition && add(transition, performance.now(), {})) return out;
+      if (transition && add(performance.now(), {})) return out;
       for (const a of r.getAnimations?.() ?? []) {
         const effect = a.effect as KeyframeEffect | null;
         const el = effect?.target;
@@ -726,7 +724,7 @@ export function feedObserver(
           stop,
           clocked ? '' : progress,
         ];
-        if (add(el, leg.join('.'), drawn || {})) return out;
+        if (add(leg.join('.'), drawn || {})) return out;
       }
     }
     return out;
@@ -777,18 +775,34 @@ export function feedObserver(
       if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
     return out;
   };
-  /** What touches an element's text on one side, up to where white space parts them. */
-  const touching = (el: Element, side: 'previousSibling' | 'nextSibling'): string => {
-    let at: Node | null = el;
-    for (let up = 0; at && !at[side] && up < 4; up++) at = at.parentElement;
-    let out = '';
-    for (at = at?.[side] ?? null; at && out.length < 64; at = at[side]) {
-      const text: string = at.nodeType === 8 ? '' : (at.textContent ?? '');
-      if (!text) continue;
-      out = side === 'nextSibling' ? out + text : text + out;
-      if (/^\s/.test(side === 'nextSibling' ? out : out.slice(-1))) break;
-    }
-    return side === 'nextSibling' ? out.slice(0, 64) : out.slice(-64);
+  /** So many letters are kept of what stands before an element's text, and as many of what comes after it. */
+  const LETTERS_ROUND = 80;
+  /**
+   * The page's words before an element's text and after it, whatever elements they stand in: a value the page
+   * cuts into elements, one inside another too, is whole there, and each of them says a part of it.
+   */
+  const wordsRound = (el: Element): [before: string, after: string] => {
+    const texts = document.createTreeWalker(el.getRootNode(), NodeFilter.SHOW_TEXT);
+    const said = (next: () => Node | null, add: (out: string, text: string) => string): string => {
+      let out = '';
+      for (let i = 0, t = next(); t && i < 50 && out.length < LETTERS_ROUND; i++, t = next())
+        if (!/^(script|style|template|noscript)$/.test(t.parentElement?.localName ?? ''))
+          out = add(out, (t as Text).data.replace(/\s+/g, ' '));
+      return out;
+    };
+    texts.currentNode = el;
+    const before = said(
+      () => texts.previousNode(),
+      (out, text) => (text + out).slice(-LETTERS_ROUND),
+    );
+    let last: Node = el;
+    while (last.lastChild) last = last.lastChild;
+    texts.currentNode = last;
+    const after = said(
+      () => texts.nextNode(),
+      (out, text) => (out + text).slice(0, LETTERS_ROUND),
+    );
+    return [before, after];
   };
   const log: KeptEntry[] = [];
   const elOf = new WeakMap<KeptEntry, Element>();
@@ -879,12 +893,12 @@ export function feedObserver(
       if (drawn !== undefined) lastDrawn.set(el, (drawn = said(drawn)));
       else lastDrawn.delete(el);
     }
-    const beside: [string, string] | undefined =
-      text && text.length < 100 ? [touching(el, 'previousSibling'), touching(el, 'nextSibling')] : undefined;
+    /** Whether it is an entry of the log: most of what is looked at says what it said. */
+    const noted = now ? was !== sig : was !== undefined;
     const entry = {
       t: Date.now(),
       el: numberOf(el),
-      ...(beside && (/\S$/.test(beside[0]) || /^\S/.test(beside[1])) ? { beside } : {}),
+      ...(noted && /\S/.test(text) ? { beside: wordsRound(el) } : {}),
       text: drawn ?? text,
       ...(drawn !== undefined ? { written: text } : {}),
       name,

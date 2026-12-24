@@ -6,7 +6,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { addSecret } from '../template/index.ts';
 import type { StampedEvent } from './events.ts';
 import { maskedPerfTrace } from './perftrace.ts';
-import { ShownParts } from './shownparts.ts';
+import { cutInPage, cutInTexts, ShownParts } from './shownparts.ts';
 import { hashSecret, toldOf } from './told.ts';
 
 const event = (e: object): StampedEvent => ({ type: 'secrets', at: 0, step: '', part: true, ...e });
@@ -36,6 +36,33 @@ test('of a value this process knows itself how it begins is found between tags a
   assert.equal(parts.maskIn(said), 'Card <b>******</b>, ******');
   begun(5);
   assert.equal(parts.maskIn('ends in 4539'), 'ends in ******', 'it stays the fewest');
+});
+
+test('a word a page cut a value into goes whole, whatever part of it is known by itself', () => {
+  const parts = new ShownParts();
+  parts.learn(event(toldOf(['ault-W9'])));
+  assert.equal(parts.maskIn('retvault-W9xQz, ret'), 'retv******xQz, ret');
+  parts.learn(event({ hashes: ['retvault-W9xQz', 'ret'].map(hashSecret), sums: [] }));
+  assert.equal(parts.maskIn('"retvault-W9xQz", ault-W9, ret, secret'), '"******", ******, ******, secret');
+});
+
+test('the words a value is cut into are known by its page, and by a text that holds it whole', () => {
+  const places = (text: string): [number, number][] =>
+    [...text.matchAll(/Sekret-W9x|two ?words/g)].map((m) => [m.index, m.index + m[0].length]);
+  const sorted = (words: string[]) => [...new Set(words)].sort();
+  const page = (html: string) => sorted(cutInPage(html, places));
+  assert.deepEqual(page('<p>for Sek<b class="hit">ret</b>-W9x now, <i>Sekret-W9x</i></p>'), [
+    '-W9x',
+    'Sek',
+    'ret',
+  ]);
+  // What an element says with those in it, and the text beside a tag nobody closes.
+  assert.deepEqual(page('<a>Se<u>kr<s>et-</s></u></a><br>W9x'), ['Sekret-', 'W9x', 'et-', 'kret-']);
+  assert.deepEqual(page('<div>two</div><img><div>words</div></p>'), ['two', 'words']);
+  assert.deepEqual(page('<p>Sek <b>ret</b>-W9x</p>'), []);
+  const texts = (...said: string[]) => sorted(cutInTexts(said, places));
+  assert.deepEqual(texts('for Sekret-W9x', 'kret', 'kret-W', 'for', 'or', 'ret-W9x now'), ['kret', 'kret-W']);
+  assert.deepEqual(texts('Sek', 'ret-W9x', 'secret'), []);
 });
 
 test("Chrome's trace of a failure is masked in the lines that hold a secret, and no other file is one", () => {

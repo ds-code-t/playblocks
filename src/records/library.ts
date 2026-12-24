@@ -3,11 +3,14 @@
 // commits, branches, and merges) every launch is a commit, diffs and history come from the
 // store, and editing from a run makes a branch. Without DoltLite the same code runs on
 // node:sqlite, keeping one snapshot per launch but no branches. Only this module opens it.
+// What is once written here stays in the file, whatever is written over it, so a launch's runs come
+// in when it is over and every secret of theirs is masked (`addRuns`), never while it goes on.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { later, PbError } from '../registry/index.ts';
 import { git as runGit } from './git.ts';
+import { RESULTS_DIR } from './model.ts';
 import { toPosix } from '../paths/index.ts';
 
 function git(cwd: string, args: string[]): string {
@@ -42,6 +45,9 @@ CREATE TABLE IF NOT EXISTS side (hash TEXT PRIMARY KEY, path TEXT, size INTEGER,
 // Without version control, each launch keeps its own copy of the files.
 const PLAIN_SCHEMA = `CREATE TABLE IF NOT EXISTS launch_files (launch TEXT, path TEXT, body BLOB, PRIMARY KEY (launch, path));`;
 
+/** Two launches of a project may write at the same moment: the second waits its turn, so long at most. */
+const WAIT = 'PRAGMA busy_timeout = 10000';
+
 export function libraryFile(cwd: string): string {
   return join(cwd, '.playblocks', 'library.db');
 }
@@ -66,6 +72,7 @@ export async function openLibrary(cwd: string, prefer: 'doltlite' | 'plain' = 'd
   if (!db) {
     const { DatabaseSync } = await later(() => import('node:sqlite'));
     db = new DatabaseSync(file) as unknown as Db;
+    db.exec(WAIT);
     if (isDoltFile(db)) {
       db.close();
       throw new PbError('E_STATE', 'the project library was made with DoltLite, which is not installed', {
@@ -84,30 +91,36 @@ function isDoltFile(db: Db): boolean {
   try {
     db.prepare('SELECT 1 FROM sqlite_master').all();
     return false;
-  } catch {
-    return true;
+  } catch (e) {
+    return /not a database/i.test((e as Error).message);
   }
 }
 
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 
-/** The project's files as Git sees them (tracked and untracked, ignored ones skipped). */
-function projectFiles(root: string): string[] {
+/**
+ * The project's files as Git sees them (tracked and untracked, ignored ones skipped), without those that runs
+ * write: `written`, the folders of their records and their output, where another run may be writing now.
+ */
+function projectFiles(root: string, written: string[]): string[] {
+  // One that holds the project, or stands outside it, begins none of its paths.
+  const folders = [
+    '.playblocks',
+    RESULTS_DIR,
+    ...written.map((d) => toPosix(relative(root, resolve(root, d)))),
+  ];
   try {
-    return (
-      git(root, ['ls-files', '-co', '--exclude-standard', '-z'])
-        .split('\0')
-        .filter(Boolean)
-        // PlayBlocks' own folder (the library itself) is never part of the project snapshot.
-        .filter((p) => !p.startsWith('.playblocks/') && !p.startsWith('playblocks-results/'))
-        .filter((p) => {
-          try {
-            return statSync(join(root, p)).size <= FILE_LIMIT;
-          } catch {
-            return false;
-          }
-        })
-    );
+    return git(root, ['ls-files', '-co', '--exclude-standard', '-z'])
+      .split('\0')
+      .filter(Boolean)
+      .filter((p) => !folders.some((d) => p.startsWith(`${d}/`)))
+      .filter((p) => {
+        try {
+          return statSync(join(root, p)).size <= FILE_LIMIT;
+        } catch {
+          return false;
+        }
+      });
   } catch {
     return [];
   }
@@ -144,10 +157,17 @@ function head(lib: Library): string | undefined {
  */
 export function snapshotLaunch(
   lib: Library,
-  o: { id: string; root: string; launch?: Record<string, unknown>; files?: string[] },
+  o: {
+    id: string;
+    root: string;
+    launch?: Record<string, unknown>;
+    files?: string[];
+    /** The folders that runs write their records and their output to: no part of the project. */
+    written?: string[];
+  },
 ): { commit?: string; base?: string; files: number } {
   const root = resolve(o.root);
-  const files = o.files ?? projectFiles(root);
+  const files = o.files ?? projectFiles(root, o.written ?? []);
   let gitCommit: string | undefined;
   let changed = new Set<string>();
   try {
@@ -195,31 +215,50 @@ export function snapshotLaunch(
   return { commit: hash, base, files: files.length };
 }
 
-/** Add a run record. Images up to INLINE_LIMIT go inside; larger files stay beside, by hash. */
-export function addRun(
+/** A run as the library takes it: its record, and the files the record names. */
+export interface FinishedRun {
+  record: { id: string; launch: string };
+  attachments?: { file: string; type: string }[];
+}
+
+/**
+ * Add the runs of a launch that is over, all at once: one commit. Images up to INLINE_LIMIT go inside; larger
+ * files stay beside, by hash.
+ */
+export function addRuns(
   lib: Library,
-  record: { id: string; launch: string; [k: string]: unknown },
-  attachments: { file: string; type: string }[] = [],
-): { inline: number; side: number } {
-  let inline = 0;
-  let side = 0;
-  for (const a of attachments) {
-    if (!existsSync(a.file)) continue;
-    const body = readFileSync(a.file);
-    const h = sha(body);
-    if (body.length <= INLINE_LIMIT) {
-      lib.db.prepare('INSERT OR IGNORE INTO blobs VALUES (?, ?, ?, ?)').run(h, body, body.length, a.type);
-      inline++;
-    } else {
-      lib.db.prepare('INSERT OR IGNORE INTO side VALUES (?, ?, ?, ?)').run(h, a.file, body.length, a.type);
-      side++;
+  launch: string,
+  runs: Iterable<FinishedRun>,
+): { runs: number; inline: number; side: number } {
+  const n = { runs: 0, inline: 0, side: 0 };
+  const inside = lib.db.prepare('INSERT OR IGNORE INTO blobs VALUES (?, ?, ?, ?)');
+  const beside = lib.db.prepare('INSERT OR IGNORE INTO side VALUES (?, ?, ?, ?)');
+  const row = lib.db.prepare('INSERT OR REPLACE INTO runs VALUES (?, ?, ?)');
+  lib.db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const { record, attachments = [] } of runs) {
+      for (const a of attachments) {
+        if (!existsSync(a.file)) continue;
+        const body = readFileSync(a.file);
+        const h = sha(body);
+        if (body.length <= INLINE_LIMIT) {
+          inside.run(h, body, body.length, a.type);
+          n.inline++;
+        } else {
+          beside.run(h, a.file, body.length, a.type);
+          n.side++;
+        }
+      }
+      row.run(record.id, record.launch, JSON.stringify(record));
+      n.runs++;
     }
+    lib.db.exec('COMMIT');
+  } catch (e) {
+    lib.db.exec('ROLLBACK');
+    throw e;
   }
-  lib.db
-    .prepare('INSERT OR REPLACE INTO runs VALUES (?, ?, ?)')
-    .run(record.id, record.launch, JSON.stringify(record));
-  if (lib.versioned) commit(lib, `run ${record.id}`);
-  return { inline, side };
+  if (n.runs && lib.versioned) commit(lib, `runs of ${launch}`);
+  return n;
 }
 
 /** A stored file (screenshot) by hash. */

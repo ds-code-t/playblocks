@@ -1,7 +1,7 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
-import { bareOf, MASK, type Masked } from './masking.ts';
+import { bareOf, MASK, type Masked, mayTouch } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 import { seenLetters } from './written.ts';
 
@@ -16,8 +16,12 @@ export const WORD = /[^\s"'`<>()[\]{},;=\u2026\u21b5\u21c6]{3,}/g;
 type Stretch = [from: number, to: number, value: string];
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-/** Letters as a page shows them: white space is any white space. */
-const shownAs = (value: string) => value.split(/\s+/).map(escapeRe).join('\\s+');
+/** Letters as a page shows them: white space is any white space, and none where the words may touch. */
+const shownAs = (value: string) =>
+  value
+    .split(/\s+/)
+    .map(escapeRe)
+    .join(mayTouch(value) ? '\\s*' : '\\s+');
 
 /**
  * Where a page's text shows a masked value, whole or (where a page repeats one) how it begins; `drawn`:
@@ -166,10 +170,18 @@ export function maskPieces(texts: string[], drawn = false): string[] {
  */
 export function cutWords(texts: string[], drawn = false): string[] {
   const parts = cut(texts, drawn);
+  // Each value that stands there whole, but for one in a longer one: a part may be a value too, as its page wrote it.
+  const all = maskedStretches(texts.join(''), drawn);
+  const known = new Set(maskedValues().map((m) => m.value));
+  const whole = all.filter(
+    ([at, end, value]) => known.has(value) && !all.some(([a, b]) => a <= at && b >= end && b - a > end - at),
+  );
+  let start = 0;
   const words = new Set<string>();
   texts.forEach((t, i) => {
     for (const m of t.matchAll(WORD)) {
       const end = m.index + m[0].length;
+      if (whole.some(([from, to]) => from >= start + m.index && to <= start + end)) continue;
       const mine = parts[i].filter(([from, to]) => from < end && to > m.index);
       if (mine.length) words.add(m[0]);
       for (const [from, to, value] of mine)
@@ -179,8 +191,9 @@ export function cutWords(texts: string[], drawn = false): string[] {
             t.slice(Math.min(to, end), end),
         );
     }
+    start += t.length;
   });
-  return [...words].filter((w) => !maskedValues().some(({ value }) => w.includes(value)));
+  return [...words];
 }
 
 /** A text someone else wrote of a page, without the words a value was cut into there (`cutWords`). */

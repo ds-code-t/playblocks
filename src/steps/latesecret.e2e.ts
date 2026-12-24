@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type TestContext, test } from 'node:test';
-import { filesLeft, freshProject } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject, standsIn } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const CONFIG = "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n";
@@ -260,6 +260,63 @@ for (const name of ['LINE', 'INSIDE'])
     [...text.matchAll(/Kv4.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
   );
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
+});
+
+test('a secret cut into elements one inside another, or on lines of their own, is in no file, told before the page shows it, after or by a later test', async (t) => {
+  const words = ['Qzkvw', 'Xjbqp', 'Vfgxz'];
+  const code = ['Wqj', 'zkxv9', 'Jwq'];
+  const [a, b, c] = words;
+  const shows = [
+    `Your ${a!.slice(0, 3)}<b>${a!.slice(3)} <i>${b} <u>${c!.slice(0, 3)}</u></i>${c!.slice(3, 4)}</b>${c!.slice(4)} key`,
+    `<b><i>${a} <u>${b!.slice(0, 1)}<s>${b!.slice(1)} ${c!.slice(0, 2)}</s></u></i></b>${c!.slice(2)}`,
+    `<div>${a}</div><div>${b!.slice(0, 1)}<b>${b!.slice(1)}</b></div><div>${c}</div>`,
+    `<p>${words.join('<br>')}</p>`,
+    `<a>${code[0]}<b>${code[1]!.slice(0, 1)}<i>${code[1]!.slice(1)}</i></b></a>${code[2]}`,
+  ];
+  const url = await serve(
+    t,
+    `<!doctype html><title>Shop</title><body><button>Show</button><div id="out"></div><script>
+const shows = ${JSON.stringify(shows.map((html) => btoa(html)))}.map((html) => atob(html));
+document.querySelector('button').onclick = () => {
+  // All of them stand some way from each other, so that none is in the words round another.
+  const all = shows.join('<p>' + 'and so on '.repeat(12) + '</p>');
+  document.getElementById('out').innerHTML = location.hash ? shows[Number(location.hash.slice(1))] : all;
+};
+</script></body>`,
+    () => 0,
+  );
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `import { pb, profile, test } from 'playblocks';
+const tell = async () => {
+  await pb('save "' + ${JSON.stringify(words)}.join(' ') + '" kept secret as "key"');
+  await pb('save "' + ${JSON.stringify(code)}.join('') + '" kept secret as "code"');
+};
+const each = (when) => ['', '#0', '#1', '#2', '#3', '#4'].map((which) => [when, which]);
+// The first of them tell of none.
+for (const [when, which] of [...each('later'), ...each('lightly').slice(1), ['before', ''], ...each('after')]) test(when + which, async ({ page }) => {
+  if (when !== 'lightly') profile({ timeline: 'dense' });
+  await page.goto('${url}/' + which);
+  if (when === 'before') await tell();
+  await pb('click the "Show" Button');
+  await pb('ensure the "Show" Button is visible');
+  if (when === 'after') await tell();
+});
+`,
+  });
+  await runTests(dir, {});
+  const files = filesLeft(dir)
+    .filter(([p]) => !p.endsWith('/spec.ts'))
+    // Any three letters stand somewhere in bytes written as text.
+    .map(([p, text]): [string, string] => [p, text.replace(/[\w+/=]{200,}/g, '')]);
+  // The page's own script has it written another way. No three letters of any word of it stand anywhere.
+  const parts = [...words, code.join('')].flatMap((word) =>
+    Array.from({ length: word.length - 2 }, (_, i) => word.slice(i, i + 3)),
+  );
+  assert.deepEqual(standsIn(files, new RegExp(parts.join('|'), 'g')).slice(0, 20), []);
+  // What changed on the page is told all the same.
+  const logs = files.filter(([p]) => p.endsWith('/log.jsonl')).map(([, text]) => text);
+  assert.equal(logs.filter((text) => /"k":"delta".*"text":"\*{6}/.test(text)).length, 18);
 });
 
 test('a secret the page cuts in pieces with a tag is in no file, whole or in pieces', async (t) => {

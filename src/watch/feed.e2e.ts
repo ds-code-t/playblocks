@@ -332,6 +332,37 @@ test('a document written in place keeps its feed: the log, the input and the sta
   assert.ok((await feed.changes(Date.now() - 60_000)).every((e) => !JSON.stringify(e).includes('4321')));
 });
 
+test('a part of a known secret in an element is masked whatever elements the rest of it stands in', async (t) => {
+  const browser = await chromium.launch({ channel: detectBrowsers()[0]?.channel });
+  t.after(() => browser.close());
+  t.after(dropMasks);
+  const page = await browser.newPage();
+  const feed = feedOf(page);
+  await feed.keep('log');
+  await page.goto('data:text/html,<main></main>');
+  addSecret('Qzkvw Xjbqp Vfgxz');
+  addSecret('Kv7Cut-9xYz');
+  const told = async (html: string) => {
+    const since = Date.now();
+    await page.evaluate((markup) => {
+      document.querySelector('main')!.innerHTML = markup;
+    }, html);
+    await page.waitForTimeout(20);
+    return (await feed.changes(since)).filter((e) => e.kind === 'appear').map((e) => e.text);
+  };
+  for (const [html, want] of [
+    // One inside another, the words round the innermost in three of them.
+    ['Your Qzk<b>vw <i>Xjbqp <u>Vfg</u></i>x</b>z key', ['******', '******', '******']],
+    ['<a>go to <b>K<i>v7<u>Cu</u></i>t</b>-9x</a>Yz', ['go to ******', '******', '******', '******']],
+    // After other words, behind a script and white space, and on lines of their own.
+    ['<b>Qzkvw</b><script>1</script>\n\n  <i>Xjb</i>qp <u>Vfgxz</u>', ['******', '******', '******']],
+    ['<p>Qzkvw</p><p>Xj<b>bqp</b></p><p>Vfgxz</p>', ['******', '******', '******', '******']],
+    // What a part of it is like, in other words.
+    ['<b>Qzk</b> <i>vw</i> <u>Xjbqp</u>', ['Qzk', 'vw', 'Xjbqp']],
+  ] as const)
+    assert.deepEqual(await told(html), want, html);
+});
+
 test('a frame that comes to another site again is counted exactly, its scroll too', async (t) => {
   const server = createServer((req, res) => {
     res.setHeader('content-type', 'text/html');

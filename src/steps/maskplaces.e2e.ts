@@ -42,7 +42,7 @@ const FIELDS = `<title>Shop</title><label>Pin <input id="p"></label><label>Note 
 const ODD = [
   ['pa"', 'ss'],
   ['xK(9q;Z', '=2,m"w'],
-  ['12 34 5', '6 78'],
+  ['91 34 5', '6 72'],
   ['a1,b2;c', '3=d4'],
   ['ab"cd', 'e12'],
 ];

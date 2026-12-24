@@ -53,7 +53,7 @@ export interface LaunchRecord {
   publish?: { to: string; level: string; ok: boolean; ms: number; error?: string }[];
   /**
    * Milliseconds the runner spent on its own bookkeeping: reading Git, opening
-   * the project library, recording the launch in it, and waiting for that at the end of the run.
+   * the project library, recording the launch in it, and adding its runs there at its end.
    */
   timing?: { gitMs?: number; libraryOpenMs?: number; librarySnapshotMs?: number; endWaitMs?: number };
 }

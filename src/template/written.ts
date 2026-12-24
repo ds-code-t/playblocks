@@ -196,6 +196,9 @@ const SPACED = /[\s\u21b5\u21c6+]+(?:(?<=\n)-(?=\s)[\s\u21b5\u21c6+]+)*/g;
 /** A text with one space for all that parts its words, a form's `+` too: so a value of several words is looked for. */
 export const spacesAsOne = (said: ReadBack): ReadBack => readAs(said, SPACED, () => ' ') ?? said;
 
+/** A text with nothing between its words: so a value is looked for whose words may touch (`mayTouch`). */
+export const spacesLeftOut = (said: ReadBack): ReadBack => readAs(said, SPACED, () => '') ?? said;
+
 /**
  * Where each text in quotes of a JSON text stands, its quotes with it. Looked for quote by quote: a pattern
  * keeps a place for each letter of one, and a film or a picture in it has more than the engine has room for.

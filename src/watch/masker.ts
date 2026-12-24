@@ -63,11 +63,11 @@ export function masked(text: string): string {
   return masker.mask(text);
 }
 
-/** A page's words (a text, a list, a map) as a row keeps them: no known secret, whole or begun. */
-export function words(value: unknown): unknown {
+/** A page's words (a text, a list, a map) as a row keeps them: no known secret, whole or begun, nor what `less` takes out. */
+export function words(value: unknown, less = (text: string) => text): unknown {
   const walk = (v: unknown): unknown =>
     typeof v === 'string'
-      ? masked(v)
+      ? less(masked(v))
       : Array.isArray(v)
         ? v.map(walk)
         : v && typeof v === 'object'

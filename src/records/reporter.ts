@@ -46,15 +46,15 @@ import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } fro
 import { type BlobRow, blobReports, maskBlob, type Note } from './blob.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
-import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
+import { addRuns, type FinishedRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
 import { Templates } from './entries.ts';
 import { keepLogAgain, writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { maskedPerfTrace } from './perftrace.ts';
 import { changedFile, changedText } from './textfile.ts';
-import { ShownParts } from './shownparts.ts';
-import { RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
+import { cutInPage, cutInTexts, ShownParts } from './shownparts.ts';
+import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
 import { maskTrace } from './tracemask.ts';
 import { encodePng } from '../select/index.ts';
 import { LOGGED_PICTURE, RUNNERS_PICTURE } from './moments.ts';
@@ -297,15 +297,17 @@ export default class PlayBlocksReporter implements Reporter {
    * What a worker tells of secrets: how they are found, what the test's pages made known of one in part, and
    * what the page's secret fields held as the test failed.
    */
-  #learn({ id }: TestCase, e: StampedEvent): void {
+  #learn(test: TestCase, e: StampedEvent): void {
     this.#toldAt = Math.max(this.#toldAt, e.at);
     this.#held.add(e.held ?? {});
     if (!e.part) this.#secrets.add(e as Partial<ToldValues>);
-    else {
-      const parts = this.#parts.get(id) ?? new ShownParts();
-      this.#parts.set(id, parts);
-      parts.learn(e);
-    }
+    else this.#learnPart(test, e);
+  }
+
+  #learnPart({ id }: TestCase, told: Partial<StampedEvent>): void {
+    const parts = this.#parts.get(id) ?? new ShownParts();
+    this.#parts.set(id, parts);
+    parts.learn(told);
   }
 
   /** How often something new was told of secrets that a test's words are masked for. */
@@ -538,8 +540,10 @@ export default class PlayBlocksReporter implements Reporter {
     const again = this.#over.filter((o) => {
       if (o.known === this.#learned(o.test.id)) return o.shows;
       this.#masked = false;
+      const cut = this.#learnCuts(o);
       this.#maskTry(o.test, o.result);
       return (
+        cut ||
         this.#masked ||
         o.shows ||
         last.get(o.test)!.known > o.known ||
@@ -577,6 +581,34 @@ export default class PlayBlocksReporter implements Reporter {
    */
   readonly #holds = (text: string): boolean =>
     this.#secrets.stretchesIn(text).some(([from, to]) => to - from >= SURE);
+
+  /**
+   * The words into which a try's pages cut a value that only a later one told, by the pages kept of it and by
+   * what changed on them: none holds it by itself, so they are its own test's secrets now. Whether there are any.
+   */
+  #learnCuts({ test, result, frames }: Over): boolean {
+    const stretches = (text: string) =>
+      this.#secrets.stretchesIn(text).filter(([from, to]) => to - from >= SURE);
+    const words = frames.flatMap(({ of }) => {
+      const { html = '' } = JSON.parse(gunzipSync(of.body!).toString('utf8')) as { html?: string };
+      return cutInPage(html, stretches);
+    });
+    const outDir = test.parent.project()?.outputDir;
+    const file = outDir && eventsFile(outDir, test.id, result.retry);
+    if (file && existsSync(file))
+      for (const line of readFileSync(file, 'utf8').split('\n'))
+        if (line.startsWith('{"type":"delta"')) {
+          const { changes } = JSON.parse(line) as { changes: { text: string }[] };
+          words.push(
+            ...cutInTexts(
+              changes.map((c) => c.text),
+              stretches,
+            ),
+          );
+        }
+    if (words.length) this.#learnPart(test, { hashes: [...new Set(words)].map(hashSecret), sums: [] });
+    return words.length > 0;
+  }
 
   /** Whether one of these kept pages does. */
   #shows(frames: Over['frames']): boolean {
@@ -703,7 +735,6 @@ export default class PlayBlocksReporter implements Reporter {
     if (record.files) masked.files = keepLogAgain(dir, masked.files!, (entries) => this.#mask(entries));
     writeFileSync(at, JSON.stringify(masked, null, 1));
     this.#historyDb()?.again(record.id, (json) => maskedJson(json, this.#maskWords));
-    this.#addRun(masked, dir);
   }
 
   /** When a page of the test showed a secret, by what its events say of the page's words. */
@@ -948,12 +979,13 @@ export default class PlayBlocksReporter implements Reporter {
       : this.#opts.library !== false;
     if (useLibrary) {
       const root = this.#root;
+      const written = [resolve(root, out), ...config.projects.map((p) => p.outputDir)];
       const openAt = Date.now();
       this.#lib = openLibrary(root)
         .then((lib) => {
           const snapAt = Date.now();
           if (this.#launch.timing) this.#launch.timing.libraryOpenMs = snapAt - openAt;
-          const s = snapshotLaunch(lib, { id, root, launch: { id } });
+          const s = snapshotLaunch(lib, { id, root, launch: { id }, written });
           if (this.#launch.timing) this.#launch.timing.librarySnapshotMs = Date.now() - snapAt;
           this.#launch.library = { commit: s.commit, versioned: lib.versioned };
           return lib;
@@ -1419,18 +1451,17 @@ export default class PlayBlocksReporter implements Reporter {
       if (e.local) this.#localDashboard = true;
       else this.#runPublish.set(`${e.to}|${e.token ?? ''}`, e);
     }
-    this.#addRun(masked, dir);
   }
 
-  /** Put a run in the project's library, in the place of the one it holds by that name. */
-  #addRun(record: RunRecord, dir: string): void {
-    const files = record.attachments
-      .filter((a) => a.file)
-      .map((a) => ({ file: join(dir, a.file!), type: a.type }));
-    this.#lib = this.#lib?.then((lib) => {
-      if (lib) addRun(lib, record as unknown as RunRecord & { [k: string]: unknown }, files);
-      return lib;
-    });
+  /** Each try that is over as its record tells it now. */
+  *#finished(): Generator<FinishedRun> {
+    for (const { dir } of this.#over) {
+      const record = JSON.parse(readFileSync(join(dir, 'record.json'), 'utf8')) as RunRecord;
+      const attachments = record.attachments.flatMap(({ file, type }) =>
+        file ? [{ file: join(dir, file), type }] : [],
+      );
+      yield { record, attachments };
+    }
   }
 
   /** What the run's tests hand each other through files: values and logins as they are, secrets too. */
@@ -1481,7 +1512,13 @@ export default class PlayBlocksReporter implements Reporter {
     } catch {}
     if (this.#lib) {
       const waitAt = Date.now();
-      const lib = await this.#lib.catch(() => undefined);
+      const lib = await this.#lib;
+      // Every secret of the run is known and masked by now: what the library is given stays in its history.
+      try {
+        if (lib) addRuns(lib, this.#launch.id, this.#finished());
+      } catch (e) {
+        this.#launch.library = { ...this.#launch.library, error: (e as Error).message };
+      }
       if (this.#launch.timing) this.#launch.timing.endWaitMs = Date.now() - waitAt;
       lib?.close();
     }

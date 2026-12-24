@@ -23,7 +23,7 @@ export interface Turning {
   says?: string[];
   /** What its fields hold, those from one to another of these: a text may stand in several, a part in each. */
   fields?: { texts: string[]; from: number; to: number };
-  /** What touches it on each side, up to a space: a word may be drawn letter by letter. */
+  /** The page's words on each side of it: a word may be drawn letter by letter. */
   beside?: [before: string, after: string];
 }
 
@@ -38,10 +38,20 @@ interface Looked {
   together?(fields: string[]): Iterable<number>;
 }
 
+/** Whether words hold a part of a text that those beside them hold the rest of. */
+function partIn(words: string, [before, after]: [string, string], holds: (text: string) => boolean): boolean {
+  if (!holds(before + words + after)) return false;
+  // One that stands there whole is not theirs.
+  let [from, to] = [before, after];
+  while (holds(from)) from = from.slice(1);
+  while (holds(to)) to = to.slice(0, -1);
+  return holds(from + words + to);
+}
+
 /** Whether something that turns says a text, or a part of one that what stands beside it says the rest of. */
 const holdsIn = ({ says, beside, fields }: Turning, { holds, together }: Looked): boolean =>
   !!says?.some(holds) ||
-  (!!says && !!beside && holds(beside.join(says[0])) && !beside.some((side) => holds(side))) ||
+  (!!says && !!beside && partIn(says[0], beside, holds)) ||
   (!!fields && [...(together?.(fields.texts) ?? [])].some((i) => i >= fields.from && i < fields.to));
 
 /** The same, where what it says may not be known. */

@@ -598,8 +598,9 @@ test('tells', async ({ page }) => {
 `,
   });
   await runTests(dir, {});
-  // The project's library is a history: what it held first stays in it.
-  const files = ran(dir).filter(([p]) => p !== '.playblocks/library.db');
+  // The project's library is among them: what a commit of its history once held is there for good.
+  const files = ran(dir);
+  assert.ok(files.some(([p, text]) => p === '.playblocks/library.db' && text.includes('"titlePath"')));
   // The shards' report holds each page as bytes.
   const shards = files.find(([p]) => p === 'blob/report.zip!report.jsonl')![1];
   const pages = [...shards.matchAll(/"name":"frame: [^}]*?"base64":"([^"]+)"/g)].map(

@@ -17,8 +17,22 @@ test('a masked value shown in pieces loses each of them, and nothing else goes',
   // What nobody sees between its letters: the part that shows it goes, with what stands in it.
   assert.deepEqual(maskPieces(['a Sekr\u00adet-W', '9\u200bx b\u00adc']), ['a ******', '****** b\u00adc']);
   assert.deepEqual(maskPieces([]), []);
+  // The words of a longer one may touch where each stands on a line of its own; those of a short one are other words.
+  addSecret('correct horse battery');
+  addSecret('ab cd');
+  assert.deepEqual(maskPieces(['my corr', 'ect', 'horse batt', 'ery']), [
+    'my ******',
+    '******',
+    '******',
+    '******',
+  ]);
+  assert.deepEqual(maskPieces(['a', 'bcd', ' ab', ' cd']), ['a', 'bcd', ' ******', '******']);
   assert.deepEqual(cutWords(['for Sek', 'ret', '-W9x!', 'ret Sekret-W9x']), ['Sek', 'ret', '-W9x!']);
   assert.deepEqual(cutWords(['a ret', 'is Sekret-W9x']), [], 'a value that stands whole is masked as one');
+  // A part of it that is a value by itself, as a page wrote it, hides no longer one.
+  addSecret('Rowanvault-W9xQzj');
+  addSecret('ault-W9');
+  assert.deepEqual(cutWords(['Row', 'anvault-W9xQz', 'j; ault-W9']), ['Row', 'anvault-W9xQz']);
   // As they are drawn in capitals, each word is given as the page wrote it too.
   assert.deepEqual(cutWords(['FOR SEK', 'RET', '-W9X!'], true), [
     'SEK',

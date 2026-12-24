@@ -21,6 +21,7 @@ test('a letter that turns holds the word it stands in, and not one that stands b
   assert.equal(turnsIn(beside('Kv7-', 'k', 'ey'), key), true);
   assert.equal(turnsIn(beside('', 'Live', 'Kv7-key'), key), false);
   assert.equal(turnsIn(beside('Kv7-key', '!', ''), key), false);
+  assert.equal(turnsIn(beside('Kv7-key and Kv7-', 'k', 'ey, not Kv7-key'), key), true, 'one beside it too');
 });
 
 test('a part of a text in each of several fields is held where one of them turns, and not where one beside them does', () => {

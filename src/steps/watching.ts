@@ -7,6 +7,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/index.ts';
 import {
   begins,
+  cutWords,
   followKnown,
   hearAgain,
   maskPieces,
@@ -16,8 +17,9 @@ import {
   typed,
   withoutTyped,
   withoutValue,
+  withoutWords,
 } from '../template/index.ts';
-import { eventsAfter } from '../records/index.ts';
+import { eventsAfter, onCutSecrets } from '../records/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -28,10 +30,27 @@ import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
 import { tabsHere } from './session.ts';
 
+/**
+ * Texts that stand in a row on a page, a part of it and the words round it, as each test's change feed told of
+ * them: what is said to be a secret only later may be cut between them, and nobody finds it in a part by itself.
+ */
+const inRows = new WeakMap<TestInfo, Map<string, string[]>>();
+const ROWS_MOST = 5000;
+function keepRow(texts: string[]): void {
+  const ti = testNow();
+  if (!ti) return;
+  const rows = inRows.get(ti) ?? new Map<string, string[]>();
+  inRows.set(ti, rows);
+  if (rows.size < ROWS_MOST) rows.set(texts.join('\0'), texts);
+}
+
 setWatchMasker({
   mask: maskText,
   without: withoutValue,
-  pieces: (texts) => maskPieces(texts),
+  pieces: (texts) => {
+    keepRow(texts);
+    return maskPieces(texts);
+  },
   typed,
   withoutTyped,
   begins,
@@ -223,7 +242,11 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
     return;
   }
   watches.delete(ti);
-  if (maskStamp() !== maskedThen.get(ti)) w.maskAgain();
+  if (maskStamp() !== maskedThen.get(ti)) {
+    const cut = [...new Set([...(inRows.get(ti)?.values() ?? [])].flatMap((texts) => cutWords(texts)))];
+    w.maskAgain((text) => withoutWords(text, cut));
+    onCutSecrets(cut);
+  }
   await ti.attach('watch.ndjson', {
     path: ti.outputPath('watch.ndjson'),
     contentType: 'application/x-ndjson',

@@ -103,8 +103,26 @@ test('white space in a value is any white space, as a page shows it and a file w
     assert.equal(maskWhole(`a ${text} b`, { value, anyCase: false }), 'a ****** b', text);
     assert.ok(holdsValue(text, { value, anyCase: false }), text);
   }
-  assert.equal(maskWhole('twospaces', { value: 'two spaces', anyCase: false }), 'twospaces');
   assert.equal(maskBegun('for two spa!', { value, anyCase: false, least: 3 }), 'for ******!');
+});
+
+test('a value of several words is masked where these touch, as a page has those on lines of their own, but for a short one', () => {
+  const m = { value: 'correct horse  battery', anyCase: false };
+  for (const [text, want] of [
+    ['correcthorsebattery', '******'],
+    ['Show correct horsebatteryb.', 'Show ******b.'],
+    ['<p>correct<br>horse<br>battery</p>', '<p>******<br><br></p>'],
+    ['<div>corr<b>ect</b></div><div>horse battery</div>', '<div>******<b></b></div><div></div>'],
+    ['correct horse, battery', 'correct horse, battery'],
+    ['correcthorse', 'correcthorse'],
+  ]) {
+    assert.equal(maskWhole(text, m), want);
+    assert.equal(holdsValue(text.replace(/<[^>]*>/g, ''), m), want !== text, text);
+  }
+  assert.equal(
+    maskWhole('<b>New</b><b>York</b> NewYork', { value: 'New York', anyCase: false }),
+    '<b>New</b><b>York</b> NewYork',
+  );
 });
 
 test('a value a tag cuts in two is masked, and the tag stays', () => {

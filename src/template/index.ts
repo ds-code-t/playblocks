@@ -82,6 +82,7 @@ export {
   MASK,
   maskAll,
   maskCut,
+  mayTouch,
   readsAs,
   withoutValue,
 } from './masking.ts';
@@ -112,7 +113,7 @@ export {
   withoutBeginnings,
   withoutTyped,
 } from './typed.ts';
-export { type ReadBack, readings, readThrough, spacesAsOne, textsIn } from './written.ts';
+export { type ReadBack, readings, readThrough, spacesAsOne, spacesLeftOut, textsIn } from './written.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery, useProjectFunctions } from './query.ts';
 export {
   builtInReserved,

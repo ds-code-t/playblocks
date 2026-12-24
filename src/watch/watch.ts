@@ -253,9 +253,9 @@ const OWN_FIELDS = new Set([
   ...['method', 'type', 'mime', 'code', 'cause', 'protocol', 'via', 'renderBlocking'],
 ]);
 /** A row, or a part of one, whose page's words are masked in place. */
-function maskWords(row: Record<string, unknown>): void {
+function maskWords(row: Record<string, unknown>, less?: (text: string) => string): void {
   for (const [k, v] of Object.entries(row))
-    if (!OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object')) row[k] = words(v);
+    if (!OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object')) row[k] = words(v, less);
 }
 
 /** Those that hold the line a step says: masked as it came, and again with what was a secret in it all along. */
@@ -530,11 +530,12 @@ export class Watch {
 
   /**
    * Mask its rows and its answers again, those kept and those written: a page may say how a secret begins
-   * once before it is seen to repeat it, and what is known by now is known of those too.
+   * once before it is seen to repeat it, and what is known by now is known of those too. `less` takes what
+   * else is known of a page's words out of the rows: the parts it cut a secret into.
    */
-  maskAgain(): void {
+  maskAgain(less?: (text: string) => string): void {
     const again = (row: WatchRow) => {
-      maskWords(row);
+      maskWords(row, less);
       for (const k of SAID) if (typeof row[k] === 'string') row[k] = masked(row[k]);
       return row;
     };

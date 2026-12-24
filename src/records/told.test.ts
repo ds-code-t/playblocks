@@ -21,7 +21,7 @@ test('a secret told by its hash is found wherever it stands in a text, the longe
     if (had === undefined) delete process.env[RUN_KEY];
     else process.env[RUN_KEY] = had;
   });
-  const secrets = told('Kv7-abc-qZ', 'Kv7-abc', 'two words', 'é€😀x');
+  const secrets = told('Kv7-abc-qZ', 'Kv7-abc', 'two words', 'é€😀x', 'correct horse\nbattery');
   const said = (text: string) => secrets.replaceIn(text, '*');
   for (const [text, want] of [
     ['Your code is Kv7-abc-qZ.', 'Your code is *.'],
@@ -29,6 +29,11 @@ test('a secret told by its hash is found wherever it stands in a text, the longe
     ['Kv7-abcKv7-abc', '**'],
     ['Kv7-abc', '*'],
     ['of two words!', 'of *!'],
+    ['of twowords!', 'of *!'],
+    ['correct horsebattery, correcthorsebattery', '*, *'],
+    ['a correct  horsebattery !', 'a * !'],
+    ['?q=correct%20horse+battery&page=2 correct&nbsp;horse&nbsp;battery;', '?q=*&page=2 *;'],
+    ['correcthorse', 'correcthorse'],
     ['é€😀x.', '*.'],
     ['Kv7-ab kv7-abc', 'Kv7-ab kv7-abc'],
     ['', ''],

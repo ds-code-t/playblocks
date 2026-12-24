@@ -2,7 +2,8 @@
 // value in its own way: a quote in JSON is `\"`, an `&` in markup is `&amp;`, a space in an address is
 // `%20` or `+`. So a value is looked for letter by letter, each as it is and as those write it. White
 // space is matched by any white space, since a page shows two spaces or a line break as one, and a
-// value has none at its ends (`addSecret`). In markup a tag may stand between two letters, where a page
+// value has none at its ends (`addSecret`); in a longer one by none too (`mayTouch`), since the words a
+// page puts each on a line of its own touch in its text. In markup a tag may stand between two letters, where a page
 // marks what matched (`Sek<b>ret</b>`): the letters go and the tag stays. And a page lets a long value
 // wrap by what nobody sees between its letters (a soft hyphen, a space of no width): it is one value.
 //
@@ -70,8 +71,15 @@ export function askedOnce(ask: (text: string) => string): (text: string) => stri
   };
 }
 
-/** However much white space of any kind. */
+/** However much white space of any kind, and none too where the words of a value may touch. */
 const SPACE = `${WHITE}+`;
+const MAYBE_SPACE = `${WHITE}*`;
+
+/**
+ * Whether a value of several words is known where they touch, as a page's text has those that a line break or
+ * a block parts (`correct<br>horse`): eight letters and digits or more. Fewer are in other words too.
+ */
+export const mayTouch = (value: string): boolean => /\s/.test(value.trim()) && bareOf(value).length >= 8;
 
 const lettersMade = new Map<string, string[]>();
 /** A value's letters as patterns, made once: a run of white space is one, the rest of it, and what nobody sees, is nothing. */
@@ -81,7 +89,8 @@ function lettersOf(value: string): string[] {
     if (lettersMade.size > 200) lettersMade.clear();
     const space = (c: string | undefined) => c !== undefined && /\s/.test(c);
     const chars = [...seenLetters(value).text];
-    made = chars.map((c, i) => (!space(c) ? letter(c) : space(chars[i - 1]) ? '' : SPACE));
+    const parts = mayTouch(value) ? MAYBE_SPACE : SPACE;
+    made = chars.map((c, i) => (!space(c) ? letter(c) : space(chars[i - 1]) ? '' : parts));
     lettersMade.set(value, made);
   }
   return made;
@@ -127,6 +136,7 @@ const IN_ONE = 500;
 
 /** White space with tags in it: cells that each stand on a line of their own, and their words too. */
 const PARTED_SPACE = `${WHITE}(?:${WHITE}|${BETWEEN})*`;
+const MAYBE_PARTED = `(?:${WHITE}|${BETWEEN})*`;
 
 const turns = new WeakMap<string[], Map<number, string>>();
 /** So many of a value's letters one after the other as one pattern, `parted` by tags and by what nobody sees, made once. */
@@ -137,11 +147,15 @@ function inTurn(letters: string[], parted: boolean, many = letters.length): stri
   let source = made.get(key);
   if (source === undefined) {
     const some = letters.slice(0, many).filter(Boolean);
-    source = (
-      parted
-        ? some.map((l, i) => (l === SPACE ? PARTED_SPACE : i + 1 < some.length ? `${l}${BETWEEN}*` : l))
-        : some
-    ).join('');
+    const inParts = (l: string, i: number) =>
+      l === SPACE
+        ? PARTED_SPACE
+        : l === MAYBE_SPACE
+          ? MAYBE_PARTED
+          : i + 1 === some.length || some[i + 1] === MAYBE_SPACE
+            ? l
+            : `${l}${BETWEEN}*`;
+    source = (parted ? some.map(inParts) : some).join('');
     made.set(key, source);
   }
   return source;
@@ -191,7 +205,7 @@ function run(
         got.many++;
         got.tags += tags;
         got.end = re.lastIndex;
-        if (next) white = next === SPACE;
+        if (next) white = next === SPACE || next === MAYBE_SPACE;
         break;
       }
       // White space may go on past a tag.

@@ -201,10 +201,15 @@ test('with the library on, a launch and its runs go into the project library', a
     doltlite = false;
   }
   const dir = freshProject(t, {
-    '.gitignore': 'node_modules\nplayblocks-results\ntest-results\n.playblocks\n',
+    // Git ignores nothing that a run writes: it is no part of the project all the same.
+    '.gitignore': 'node_modules\n.playblocks\n',
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1, use: { screenshot: 'only-on-failure' } });\n",
-    'lib.spec.ts': `import { test, expect } from 'playblocks';
+    // As it is read, another run is writing beside this one.
+    'lib.spec.ts': `import { mkdirSync, writeFileSync } from 'node:fs';
+import { test, expect } from 'playblocks';
+mkdirSync('test-results/other', { recursive: true });
+writeFileSync('test-results/other/events.jsonl', 'as it is');
 test('fails with a screenshot', async ({ page }) => {
   await page.setContent('<h1>Library</h1>');
   expect(1).toBe(2);
@@ -227,6 +232,8 @@ test('fails with a screenshot', async ({ page }) => {
     [launchId],
   );
   if (doltlite) {
+    const { commits } = (await cli(dir, 'library', 'log')).items![0] as { commits: { message: string }[] };
+    assert.equal(commits[0]!.message, `runs of ${launchId}`, 'its tests go in once, when it is over');
     const diff = (await cli(dir, 'library', 'diff', launchId)).items as { path: string; change: string }[];
     assert.deepEqual(diff, [{ path: 'notes.txt', change: 'added' }]);
   }
