@@ -251,13 +251,15 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
 
 /**
  * What a call of a function gives, worked out as a definition is: waited for by whoever can where it has to be, and
- * handed back to who reads again, the call told from others by `call`. The trace says nothing of it.
+ * handed back to who reads again, the call told from others by `call`, which is asked for only where somebody does.
+ * The trace says nothing of it.
  */
-export function useCall(name: string, call: string, fn: () => unknown): unknown {
-  let def = attempt?.calls.get(call) ?? readyHere((r) => r.calls.get(call));
+export function useCall(name: string, call: () => string, fn: () => unknown): unknown {
+  const id = (attempt ?? readyHere((r) => (r.calls.size ? r : undefined))) && call();
+  let def = id === undefined ? undefined : (attempt?.calls.get(id) ?? readyHere((r) => r.calls.get(id)));
   if (!def) {
-    def = { ...workedOut(name, fn), call };
-    attempt?.calls.set(call, def);
+    def = { ...workedOut(name, fn), call: id ?? name };
+    if (id !== undefined) attempt?.calls.set(id, def);
   }
   return useDefinition(def).value;
 }

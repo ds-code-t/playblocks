@@ -314,11 +314,14 @@
           collapsed: false,
         },
       });
-    const target =
-      name === 'canvas'
-        ? $('#blockly .blocklySvg') || $('#blockly')
-        : $(`${sel} [role=tab][aria-selected=true], ${sel} input, ${sel} button, ${sel} textarea`);
-    target?.focus?.();
+    // Blockly gives the focus to one of its blocks, or to the canvas itself.
+    if (name === 'canvas' && $('#blockly').checkVisibility())
+      Blockly.getFocusManager().focusTree(window.pbWorkspace);
+    else
+      ['[role=tab][aria-selected=true]', 'input, textarea', 'button']
+        .flatMap((x) => $$(x, $(sel)))
+        .find((el) => !el.disabled && el.checkVisibility({ visibilityProperty: true }))
+        ?.focus();
     return name;
   }
   /** Run a command by id. Returns what it did, for wb.command. */

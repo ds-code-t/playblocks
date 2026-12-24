@@ -59,6 +59,22 @@ useProjectFunctions(() => inForce().called);
 
 /** Whether what a function gives has to be waited for, by its code: the first call tells, and each after it. */
 const waits = new Map<string, boolean>();
+/** A number for each live object that a function was given (a page), which JSON has no way of writing. */
+const objects = new WeakMap<object, number>();
+let objectSeq = 0;
+/** What a call was given, as text that tells it from any other. */
+function givenAs(given: Record<string, unknown>): string {
+  try {
+    return toJson(given)!;
+  } catch {
+    const said = (v: unknown): string => {
+      if (v === null || typeof v !== 'object') return `${typeof v} ${String(v)}`;
+      if (!objects.has(v)) objects.set(v, ++objectSeq);
+      return `#${objects.get(v)}`;
+    };
+    return Object.values(given).map(said).join();
+  }
+}
 /** Which function a definition is, whatever profile it is read in. */
 const idOf = (h: HeldDefinition): string => `${h.own.path} ${h.key}`;
 /** Whether a reference calls a function that has to be waited for, or may: one nothing called yet. */
@@ -105,15 +121,19 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
       throw e;
     };
     const read = (v: unknown) => (gives === undefined ? v : asKind(v, gives, `${said} gives`, true));
-    return useCall(`${said}()`, `${idOf(h)} ${toJson(given)}`, () => {
-      let out: unknown;
-      try {
-        out = run(given);
-      } catch (e) {
-        failed(e);
-      }
-      waits.set(idOf(h), out instanceof Promise);
-      return out instanceof Promise ? out.then(read, failed) : read(out);
-    });
+    return useCall(
+      `${said}()`,
+      () => `${idOf(h)} ${givenAs(given)}`,
+      () => {
+        let out: unknown;
+        try {
+          out = run(given);
+        } catch (e) {
+          failed(e);
+        }
+        waits.set(idOf(h), out instanceof Promise);
+        return out instanceof Promise ? out.then(read, failed) : read(out);
+      },
+    );
   };
 }

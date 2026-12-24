@@ -462,6 +462,15 @@ test('a kept thing drawn anew, and gone after', async ({ page }) => {
   await page.waitForTimeout(1200);
   await wasNot('{{milk}}', 'visible', '1 second');
   await was('{{milk}}');
+  // One that a line found again is followed from there on: the page gives it another name, and takes it out.
+  await write('Tea', 'Bread');
+  await pb('save the "Tea" List Item as "tea"');
+  await write('Tea', 'Bread', 'Rice');
+  await pb('ensure {{tea}} is visible');
+  await page.evaluate(() => { document.getElementById('todo')!.firstElementChild!.textContent = 'Mint'; });
+  await page.waitForTimeout(1200);
+  await write('Bread', 'Rice');
+  await was('{{tea}}', 'visible', '1 second');
   // Of two alike that are drawn anew nobody can tell which it was, and before that it is told.
   await write('Milk', 'Bread', 'Milk');
   await pb('save the 2nd "Milk" List Item as "second"');

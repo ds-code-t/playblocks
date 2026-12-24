@@ -70,6 +70,18 @@ test('panels with their own buttons, trees with lines, the data editor and a cod
   // The canvas has no toolbox: the blocks to drag in are the profile's tree.
   assert.equal(await page.locator('#blockly .blocklyToolbox').count(), 0);
 
+  // Each has a key that puts the focus in it, where the next key goes.
+  const panels = { 1: '#explorer', 2: 'main', 3: '#side', 4: '#chat-panel' };
+  for (const [key, panel] of [...Object.entries(panels), ...Object.entries(panels).reverse()]) {
+    await page.keyboard.press(`Alt+${key}`);
+    const at = await page.evaluate((sel) => {
+      const on = document.activeElement;
+      return on?.closest(sel) && on.checkVisibility() ? on.id || on.getAttribute('role') || on.tagName : '';
+    }, panel);
+    assert.ok(at, `Alt+${key}: ${panel}`);
+    if (key === '4') assert.equal(at, 'chat-text');
+  }
+
   // Each panel collapses from its own header and comes back from the rail on its own side.
   await click(page, '#explorer .panel-head .collapse');
   assert.equal(await page.getAttribute('#layout', 'data-explorer'), 'collapsed');

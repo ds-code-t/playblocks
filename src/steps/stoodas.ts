@@ -76,12 +76,11 @@ export class StoodAs {
 
   /**
    * Whether one of an earlier page is another than this one now: on a page in between both stood, each told from
-   * the page next to it. One of a later page is where it stood beside this one.
+   * the page next to it.
    */
   isAnother(snap: Snapshot, node: SNode, ref: string): boolean {
     let mine = this.#who.get(ref);
     if (!mine || node.ref === ref) return false;
-    if (this.#after(snap)) return this.#now().byRef.has(node.ref);
     const pages = [...this.#between(snap)];
     // From now back: where this one stood on each.
     const stood = new Map<Snapshot, SNode>();

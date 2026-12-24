@@ -231,18 +231,32 @@ test('only asked, a definition is worked out for whoever reads it first, and onc
 test('a call of a function is worked out as a definition is, told from others by what it is given', async () => {
   const seen: string[] = [];
   const call = (of: number) =>
-    useCall('$f()', `f ${of}`, () => {
-      seen.push(`f ${of}`);
-      return Promise.resolve(of * 10);
-    });
+    useCall(
+      '$f()',
+      () => `f ${of}`,
+      () => {
+        seen.push(`f ${of}`);
+        return Promise.resolve(of * 10);
+      },
+    );
   let plain = 0;
-  const count = () => useCall('$n()', 'n', () => ++plain);
+  const count = () =>
+    useCall(
+      '$n()',
+      () => 'n',
+      () => ++plain,
+    );
   assert.throws(() => call(1), /\$f\(\)\}\} is worked out by an async definition/);
   assert.equal(
     await settling(() => `${count()} ${call(1)} ${call(2)} ${call(1)} ${count()}`),
     '1 10 20 10 2',
   );
   assert.deepEqual(seen, ['f 1', 'f 1', 'f 2', 'f 1']);
+  assert.equal(
+    await settling(() => `${count()} ${count()} ${call(3)}`),
+    '3 4 30',
+    'two alike in front of one that waits',
+  );
   await withDefinitionsReady(async (ready) => {
     const read = () => attemptRead([], () => `${count()} ${call(1)}`);
     const { uses, needs } = read() as { uses: DefinitionUsed[]; needs: Definition };
@@ -250,8 +264,8 @@ test('a call of a function is worked out as a definition is, told from others by
     await ready.settle([needs]);
     assert.equal(call(1), 10);
     assert.equal(call(1), 10, 'one value for all of a phrase');
-    assert.equal(count(), 3, 'what it gave ahead is handed back');
-    assert.equal(count(), 4);
+    assert.equal(count(), 5, 'what it gave ahead is handed back');
+    assert.equal(count(), 6);
   });
-  assert.equal(seen.length, 5);
+  assert.equal(seen.length, 6);
 });

@@ -133,6 +133,13 @@ test('one that is gone, on a page after the last that had it: drawn anew, gone, 
   // What moved up into its place is none of it, though it is of its kind and stands where it stood.
   assert.deepEqual(were(page('n1002 Ann: Idle')), { perhaps: [] });
   assert.deepEqual(were(page('n1012 Ann: Idle')), { perhaps: [] });
+  // One of its kind that shares a word with it is none either, though it could have been it on a page before.
+  const saving = page('n1001 Bob: Saving', 'n1002 Ann: Idle');
+  const cid = page('n1012 Cid: Saving', 'n1002 Ann: Idle');
+  assert.deepEqual(refs(new StoodAs(() => saving).on(cid, 'n1001').perhaps), ['n1012']);
+  assert.deepEqual(were(cid, saving), { perhaps: [] });
+  // A list that uses its elements again: the one that says it all now is it, though it was the one beside it.
+  assert.equal(were(page('n1002 Bob: Idle')).told?.ref, 'n1002');
   const alike = page('n1001 Bob: Idle', 'n1002 Bob: Idle');
   assert.deepEqual(refs(were(page('n1011 Bob: Idle', 'n1012 Bob: Idle'), alike).perhaps), ['n1011', 'n1012']);
   const one = page('n1002 Bob: Idle');

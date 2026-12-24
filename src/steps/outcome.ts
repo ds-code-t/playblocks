@@ -45,6 +45,8 @@ interface Outcome {
   softs: Failure[];
   hard?: Error;
   walking: boolean;
+  /** The hard failure that the walk block at hand skips the rest of its steps for. */
+  stopped?: Error;
   /** "end the test here": every later PlayBlocks step is skipped and the test passes. */
   ended?: string;
 }
@@ -131,7 +133,7 @@ export function softly<T>(fn: () => Promise<T>): Promise<T> {
 export function skipping(): boolean {
   const o = outcome();
   if (o.ended !== undefined) return true;
-  return !!o.hard && o.walking && !groupZone.getStore();
+  return !!o.stopped && o.walking && !groupZone.getStore();
 }
 
 /**
@@ -154,6 +156,7 @@ export function hardFail(err: Error): boolean {
   const o = outcome();
   if (!o.walking || groupZone.getStore()) return false;
   o.hard ??= err;
+  o.stopped ??= err;
   tellHard(failureOf(err));
   return true;
 }
@@ -162,15 +165,17 @@ export function hardFail(err: Error): boolean {
 export function walk<T>(fn: () => Promise<T>): Promise<T | undefined> {
   return asHere('the walk block', async () => {
     const o = outcome();
-    const was = o.walking;
+    // One inside another is part of it; one of its own (a hook's, after a test's that failed) has failed nothing yet.
+    if (o.walking) return fn();
     o.walking = true;
+    o.stopped = undefined;
     let r: T | undefined;
     try {
       r = await fn();
     } finally {
-      o.walking = was;
+      o.walking = false;
     }
-    if (o.hard && !was) throw o.hard;
+    if (o.stopped) throw o.stopped;
     return r;
   });
 }
