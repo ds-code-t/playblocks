@@ -1,0 +1,3 @@
+chat: build-6c14-1224
+since: 2026-12-24T10:21:16Z
+touches: docs/review/2026-12-23-6c9-second-pass.md findings 1 to 4 and 6: src/snapshot: snapshot.ts (parseMarkup: how a tag closes), css.ts (attribute, :defined, :empty, :disabled, :focus, small points), xpath.ts (what the markup leaves out, @viewBox), written.ts (wroteIn: addresses, given words), markers.ts; src/watch/stood.ts (changed, kind: marks of what a component was given); src/driver-browser: domsnap.ts (fieldsTold, givenTold, landing's one line, hasRoot), inpage.ts; their tests, e2e and READMEs; docs/plan.md, docs/open-items.md (6c-14's lines). Beside 5gn in written.ts and snapshot.ts, 5gu in domsnap.ts and stood.ts, 5gd and 5gh in stood.ts and domsnap.ts: other functions, the second to push keeps both sides
