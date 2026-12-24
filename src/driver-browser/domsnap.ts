@@ -32,14 +32,13 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { COLOR_WRITTEN, parseColor, type Rgba } from '../lexicon/index.ts';
-import { KEPT_LETTERS, keptBegun, PbError } from '../registry/index.ts';
+import { KEPT_LETTERS, keptBegun, LastUsed, PbError } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
   apartMark,
   ATTR,
   contrastRatio,
-  cssIn,
-  cssRound,
+  cssHovered,
   DROPPED_ATTRIBUTE,
   FRAMED,
   type HeldRead,
@@ -294,6 +293,8 @@ const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$
 const CONTROL = /^(button|a|input|select|textarea|summary)$/;
 /** The elements of a drawing that hold words. */
 const SVG_WORDS = /^(text|tspan|textPath)$/;
+/** How high a line of a drawing's words is, for the size of its letters. */
+const LINE = 1.1;
 const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
 const INTERESTING = /^(a|button|input|select|textarea|img|summary|label|option|iframe|frame)$/;
 
@@ -389,6 +390,13 @@ interface Box {
   h: number;
 }
 
+/** The box round all of these; none of none. */
+const boxRound = (all: Box[]): Box | undefined => {
+  if (!all.length) return undefined;
+  const [x, y] = [Math.min(...all.map((r) => r.x)), Math.min(...all.map((r) => r.y))];
+  const right = Math.max(...all.map((r) => r.x + r.w));
+  return { x, y, w: right - x, h: Math.max(...all.map((r) => r.y + r.h)) - y };
+};
 const middleOf = (b: Box): [number, number] => [b.x + b.w / 2, b.y + b.h / 2];
 const within = (b: Box, x: number, y: number): boolean =>
   x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
@@ -559,13 +567,46 @@ interface Place {
 /** What the page said stands at a point, by ref, the first on top (`metInPage`). */
 export type Met = string[];
 
+/**
+ * A reply with each of its documents as a page has it, whatever the browser shows as one. A drawing, or data, in a
+ * frame or in the tab itself (`plan.svg`) has no root of a page's: its document stands as the root of what it holds.
+ * And the elements of a page that is served as XML are named as any page's are (`BUTTON`), those of a drawing not.
+ */
+export function asPages(reply: DsReply): DsReply {
+  const S = reply.strings;
+  const named = new Map<string, number>();
+  const called = (name: string): number => {
+    if (!named.has(name)) named.set(name, S.includes(name) ? S.indexOf(name) : S.push(name) - 1);
+    return named.get(name)!;
+  };
+  for (const { nodes: N } of reply.documents) {
+    const root = N.parentIndex.findIndex((p, i) => p === 0 && N.nodeType[i] === 1);
+    const name = S[N.nodeName[root]!];
+    if (N.nodeType[0] !== 9 || root < 0 || name === 'HTML') continue;
+    if (name !== 'html') [N.nodeType[0], N.nodeName[0]] = [1, called('HTML')];
+    /** What stands in a drawing, and what in one holds a part of a page. */
+    const drawn: boolean[] = [name !== 'html'];
+    const opens: boolean[] = [];
+    for (let i = root; i < N.nodeType.length; i++) {
+      const [parent, own] = [N.parentIndex[i]!, S[N.nodeName[i]!]!];
+      const [of, is] = [opens[parent] ? false : drawn[parent], N.nodeType[i] === 1];
+      drawn[i] = (is && /^(?:svg|math)$/.test(own)) || !!of;
+      opens[i] = is && own === 'foreignObject';
+      if (is && !drawn[i] && !own.startsWith('::')) N.nodeName[i] = called(own.toUpperCase());
+    }
+  }
+  return reply;
+}
+
 /** Capture the page's DOMSnapshot from outside. */
 export async function captureDomSnapshot(cdp: CDPSession): Promise<DsReply> {
-  return (await cdp.send('DOMSnapshot.captureSnapshot', {
-    computedStyles: [...STYLES],
-    includeDOMRects: true,
-    includePaintOrder: true,
-  })) as unknown as DsReply;
+  return asPages(
+    (await cdp.send('DOMSnapshot.captureSnapshot', {
+      computedStyles: [...STYLES],
+      includeDOMRects: true,
+      includePaintOrder: true,
+    })) as unknown as DsReply,
+  );
 }
 
 /**
@@ -1205,70 +1246,100 @@ export const promptSeen = (style: Record<string, string>): boolean =>
   Number(style.opacity) >= THRESHOLDS.opacity &&
   strengthOf(style['-webkit-text-fill-color'] ?? '') >= THRESHOLDS.opacity;
 
-/** A selector's parts, by its commas; one in parentheses (`:is(a, b)`) parts nothing. */
+/** What parts nothing in a style sheet, whatever it holds: a letter written with a `\\`, and a text. */
+const WHOLE = String.raw`\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'`;
+const IN_SELECTOR = new RegExp(`${WHOLE}|[()[\\],&]`, 'g');
+const IN_SHEET = new RegExp(String.raw`${WHOLE}|/\*[\s\S]*?\*/|\burl\(\s*(?!["'\s])[^)]*\)|[{};]`, 'g');
+
+/** A selector's parts, by its commas; one in brackets (`:is(a, b)`) parts nothing. */
 function partsOfSelector(selector: string): string[] {
-  const out = [''];
-  let deep = 0;
-  for (const c of selector) {
-    deep += c === '(' ? 1 : c === ')' ? -1 : 0;
-    if (c === ',' && !deep) out.push('');
-    else out[out.length - 1] += c;
+  const out: string[] = [];
+  let [deep, from] = [0, 0];
+  for (const { 0: mark, index } of selector.matchAll(IN_SELECTOR)) {
+    if (/^[([]$/.test(mark)) deep++;
+    else if (/^[)\]]$/.test(mark)) deep--;
+    else if (mark === ',' && !deep) {
+      out.push(selector.slice(from, index));
+      from = index + 1;
+    }
   }
-  return out;
+  return [...out, selector.slice(from)];
 }
 
-/**
- * Each rule of a style sheet for a piece of an element: what it is on, and what it says. Only the text round the
- * piece's name is read, so a long sheet costs no more than a look for the name. A rule written in another
- * (`.a { &::placeholder { … } }`) is on what that one is for.
- */
-function* pieceRules(sheet: string, of: Piece): Generator<{ on: string; says: string }> {
-  if (!sheet.includes(of)) return;
-  const css = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
-  /** Where the text in front of a place begins: behind the last mark that ends a rule or a line of one. */
-  const begins = (at: number) =>
-    Math.max(...['{', '}', ';'].map((mark) => (at ? css.lastIndexOf(mark, at - 1) : -1))) + 1;
-  /** What the rule around a place is for, the at-rules it stands in left out. */
-  const around = (from: number): string | undefined => {
-    let deep = 0;
-    for (let i = from - 1; i >= 0; i--) {
-      if (css[i] === '}') deep++;
-      if (css[i] !== '{' || deep-- > 0) continue;
-      deep = 0;
-      const start = begins(i);
-      const selector = css.slice(start, i).trim();
-      if (!selector.startsWith('@')) return whole(selector, start);
+/** What a rule that stands in another is on, by itself: `&` is what that one is on, and with none it is in it. */
+const ruleIn = (selector: string, around: string): string =>
+  partsOfSelector(selector)
+    .map((part) => {
+      let named = false;
+      const whole = part.trim().replace(IN_SELECTOR, (mark) => {
+        named ||= mark === '&';
+        return mark === '&' ? `:is(${around})` : mark;
+      });
+      return named ? whole : `:is(${around}) ${whole}`;
+    })
+    .join(', ');
+
+/** A rule of a style sheet, whatever it stands in: what it is on, and what it says. */
+interface SheetRule {
+  on: string;
+  says: string;
+}
+/** The at-rules that hold rules of the page's own, each for where or when it is asked. */
+const HOLDS_RULES = /^@(?:media|supports|layer|container|scope)\b/i;
+const sheetsRead = new LastUsed<SheetRule[]>(20);
+
+/** The rules of a style sheet, in its order, one that stands in another as it is by itself (`.a { &:hover { … } }`). */
+const rulesIn = (css: string): SheetRule[] =>
+  sheetsRead.get(css, () => {
+    const out: SheetRule[] = [];
+    /** What is open at a place: what it is on, and its rule; `off`: it says nothing of an element (`@font-face`). */
+    const open: { on?: string; rule?: SheetRule; off?: true }[] = [];
+    let from = 0;
+    const said = (to: number) => {
+      const text = css
+        .slice(from, to)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .trim();
+      from = to + 1;
+      return text;
+    };
+    for (const { 0: mark, index } of css.matchAll(IN_SHEET)) {
+      if (mark === '{') {
+        const [says, { on: around, off } = {}] = [said(index), open.at(-1)];
+        const holds = says.startsWith('@');
+        if (off || (holds && !HOLDS_RULES.test(says))) {
+          open.push({ off: true });
+          continue;
+        }
+        const on = holds || around === undefined ? (holds ? around : says) : ruleIn(says, around);
+        const rule = on === undefined ? undefined : { on, says: '' };
+        if (rule) out.push(rule);
+        open.push({ on, rule });
+      } else if (mark === ';' || mark === '}') {
+        const says = said(index);
+        const { rule } = (mark === '}' ? open.pop() : open.at(-1)) ?? {};
+        if (rule && says) rule.says += `${says};`;
+      }
     }
-    return undefined;
-  };
-  const whole = (selector: string, start: number): string | undefined => {
-    if (!selector.includes('&')) return selector;
-    const outer = around(start);
-    return outer && selector.replaceAll('&', `:is(${outer})`);
-  };
-  let read = -1;
-  for (let at = css.indexOf(of); at >= 0; at = css.indexOf(of, at + of.length)) {
-    const open = css.indexOf('{', at);
-    const end = css.indexOf('}', open);
-    if (open < 0 || end < 0) return;
-    // Named twice in one selector, or in what a rule says.
-    if (open === read || /[;}]/.test(css.slice(at, open))) continue;
-    read = open;
-    const start = begins(at);
-    const selector = whole(css.slice(start, open).trim(), start);
-    for (const part of partsOfSelector(selector ?? '')) {
+    return out.filter((r) => r.says);
+  });
+
+/** Each rule of a style sheet for a piece of an element: what it is on, and what it says. */
+function* pieceRules(css: string, of: Piece): Generator<SheetRule> {
+  if (!css.includes(of)) return;
+  for (const { on: selector, says } of rulesIn(css))
+    for (const part of selector.includes(of) ? partsOfSelector(selector) : []) {
       const piece = part.search(PIECES[of]);
       if (piece < 0) continue;
       // With nothing right in front of it, it is a piece of any element there (`.a ::placeholder`).
       const front = part.slice(0, piece).trimStart();
       const rest = part.slice(piece).replace(PIECES[of], '').trim();
-      yield {
-        on: `${front}${/(?:^|[\s>+~])$/.test(front) ? '*' : ''}${rest}`,
-        says: css.slice(open + 1, end),
-      };
+      yield { on: `${front}${/(?:^|[\s>+~])$/.test(front) ? '*' : ''}${rest}`, says };
     }
-  }
 }
+
+/** How strong a thing of such an `opacity` is drawn, a number or a part of a hundred. */
+const asStrong = (opacity: string): number => strengthOf(`rgb(0 0 0 / ${opacity})`);
 
 /** What a rule says of a property, the last time it does. */
 const saidOf = (says: string, property: string): string | undefined =>
@@ -1296,21 +1367,14 @@ export function promptRulesIn(css: string): { on: string; fades: boolean }[] {
       '-webkit-text-fill-color',
     ].map((property) => saidOf(says, property));
     if (![opacity, visibility, ...colours].some(Boolean)) return [];
-    const faded = !!opacity && strengthOf(`rgb(0 0 0 / ${opacity})`) < THRESHOLDS.opacity;
+    const faded = !!opacity && asStrong(opacity) < THRESHOLDS.opacity;
     return [{ on, fades: faded || visibility === 'hidden' || colours.some((c) => !!c && none.test(c)) }];
   });
 }
 
-/**
- * One rule of a style sheet: what it is for, and what it says. It is looked for only where one can begin,
- * so a long address with braces in it (a picture written into the sheet) is read once.
- */
-const RULE = /(?<=^|[{}])([^{}]+)\{([^{}]*)\}/g;
-
-/** A rule that shows something while the mouse is over `host`: what it matches then. */
+/** A rule that shows something while the mouse is over what it says (`.row:hover .edit`). */
 interface HoverRule {
-  full: string;
-  host: string;
+  on: string;
   /** It turns it round (a card that flips): what shows is its other side. */
   turns?: true;
   /** The element that holds its sheet, by its backend id: the rule is of that one's document. */
@@ -1363,33 +1427,27 @@ export function documentSheets(reply: DsReply, sheets: SheetText[]): string[] {
 /** The document a ref is of, by the prefix it has there. */
 const docIn = (ref: string): string => ref.replace(/n\d+$/, '');
 
-/** The hover-reveal rules in one style sheet's text (comments and at-rule wrappers ignored). */
+/** The rules of a style sheet that show something, or turn it round, while the mouse is over what they say. */
 export function hoverRulesIn(css: string): HoverRule[] {
-  const out: HoverRule[] = [];
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const m of text.matchAll(RULE)) {
-    const sel = m[1].trim().replace(/^@[^{]*$/, '');
-    if (!sel.includes(':hover')) continue;
-    const body = m[2];
-    const prop = (p: string) => new RegExp(`(?:^|;)\\s*${p}\\s*:\\s*([^;!]+)`, 'i').exec(body)?.[1]?.trim();
-    const display = prop('display');
-    const vis = prop('visibility');
-    const op = prop('opacity');
+  if (!css.includes(':hover')) return [];
+  return rulesIn(css).flatMap(({ on, says }) => {
+    if (!on.includes(':hover')) return [];
+    const [display, visibility, opacity, transform, rotate] = [
+      'display',
+      'visibility',
+      'opacity',
+      'transform',
+      'rotate',
+    ].map((property) => saidOf(says, property));
     const shows =
-      (display && display !== 'none') || vis === 'visible' || (op !== undefined && Number(op) > 0);
+      (display && display !== 'none') || visibility === 'visible' || (!!opacity && asStrong(opacity) > 0);
     const turns =
-      !shows &&
-      (/rotate(?:[XY]|3d)\s*\(/i.test(prop('transform') ?? '') || /^[xy]\b/i.test(prop('rotate') ?? ''));
-    if (!shows && !turns) continue;
-    for (const part of sel.split(',')) {
-      const i = part.indexOf(':hover');
-      if (i < 0) continue;
-      const host = part.slice(0, i).trim();
-      const full = part.replace(/:hover/g, '').trim();
-      if (host && full !== host) out.push({ full, host, ...(turns ? { turns } : {}) });
-    }
-  }
-  return out;
+      !shows && (/rotate(?:[XY]|3d)\s*\(/i.test(transform ?? '') || /^[xy]\b/i.test(rotate ?? ''));
+    if (!shows && !turns) return [];
+    return partsOfSelector(on)
+      .filter((part) => part.includes(':hover'))
+      .map((part) => ({ on: part.trim(), ...(turns ? { turns } : {}) }));
+  });
 }
 
 /** Whether the browser is told to leave out what is in an element (`content-visibility: hidden`), and does. */
@@ -1530,6 +1588,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           at +=
             run.length + Math.max(0, blanksAfter(own.slice(T.start[k], T.start[next])) - blanksAfter(run));
       });
+      // The pieces of a drawing's words come as large as they are times the scale it is drawn at: they fill their text's box.
+      const round = SVG_WORDS.test(n.parent?.name ?? '') && n.box && n.runs && boxRound(n.runs);
+      if (round) {
+        const { x, y, w, h } = n.box!;
+        for (const r of n.runs!) {
+          [r.x, r.w] = [x + ((r.x - round.x) * w) / round.w, (r.w * w) / round.w];
+          [r.y, r.h] = [y + ((r.y - round.y) * h) / round.h, (r.h * h) / round.h];
+        }
+      }
     }
     // What the browser does not paint (a closed <details>, what stands under content-visibility:
     // hidden) has no layout until a script of the page measures it: it is read the same after that.
@@ -1828,13 +1895,6 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return parts.join('');
   };
   const nothing = (b: Box) => b.w < THRESHOLDS.size || b.h < THRESHOLDS.size;
-  /** The box round all of these; none of none. */
-  const roundAll = (runs: Box[]): Box | undefined => {
-    if (!runs.length) return undefined;
-    const [x, y] = [Math.min(...runs.map((r) => r.x)), Math.min(...runs.map((r) => r.y))];
-    const right = Math.max(...runs.map((r) => r.x + r.w));
-    return { x, y, w: right - x, h: Math.max(...runs.map((r) => r.y + r.h)) - y };
-  };
   /** How large an element is drawn beside the size it has (`zoom`, a scale): its scrolling is told in its own pixels. */
   const drawnAt = (n: Nd, b: Box): number =>
     n.offsetW && Math.abs(b.w - n.offsetW) > 1 ? b.w / n.offsetW : 1;
@@ -1854,6 +1914,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** The colour letters are filled with; those drawn by their line, their shadow or the ground in their shape have none. */
   const lettersOf = ({ '-webkit-text-fill-color': fill }: NonNullable<Nd['style']>) =>
     strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;
+  /**
+   * How large an element's own words are drawn, in the window's pixels. A drawing has a scale of its own, which
+   * nothing says: there the line they stand on tells it, along whichever side it runs.
+   */
+  const drawnSize = (el: Nd): number | undefined => {
+    const { style: st, box, offsetH } = el;
+    if (!SVG_WORDS.test(el.name))
+      return st && offsetH && box?.h ? Number.parseFloat(st['font-size']) * (box.h / offsetH) : undefined;
+    const lines = el.kids.flatMap(({ type, value, box }) =>
+      type === 3 && box && value.trim() ? [Math.max(box.h, box.w / value.trim().length)] : [],
+    );
+    return lines.length ? Math.max(...lines) / LINE : undefined;
+  };
   const clippedAway = ({ style: st }: Nd): boolean => !!st && clipsAll(st.clip, st['clip-path']);
   /**
    * Whether a column's title only went off with its rows: a box that no person scrolls cuts it off there,
@@ -1869,7 +1942,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** Whether an element's own words stand out of its box where nobody sees them (`text-indent: -999px`), as a picture in their place has it. */
   const wordsMoved = (el: Nd): boolean => {
     const runs = el.kids.flatMap((k) => (k.type === 3 ? (k.runs ?? []) : []));
-    const at = roundAll(runs);
+    const at = boxRound(runs);
     if (!at || !el.box || clippedAway(el) || offPage(el, el.box)) return false;
     const part = intersect(at, el.box)!;
     const out = nothing(part);
@@ -1894,7 +1967,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const { runs = [] } = p;
     if (!p.box.w || !p.box.h) return true;
     // Where the words themselves are: a box may be wider than they are, or stand where they do not.
-    let at = roundAll(runs) ?? p.box;
+    let at = boxRound(runs) ?? p.box;
     if (STILL.test(overflowOf(p))) at = intersect(at, p.box)!;
     // What stands between them and the page, from the inside out, but for what they are placed past.
     let how: string | undefined = st.position;
@@ -1949,11 +2022,38 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return out;
   };
   /**
+   * Where what an element of no size holds shows: the boxes in it that a person sees, less those placed away from
+   * the rest (a menu that hangs off a row), unless there are no others.
+   */
+  const blocksIn = (n: Nd): Box[] => {
+    const seen: { box: Box; placed: boolean }[] = [];
+    const look = (m: Nd): void => {
+      for (const k of m.kids) {
+        if (k.pseudo || k.shadow === 'user-agent' || SKIP.has(k.name) || attr(k, 'data-pb-overlay') !== null)
+          continue;
+        if (k.type === 11 || k.name === 'SLOT' || (k.style && k.style.visibility !== 'visible')) look(k);
+        else if (k.type === 1 && !gone(k) && !cutAway(k) && fadeOf(k) >= THRESHOLDS.opacity) {
+          const box = placeOf(k);
+          if (box && !nothing(box))
+            seen.push({ box, placed: /absolute|fixed/.test(k.style?.position ?? '') });
+        }
+      }
+    };
+    look(n);
+    const here = seen.filter((s) => !s.placed);
+    return (here.length ? here : seen).map((s) => s.box);
+  };
+  const placed = new Map<Nd, Box | undefined>();
+  /**
    * Where an element is: one of no size is where the words right in it are drawn, those its slots show too, unless
-   * it cuts them off itself, and one that holds nothing where its style draws its words (a count at a corner). One
-   * that is hidden but for what its style draws in its place is where that is.
+   * it cuts them off itself, else where the blocks in it are, and one that holds nothing where its style draws its
+   * words (a count at a corner). One that is hidden but for what its style draws in its place is where that is.
    */
   const placeOf = (n: Nd): Box | undefined => {
+    if (!placed.has(n)) placed.set(n, readPlace(n));
+    return placed.get(n);
+  };
+  const readPlace = (n: Nd): Box | undefined => {
     if (drawnInPlace(n)) {
       const seen = (k: Nd) => k.style?.visibility === 'visible' && !!k.box && !nothing(k.box);
       const inIt = n.kids.filter(seen);
@@ -1962,8 +2062,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (n.box && !nothing(n.box)) return n.box;
     const right = (m: Nd): Run[] =>
       m.kids.flatMap((k) => (k.type === 3 ? runsOf(k) : k.type === 11 || k.name === 'SLOT' ? right(k) : []));
-    const words = overflowOf(n) === 'visible' && roundAll(right(n));
-    if (words && !nothing(words)) return words;
+    if (overflowOf(n) === 'visible') {
+      const words = boxRound(right(n));
+      if (words && !nothing(words)) return words;
+      const blocks = n.type === 1 && !isWindow(n) ? boxRound(blocksIn(n)) : undefined;
+      if (blocks) return blocks;
+    }
     if (n.kids.some((k) => !k.pseudo && (k.type !== 3 || k.value.trim()))) return n.box;
     const drawn = n.kids.find((k) => k.box && /before|after/.test(k.pseudoKind ?? ''));
     return drawn && saysWords(pseudoDrawn(drawn)) ? drawn.box : n.box;
@@ -1973,7 +2077,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     n.type === 1 &&
     (clippedAway(n) ||
       (!!n.box &&
-        Math.max(n.box.w, n.box.h) <= 1 &&
+        // Of one pixel as its style says it, however large it is drawn (`zoom`).
+        Math.min(Math.max(n.box.w, n.box.h), Math.max(n.offsetW ?? Infinity, n.offsetH ?? Infinity)) <= 1 &&
         overflowOf(n) !== 'visible' &&
         n.kids.some((k) => !!textOf(k).trim())));
   /**
@@ -2627,10 +2732,28 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    * or all of a control, of a label and of what is in one, whose parts are pressed as one.
    */
   type Whole = 'lines' | 'blocks' | 'one';
+  const fields = new Map<Nd, Nd | undefined>();
+  /** The one field a press on a label goes to: the one its `for` names, else the first in it. */
+  const fieldOf = (label: Nd): Nd | undefined => {
+    if (!fields.has(label)) {
+      const isField = (k: Nd) => LABELLED.test(k.name) && !/^hidden$/i.test(attr(k, 'type') ?? '');
+      const first = (n: Nd): Nd | undefined => {
+        for (const k of n.kids) {
+          const found = isField(k) ? k : first(k);
+          if (found) return found;
+        }
+        return undefined;
+      };
+      const id = attr(label, 'for');
+      const named = id === null ? first(label) : byId[label.doc].get(idKey(label, id));
+      fields.set(label, named && isField(named) ? named : undefined);
+    }
+    return fields.get(label);
+  };
   /** Whether something an element holds is pressed as itself, not as the element. The field of a label is the label's. */
   const isApart = (k: Nd, el: Nd, whole: Whole): boolean =>
     takesPress(k)
-      ? !(el.name === 'LABEL' && LABELLED.test(k.name) && labelsOf(k).includes(el))
+      ? !(el.name === 'LABEL' && fieldOf(el) === k)
       : whole !== 'one' && ((hand(k) && !hand(el)) || (whole === 'lines' && !inLine(k)));
   /** Where the words of an element are drawn, its style's too, and where what it holds apart from them is. */
   const linesOf = (el: Nd, whole: Whole): { words: Run[]; others: Box[] } => {
@@ -2644,7 +2767,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         else if (k.pseudo) {
           if (/before|after/.test(k.pseudoKind ?? '') && saysWords(pseudoDrawn(k))) say(k, k.runs ?? []);
         } else if (k.type === 1 && isApart(k, el, whole)) others.push(...placed(k));
-        else gather(k);
+        else if (!cutAway(k)) gather(k);
     };
     gather(el);
     return { words, others };
@@ -2885,9 +3008,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return {
       top(doc, x, y, pressed) {
         const [right, low] = [x + 1, y + 1];
-        const met = pressed
-          ? new Set([x, right].flatMap((a) => [y, low].flatMap((b) => near(doc, a, b))))
-          : near(doc, x, y);
+        const apart = (a: number, b: number) => Math.floor(a / CELL) !== Math.floor(b / CELL);
+        // A pixel stands in one cell but where it runs over the edge of it.
+        const met =
+          pressed && (apart(x, right) || apart(y, low))
+            ? new Set([x, right].flatMap((a) => [y, low].flatMap((b) => near(doc, a, b))))
+            : near(doc, x, y);
         const lands = (t: Target) =>
           pressed
             ? t.area.some((b) => b.x < right && b.y < low && x < b.x + b.w && y < b.y + b.h)
@@ -3103,19 +3229,21 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
      * Where a person presses an element that has words, where the middle of it is something else it holds (a
      * button in it, a card on the page) or cannot be told, since only a part of it is in the window: on those
      * words, the longest that nothing lies over. They are those right in it; of one that fits in the window and
-     * has none (an item whose words stand in a box of their own beside its button), those in its blocks.
+     * has none (an item whose words stand in a box of their own beside its button), those in its blocks. One of no
+     * size is pressed on those whatever its middle is, which may be a gap or an edge between two of them, or on what
+     * else it shows.
      */
     const onWords = (el: Nd, box: Box): [number, number] | undefined => {
       if (!el.kids.some((k) => k.type === 1 && !k.pseudo)) return undefined;
       let whole: Whole = inOne(el) ? 'one' : 'lines';
       let { words, others } = linesOf(el, whole);
       const inBlocks = !words.length && whole === 'lines';
+      const flat = !el.box || nothing(el.box);
       // A row is pressed on a cell of it (`faces.ts`).
-      if (inBlocks ? el.name === 'TR' || box.h > dvh || !holdsTaker(el) : !others.length || !words.length)
-        return undefined;
+      if (inBlocks && (el.name === 'TR' || box.h > dvh)) return undefined;
+      if (!flat && !(inBlocks ? holdsTaker(el) : others.length && words.length)) return undefined;
       const parts = partsOf(el);
       if (parts?.length === 0) return undefined;
-      const flat = !el.box || nothing(el.box);
       /** Whether a press there lands on the element: on its box, or on what stands in its lines. */
       const itself = (at: [number, number]): boolean => {
         const top = topAt(at, true);
@@ -3132,10 +3260,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const inSight = shows.w >= b.w && shows.h >= b.h;
       if (inBlocks) {
         whole = 'blocks';
-        if (inSight && itself(middle)) return undefined;
+        if (!flat && inSight && itself(middle)) return undefined;
         ({ words, others } = linesOf(el, whole));
-        if (!others.length || !words.length) return undefined;
+        // What is placed away from the rest is no part of where it is.
+        if (flat) words = words.filter((r) => within(b, ...middleOf(r)));
+        else if (!others.length || !words.length) return undefined;
       }
+      if (!words.length) return inSight && !itself(middle) ? spotOn(shows, [], itself) : undefined;
       const at = words
         .toSorted((p, q) => q.w - p.w)
         .slice(0, 5)
@@ -3143,12 +3274,39 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const here = at.filter((p) => within(view, ...p));
       const free = here.find(itself);
       if (inSight) {
-        if (itself(middle)) return undefined;
+        if (!(flat && whole !== 'lines') && itself(middle)) return undefined;
       } else if ((shows.w <= 0 || shows.h <= 0) && b.w <= dvw && b.h <= dvh) {
         if (!others.some((o) => within(o, ...middle))) return undefined;
       }
       // Nothing says what lies over words that are out of sight; where all of them are covered, the rest of it is left.
       return free ?? (here.length ? spotOn(shows, here, itself) : at[0]);
+    };
+    /**
+     * What an element of no size is pressed on at a place: what of it a pointer lands on there, or, where something
+     * else lies over it, what of it stands under that, so the press is refused as any other's is; its words, which
+     * nothing in it holds, on the nearest it stands in that is there. None where something lies over those, or where
+     * it is scrolled away in a box: it is brought back by itself first.
+     */
+    const heldAt = (el: Nd, at: [number, number]): Nd | undefined => {
+      if (el.clipTo && !within(el.clipTo, ...at)) return undefined;
+      const holds = (m: Nd) => !!m.ref && !!m.box && within(m.box, ...at);
+      const round = (from: Nd | undefined): Nd | undefined => {
+        let e = from;
+        while (e && !holds(e)) e = ofEl(e.parent);
+        return e;
+      };
+      const inIt = (m: Nd): Nd | undefined => {
+        for (const k of m.kids) {
+          const found = holds(k) ? k : inIt(k);
+          if (found) return found;
+        }
+        return undefined;
+      };
+      const top = topAt(at, true);
+      if (top && isAncestor(el, top)) return round(top);
+      const about = () => round(ofEl(el.parent));
+      if (top) return isAncestor(top, el) ? about() : inIt(el);
+      return inIt(el) ?? about();
     };
     const hitTest = (el: Nd, b: Box, ownText: boolean) => {
       const five = (b: Box): [number, number][] => [
@@ -3331,10 +3489,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
-          const px =
-            st && el.offsetH && el.box?.h
-              ? Number.parseFloat(st['font-size']) * (el.box.h / el.offsetH)
-              : undefined;
+          const px = drawnSize(el);
           // Words too small to read in an element that shows something beside them are put out of sight alone.
           const tiny = px !== undefined && px < THRESHOLDS.text && showsBeside(el);
           // What the browser leaves out is drawn nowhere, nor what it says where it cannot show a thing.
@@ -3373,12 +3528,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           }
           let on: Nd | undefined = el;
           if (b !== el.box) {
-            // One of no size is pressed on its words, on the nearest it stands in that is there.
-            const [x, y] = (spot ??= middleOf(b));
-            // Scrolled away in a box, it is brought back by itself first: it stands in nothing that is there.
-            const cut = el.clipTo && !within(el.clipTo, x, y);
-            do on = cut ? undefined : ofEl(on.parent);
-            while (on && !(on.ref && on.box && within(on.box, x, y)));
+            on = heldAt(el, (spot ??= middleOf(b)));
             parts.push(` data-pb-flat="${on?.ref ?? ''}"`);
           }
           if (spot && on) {
@@ -3610,9 +3760,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
 /** A reply read only for where things are: the tree, its texts and typed values, the boxes, the texts' shadows and what is zoomed. */
 export async function captureBoxes(cdp: CDPSession): Promise<DsReply> {
-  return (await cdp.send('DOMSnapshot.captureSnapshot', {
-    computedStyles: ['text-shadow', 'zoom'],
-  })) as unknown as DsReply;
+  return asPages(
+    (await cdp.send('DOMSnapshot.captureSnapshot', {
+      computedStyles: ['text-shadow', 'zoom'],
+    })) as unknown as DsReply,
+  );
 }
 
 /** What is looked for in a page's texts. */
@@ -3894,11 +4046,9 @@ function markHoverBy(
   const marks = new Map<string, string>();
   for (const r of rules) {
     try {
-      for (const e of cssIn(doc, r.full)) {
-        const ref = e.getAttribute(ATTR.id);
-        if (!ref || marks.has(ref)) continue;
-        const host = cssRound(e, r.host)?.getAttribute(ATTR.id);
-        if (host && counts(r, ref, host)) marks.set(ref, host);
+      for (const [el, over] of cssHovered(doc, r.on)) {
+        const [ref, host] = [el, over].map((e) => e.getAttribute(ATTR.id));
+        if (ref && host && !marks.has(ref) && counts(r, ref, host)) marks.set(ref, host);
       }
     } catch (e) {
       // What a style draws beside an element (`::after`), or a word no kept page is asked by.

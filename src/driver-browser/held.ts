@@ -331,9 +331,10 @@ export async function handOver(
     .send('Runtime.callFunctionOn', {
       objectId,
       returnByValue: true,
+      // A document that stands as a page's root (`asPages`) is held by the drawing in it.
       functionDeclaration: `function (store, key, keep) {
       const held = globalThis[store];
-      held.set(key, this);
+      held.set(key, this.nodeType === 9 ? this.documentElement : this);
       if (held.size > keep) held.delete(held.keys().next().value);
       return this.isConnected;
     }`,

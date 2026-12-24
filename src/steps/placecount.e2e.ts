@@ -69,6 +69,9 @@ const LINES: [line: string, there: number, does: string | RegExp][] = [
   ['click the "Go" Button in exactly 2 "A" Groups', 2, /nothing was found/],
   ['click the "Go" Button in every "A" Group', 1, 'A1'],
   ['click the 1st "Go" Button in every "A" Group', 2, 'A1 A2'],
+  // What is said of one in every one of them is said of each, and in any of them of one.
+  ['if the 1st "Go" Button in every "A" Group is visible, click it', 2, 'A1 A2'],
+  ['ensure the 1st "Go" Button in every Group is in the "A" Group', 2, /it holds for 2 of 3/],
   // None is no place, and some says of no one which.
   ['in no "A" Group, click the "Go" Button', 1, /somewhere there is, and "no" does not say where/],
   ['in some "A" Group, click the "Go" Button', 1, /somewhere there is, and "some" does not say where/],

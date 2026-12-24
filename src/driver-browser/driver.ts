@@ -18,6 +18,7 @@ import type { OutsideNode } from './dateparts.ts';
 import {
   averageColour,
   type CanvasNotes,
+  asPages,
   captureDomSnapshot,
   type DomTree,
   type DsReply,
@@ -475,7 +476,7 @@ export class BrowserDriver implements Driver {
       const got: InPageReply = JSON.parse(
         await frame.evaluate(readInPage, { prefix, styles: [...STYLES], canvasText, closedRoots }),
       );
-      const tree = readDomTree(got.reply, {
+      const tree = readDomTree(asPages(got.reply), {
         maxHits,
         closedRoots,
         viewport: got.viewport,

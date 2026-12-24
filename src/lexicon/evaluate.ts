@@ -5,7 +5,8 @@
 // - every query word is a filter; finding nothing is an empty set, never a failure on its own;
 // - front states filter first, then `#n` picks, then the filters after the type, then an ordinal,
 //   a range or every Nth picks from what is left (counting restarts in the set it is given);
-// - an ordinal or a pick inside a quantifier works per member (`the 2nd Cell in every Row`);
+// - an ordinal or a pick inside a quantifier works per member (`the 2nd Cell in every Row`), and what a
+//   check says of it is said of each, a member that has none there being one of which it is not so;
 // - in a chain, `with` and `containing` look inside each candidate: `every` needs at least one and
 //   all passing, `any` at least one passing, `no` none passing, a count the number left after the
 //   filters;
@@ -276,6 +277,8 @@ interface Fixed<N> {
   by?: Extract<Operand, { kind: 'thing' | 'it' }>;
   /** The reference a kept thing stands for: held against a value, it is the value the thing had when it was kept. */
   said?: Value;
+  /** The one of several that a place is counted in now (`Cell #2 in every Row`): a pick counts those in it. */
+  each?: true;
 }
 
 // ---------- values ----------
@@ -360,6 +363,42 @@ export function inAllAtOnce(o: Operand): string | undefined {
     return `it says that one ${it} is ${place} at once; a place in front of the line is gone through one after the other (${place}, …)`;
   }
   return undefined;
+}
+
+/**
+ * Which of a thing's filters says that its place is one in each of several (`the 1st Cell in every Row`, `in the
+ * 2nd Row of any Table`); undefined where the place is one among them all.
+ */
+function inEach(th: Thing): Extract<Filter, { kind: 'couple' }> | undefined {
+  if (!th.position && !th.nth && th.pick === undefined) return undefined;
+  for (const f of th.filters)
+    if (
+      f.kind === 'couple' &&
+      f.object.kind === 'thing' &&
+      f.word !== 'with' &&
+      f.word !== 'contains' &&
+      (f.object.quant === 'every' || f.object.quant === 'any' || inEach(f.object))
+    )
+      return f;
+  return undefined;
+}
+
+/** Whether a thing, or what is found in one, is one in every one of several: what is said of it is said of each. */
+function inEvery(o: Operand): boolean {
+  if (o.kind === 'found') return !!(o.position || o.nth) && saysEvery(o.inside);
+  const f = o.kind === 'thing' ? inEach(o) : undefined;
+  return !!f && saysEvery(f.object);
+}
+const saysEvery = (o: Operand): boolean => (o.kind === 'thing' && o.quant === 'every') || inEvery(o);
+
+/** A claim held against one in every one of several (`is the 1st Cell text in every Row`) is held against each. */
+function againstEach(c: Claim): Claim {
+  if (c.not) return c;
+  if (c.kind === 'all' || c.kind === 'any') return { ...c, items: c.items.map(againstEach) };
+  const o = c.kind === 'couple' ? c.object : undefined;
+  return o && (o.kind === 'thing' || o.kind === 'found') && inEvery(o)
+    ? ({ ...c, object: { ...o, plural: true } } as Claim)
+    : c;
 }
 
 /** The refusal of a plural where one is there: it means more than one, as in plain English. */
@@ -686,6 +725,14 @@ export class Evaluator<N> {
   /** The thing whose words were to be looked in, where there is none. */
   #notThere: Thing | undefined;
 
+  /** Each of every one of several that has nothing at the place a line names in it, as a failure says it. */
+  #without: string[] = [];
+  private hasNone(place: Thing, what: string): void {
+    const why = `one ${place.type ?? 'member'} has no ${what} at that position`;
+    this.#without.push(why);
+    this.warn(why);
+  }
+
   /** What the description of the last check or action was held against and is not there, by its name. */
   lostIn: string | undefined;
 
@@ -951,18 +998,28 @@ export class Evaluator<N> {
    */
   async foundIn(o: FoundValue, scope?: N): Promise<{ whole: unknown; at: Place }[]> {
     const what = this.sought(o);
-    let set = (await this.lookedIn(o.inside, scope)).flatMap((whole) =>
-      findIn(handedOff(whole), what).map((at) => ({ whole, at })),
-    );
-    if (o.that) {
-      const type = o.what.quote === 'kind' ? o.what.text : undefined;
-      const that = type ? typedAs(o.that, type) : o.that;
-      set = await this.keep(set, async ({ at }) =>
-        this.claim(type ? await orNone(() => convert(at.text, type)) : { value: at.text }, that, scope),
-      );
+    const type = o.what.quote === 'kind' ? o.what.text : undefined;
+    const that = o.that && (type ? typedAs(o.that, type) : o.that);
+    const placed = async (wholes: unknown[]): Promise<{ whole: unknown; at: Place }[]> => {
+      let set = wholes.flatMap((whole) => findIn(handedOff(whole), what).map((at) => ({ whole, at })));
+      if (that)
+        set = await this.keep(set, async ({ at }) =>
+          this.claim(type ? await orNone(() => convert(at.text, type)) : { value: at.text }, that, scope),
+        );
+      if (o.nth) return everyNth(set, o.nth);
+      return o.position ? pickPosition(set, o.position, (m) => this.warn(m)) : set;
+    };
+    const texts = await this.lookedIn(o.inside, scope);
+    // A place in every one of several is one in each (`the 1st number in every Row`), as a thing's is.
+    const of = o.inside.kind === 'thing' ? o.inside : undefined;
+    if (!of || !(of.quant === 'every' || of.quant === 'any' || inEach(of))) return placed(texts);
+    const out: { whole: unknown; at: Place }[] = [];
+    for (const whole of texts) {
+      const got = await placed([whole]);
+      if (!got.length && inEvery(o)) this.hasNone(of, foundName(o));
+      out.push(...got);
     }
-    if (o.nth) return everyNth(set, o.nth);
-    return o.position ? pickPosition(set, o.position, (m) => this.warn(m)) : set;
+    return out;
   }
 
   /**
@@ -1348,37 +1405,29 @@ export class Evaluator<N> {
     for (const f of given.filters) placed.push(await this.placedAt(sayingWhich(f), true, given.type));
     const th = { ...given, filters: placed };
     // An ordinal or a pick inside a quantifier works per member.
-    if (th.position || th.pick !== undefined || th.nth) {
-      const k = th.filters.findIndex(
-        (f) =>
-          f.kind === 'couple' &&
-          f.object.kind === 'thing' &&
-          (f.object.quant === 'every' || f.object.quant === 'any') &&
-          f.word !== 'with' &&
-          f.word !== 'contains',
-      );
-      if (k >= 0) {
-        const f = th.filters[k] as Extract<Filter, { kind: 'couple' }>;
-        const obj = f.object as Thing;
-        const members = await this.nodes({ ...obj, quant: undefined, test: undefined }, scope);
-        if (obj.quant === 'every' && !members.length) this.emptyEvery(nounName(obj));
-        const out: N[] = [];
-        for (const m of members) {
-          const filters = th.filters.map((x, j) =>
-            j === k ? ({ ...f, object: { kind: 'fixed', nodes: [m] } as unknown as Operand } as Filter) : x,
-          );
-          const got = await this.nodes({ ...th, filters }, scope, now);
-          if (!got.length && obj.quant === 'every')
-            this.warn(`one ${obj.type ?? 'member'} has no ${th.type ?? 'match'} at that position`);
-          if (got.length) refuseShort(th, got.length);
-          for (const g of got) {
-            let seen = false;
-            for (const x of out) if (await this.a.same(x, g)) seen = true;
-            if (!seen) out.push(g);
-          }
+    const each = inEach(th);
+    if (each) {
+      const obj = each.object as Thing;
+      const every = inEvery(th);
+      const members = await this.nodes({ ...obj, quant: undefined, test: undefined }, scope);
+      if (obj.quant === 'every' && !members.length) this.emptyEvery(nounName(obj));
+      const out: N[] = [];
+      for (const m of members) {
+        const filters = th.filters.map((x) =>
+          x === each
+            ? ({ ...x, object: { kind: 'fixed', nodes: [m], each: true } as unknown as Operand } as Filter)
+            : x,
+        );
+        const got = await this.nodes({ ...th, filters }, scope, now);
+        if (!got.length && every) this.hasNone(obj, th.type ?? 'match');
+        if (got.length) refuseShort(th, got.length);
+        for (const g of got) {
+          let seen = false;
+          for (const x of out) if (await this.a.same(x, g)) seen = true;
+          if (!seen) out.push(g);
         }
-        return out;
       }
+      return out;
     }
     // An Item is told by what it is the item of: the finder finds it whole.
     const whole = scope === undefined ? await this.a.whole?.(th) : undefined;
@@ -1477,7 +1526,16 @@ export class Evaluator<N> {
     }
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state, th.type)) !== !!s.not);
-    if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
+    if (th.pick !== undefined) {
+      const place = filters.find(
+        (f) =>
+          f.kind === 'couple' &&
+          (f.object as Operand | Fixed<N>).kind === 'fixed' &&
+          (f.object as unknown as Fixed<N>).each,
+      );
+      if (place) set = await this.keep(set, (n) => this.filter(n, place, scope, th.type));
+      set = set.length >= th.pick ? [set[th.pick - 1]] : [];
+    }
     for (const written of filters) {
       if (!set.length) break;
       const once = set.length > 1 ? await this.foundOnce(written, scope) : written;
@@ -2389,7 +2447,7 @@ export class Evaluator<N> {
     if (asked.kind === 'list') return this.eachAsked(asked, said, scope, stood);
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
-    const given = await this.placedAt(said, false);
+    const given = againstEach(await this.placedAt(said, false));
     const ofThing = stood || asksThing(said) || this.holdsKept(given);
     if (stood) asked = await this.offThing(asked);
     const about = ofThing ? await this.thingOf(asked, this.ofPresence(said)) : await this.filled(asked);
@@ -2419,6 +2477,7 @@ export class Evaluator<N> {
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     this.#notThere = undefined;
     this.lostIn = undefined;
+    this.#without = [];
     let found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(kept ?? inner, scope, true);
@@ -2429,7 +2488,10 @@ export class Evaluator<N> {
     this.#because = undefined;
     // `it` is all the phrase before was on: each is asked, one that is gone as a thing that is not there is.
     const its = ofIt(subject);
-    const gone = its ? (this.a.gone?.() ?? 0) : 0;
+    // Of one in every one of several, each is asked, and one that has none there is as one that is gone.
+    const every = inEvery(subject);
+    const without = every && !how && found.length ? this.#without : [];
+    const gone = its ? (this.a.gone?.() ?? 0) : without.length;
     const goneSo = this.ofGone(claim) ? gone : 0;
     const each = eachNamed(subject);
     const absent = (meansOne(subject) || (each && !isPlural(subject))) && this.ofAbsence(claim);
@@ -2452,9 +2514,10 @@ export class Evaluator<N> {
       if (pass) this.lookedBy(subject, lostIn, !there.length);
       return {
         pass,
-        members: there.length && (few || there.length),
+        members: there.length && (few || there.length + without.length),
         passed: held.length,
         held,
+        ...(!pass && without.length ? { because: without[0] } : {}),
         ...(lostIn ? { lostIn } : {}),
         ...(lacks ? { lacks: true as const } : {}),
       };
@@ -2497,7 +2560,7 @@ export class Evaluator<N> {
         ? own.check(passed, n)
         : how
           ? howManyHolds(how, passed, n, this.countNumber(how.n))
-          : absent || each || isPlural(subject) || its
+          : absent || each || every || isPlural(subject) || its
             ? (absent || noneSo || n > 0) && passed === n
             : noneSo || passed > 0;
     let pass: boolean;
@@ -2515,7 +2578,7 @@ export class Evaluator<N> {
     const because = pass
       ? undefined
       : ((this.#because as (() => string) | undefined)?.() ??
-        (gone > goneSo && tally(n) ? goneSaid(gone, n) : undefined) ??
+        (gone > goneSo && tally(n) ? (without[0] ?? goneSaid(gone, n)) : undefined) ??
         (few && n ? `only ${n} of ${few} ${n > 1 ? 'are' : 'is'} there` : undefined) ??
         (kept && !kept.nodes.length && asked.kind === 'value'
           ? `{{${asked.text}}} is there no more`

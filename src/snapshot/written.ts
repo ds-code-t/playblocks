@@ -119,13 +119,20 @@ export const isRoot = (el: Element): boolean =>
 export const isFrame = (el: Element): boolean =>
   el.localName === 'iframe' || el.localName === 'frame' || el.firstElementChild?.localName === FRAMED.html;
 
-/** Whether an element holds all that the tab's page shows: its body, or in a page of frames the set round them all. */
-export const isBody = (el: Element): boolean =>
-  (el.localName === 'body' || el.localName === 'frameset') &&
-  el.parentElement === el.ownerDocument.documentElement;
+/**
+ * Whether an element holds all that the tab's page shows: its body, in a page of frames the set round them all, or
+ * the root itself, where a drawing or data stands right in it.
+ */
+export const isBody = (el: Element): boolean => {
+  const root = el.ownerDocument.documentElement;
+  if (el === root) return !!el.firstElementChild && !kidsOf(el).some((k) => PART.test(k.localName));
+  return (el.localName === 'body' || el.localName === 'frameset') && el.parentElement === root;
+};
+const PART = /^(?:head|body|frameset)$/;
 
 /** That element of a page. */
-export const bodyOf = (doc: Document): Element | undefined => kidsOf(doc.documentElement).find(isBody);
+export const bodyOf = ({ documentElement: root }: Document): Element | undefined =>
+  isBody(root) ? root : kidsOf(root).find(isBody);
 
 const NONE: readonly Element[] = [];
 

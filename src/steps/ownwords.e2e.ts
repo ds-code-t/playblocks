@@ -252,6 +252,42 @@ test('what hangs off a box that scrolls, or stands in a long frame scrolled on, 
   }
 });
 
+/** Things that a style gives no box of their own, their words in blocks: seen where those are, and out of sight with them. */
+const NO_BOX = `<!doctype html><meta charset="utf-8"><style>[role=row], .none { display: contents } .low { height: 0 }</style>
+<div role="table" aria-label="Fruit" style="display: grid; grid-template-columns: 200px 100px">
+  <div role="row"><div role="cell">Apples</div><div role="cell">10</div></div>
+  <div role="row"><div role="cell">Kiwis</div><div role="cell">20</div></div></div>
+<ul><li class="none"><div>Pears</div></li><li class="none"><div class="none"><p>Plums</p></div></li></ul>
+<section class="none" aria-label="Bill"><h2>Total</h2><p>Ten euros</p></section>
+<div role="status" class="low"><div style="position: fixed; top: 300px; left: 300px">Order saved</div></div>
+<div role="alert" class="none"><p style="opacity: 0">Faded alert</p></div>
+<div role="alert" class="none"><p style="visibility: hidden">Hidden alert</p></div>
+<div role="alert" class="none"><p style="position: absolute; width: 1px; height: 1px; overflow: hidden">Alert for a reader</p></div>
+<div role="alert" class="none"><p style="position: absolute; left: -9999px">Alert far off</p></div>
+<div role="alert" class="low" style="overflow: hidden"><p>Shut alert</p></div>
+<div role="alert" class="none" style="zoom: 1.5"><p style="position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; zoom: 1.5">Alert drawn large for a reader</p></div>`;
+
+test('a thing with no box of its own is where the blocks in it show', async (t) => {
+  for (const [way, run] of await ways(t, NO_BOX)) {
+    for (const line of [
+      'ensure exactly 2 Rows are visible',
+      'ensure the 2nd Row contains "20"',
+      'ensure exactly 2 Items are visible',
+      'ensure the "Bill" Section contains "Ten euros"',
+      'ensure any Text contains "Order saved"',
+      'ensure no Alert exists',
+    ])
+      await run(line);
+    for (const line of [
+      'ensure no Row contains "Kiwis"',
+      'ensure no Item contains "Plums"',
+      'ensure no Section exists',
+      'ensure the "Bill" Section is not visible',
+    ])
+      await assert.rejects(run(line), /it holds for 1 of|is visible/, `${way}: ${line}`);
+  }
+});
+
 const FRAMED = `<title>Shop</title><main aria-label="Desk">Main words
 <iframe srcdoc="Outer says <iframe srcdoc='Inner says'></iframe> and more <p style='display: none'>Gone there</p>"></iframe> after it</main>
 <section aria-label="Card">In it <iframe srcdoc="Card declined"></iframe></section>

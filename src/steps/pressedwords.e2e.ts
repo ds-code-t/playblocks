@@ -118,7 +118,68 @@ test('words of a thing with no size are pressed where they are drawn', async (t)
         ['click the Text containing "Low all"', 'click low'],
       ],
     ],
+    // Its words in blocks of their own: a table laid out as a grid, whose rows have no box. The middle of the 1st
+    // row is a button, that of the 2nd nothing at all, and a menu hangs off the 3rd.
+    [
+      `<div role="table" style="display: grid; grid-template-columns: repeat(3, 100px); gap: 20px">
+       <div role="row" style="display: contents"><div role="cell" id="pears">Pears</div><button id="rm">Remove</button><div role="cell">5</div></div></div>
+       <div role="table" style="display: grid; grid-template-columns: repeat(4, 100px); gap: 40px">
+       <div role="row" style="display: contents"><div role="cell" id="kiwis">Kiwis from far</div><div role="cell">2</div><div role="cell">3</div><div role="cell">4</div></div></div>
+       <div role="table" style="display: grid; grid-template-columns: 100px 100px">
+       <div role="row" style="display: contents"><div role="cell" id="figs">Figs</div><div role="cell">20</div><div id="menu" style="position: absolute; left: 600px; top: 400px">Copy</div></div></div>
+       <div role="alert" style="height: 0"><p id="hangs" style="margin: 0; width: 200px">Hangs out</p></div>`,
+      [
+        ['click the Row containing "Pears"', 'click pears'],
+        ['click the Row containing "Kiwis"', 'click kiwis'],
+        ['click the Row containing "Figs"', 'click figs'],
+        ['in the Row containing "Pears", click the "Remove" Button', 'click rm'],
+        ['click the Alert', 'click hangs'],
+      ],
+    ],
+    // A label, whose middle is the edge between its words and a link; and words for a reader alone are none to press.
+    [
+      `<label style="display: contents"><div id="yes">I agree</div><a href="#w">Why that is asked of you</a></label>
+       <div role="table" style="display: grid; grid-template-columns: 100px 300px"><div role="row" style="display: contents">
+       <div role="cell" id="plums">Plums</div><div role="cell" id="bare" style="text-align: right"><button>Drop</button></div><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap">Words for a reader alone, and many of them</span></div></div>`,
+      [
+        ['click the Label', 'click yes'],
+        ['click the Row', 'click plums'],
+      ],
+    ],
+    // On a page of no height there is nothing it stands in, and one that says nothing is pressed on what it shows.
+    [
+      '<div role="alert" style="height: 0"><p id="alone" style="margin: 0; width: 200px">All alone</p></div>',
+      [['click the Alert containing "All"', 'click alone']],
+    ],
+    [
+      `<div style="display: flex; gap: 60px"><a href="#x" style="display: contents"><img id="one" alt="One" width="50" height="50"><img alt="Two" width="50" height="50"></a></div>`,
+      [['click the Link', 'click one']],
+    ],
   ]);
+});
+
+test('a thing of no size under another is not pressed through it', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const host = driverHost(new BrowserDriver(page, { timeout: 500 }), process.cwd());
+  for (const inner of [
+    '<p style="margin: 0; width: 200px">Order kept</p>',
+    '<div style="width: 0">Kept</div>',
+  ])
+    for (const run of [
+      () => runSentence(page, 'click the Alert', { timeout: 500 }),
+      () => runOnDriver(host, 'click the Alert', { timeout: 500 }),
+    ]) {
+      await page.setContent(
+        `${HEAD}<div role="alert" style="height: 0; width: 0">${inner}</div><div id="over" style="position: relative; height: 100px"></div>`,
+      );
+      await assert.rejects(run(), /Timeout/, inner);
+      assert.deepEqual(await page.evaluate('pressed'), [], inner);
+    }
 });
 
 /** The page of a frame that says what is pressed in it. */
@@ -152,6 +213,20 @@ test('what takes a press for itself in the middle of words is not pressed for th
         ['click the "all of the terms here" Link', 'click terms'],
         ['click the "I am sure what it is that this is about" Label', 'click yes'],
         ['click the "Shoes Keep" Link', 'click name'],
+      ],
+    ],
+    // A label has one field, which a press on it goes to: a button in it is none of its own, and neither is a second one.
+    [
+      `<label id="terms" style="display: inline-block; ${middle}"><input type="checkbox"> I accept <button type="button" id="all" style="width: 250px">all of the terms</button></label>
+       <input type="checkbox" id="c"><label for="c" id="news" style="display: inline-block; ${middle}">Send me <button type="button" style="width: 250px">all of the news</button></label>
+       <label id="keep" style="display: inline-block; ${middle}"><input type="checkbox">Keep for <input value="30" style="width: 200px"> days</label>
+       <label id="name" style="display: inline-block; ${middle}"><input type="hidden">Name <input id="field" style="width: 300px"></label>`,
+      [
+        ['click the Label containing "I accept"', 'click terms'],
+        ['click the "all of the terms" Button', 'click all'],
+        ['click the Label containing "Send me"', 'click news'],
+        ['click the Label containing "Keep for"', 'click keep'],
+        ['click the Label containing "Name"', 'click field'],
       ],
     ],
     // Words in a box of their own beside what stands in the middle, in a list as libraries draw it.

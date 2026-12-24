@@ -197,7 +197,7 @@ Why a rule and not the parser: nesting in the grammar needs every filter and cla
 A reading is a tree. Each node names its template; where a word fills it, the node names the word by its key, whatever form was written. Beyond that a node holds only what was written and carries meaning:
 
 - the fixed words a verb brings to its template, by the name of the part: `link=into`, `flag=passing the current context`. Two phrases of one verb are two readings.
-- the number of a type as written: `the Rows` reads `number=many`. With no how-many word a check reads the number: a plural is about every one, a singular about the first found. An action reads none into it: it stops when more than one thing fits, singular or plural. Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
+- the number of a type as written: `the Rows` reads `number=many`. With no how-many word a check reads the number: a plural is about every one, a singular about the first found, and one at a place in every one of several (`the 1st Cell in every Row`) about the one in each. An action reads none into it: it stops when more than one thing fits, singular or plural. Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
 
 Words that only hold a sentence together (`is`, `than`, `the` before `only`) are not in the reading: the template's name says they were there.
 

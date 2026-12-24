@@ -145,8 +145,8 @@ test('a place counted from the end is found, whatever counts it', async () => {
         'ensure the last Row contains "C"',
         'ensure the 4th from last Row does not exist',
         'ensure the 2nd from last Item in the "Fruit" List contains "Apples"',
-        // Counted in each that holds them: one item has two.
-        'ensure the Item with the 2nd from last Text is "Pears new dear"',
+        // Counted in each that holds them: one item has three, the words right in it one of them.
+        'ensure the Item with the 3rd from last Text is "Pears new dear"',
         'ensure the 1st "Open" Button in the 2nd from last Group is visible',
       ])
         await run(line);

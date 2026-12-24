@@ -115,11 +115,50 @@ export function cssIn(scope: Document | Element | ShadowRoot, css: string): Elem
   return (whole ? page.all : [...scope.querySelectorAll('*')]).filter((el) => cssFits(asked, el, page));
 }
 
-/** The nearest that an element of a kept page stands in and a selector finds. */
-export function cssRound(el: Element, css: string): Element | undefined {
-  const asked = cssRead(css);
-  const page = writtenOf(el.ownerDocument);
-  let found: Element | undefined;
-  page.someRound(el, (e) => cssFits(asked, e, page) && !!(found = e));
-  return found;
+/** Where the mouse is as a selector is asked: over these alone, or, with none said, wherever it is asked to be, which is told. */
+let mouse: { over?: ReadonlySet<Element>; asked?: Set<Element> } = {};
+const MOVED: CssWords = {
+  told: {
+    ...TOLD,
+    hover(el) {
+      mouse.asked?.add(el);
+      return mouse.over?.has(el) ?? true;
+    },
+    active: () => false,
+  },
+  refuse(word) {
+    if (!('state' in word) || !Object.hasOwn(MOVED.told, word.state)) WORDS.refuse(word);
+  },
+};
+const moved = new LastUsed<Css>(500);
+
+/**
+ * What a selector with `:hover` in it finds in a kept page while the mouse is over another element, and not without:
+ * each with the element that is, the nearest of those the selector asks.
+ */
+export function cssHovered(doc: Document, css: string): [found: Element, over: Element][] {
+  const asked = moved.get(css, () => readCss(css, MOVED));
+  const page = writtenOf(doc);
+  const out: [Element, Element][] = [];
+  const holds = (el: Element, over: ReadonlySet<Element>): boolean => {
+    mouse = { over };
+    return cssFits(asked, el, page);
+  };
+  const hosts = new Set<Element>();
+  const anywhere = { asked: hosts };
+  for (const el of page.all) {
+    mouse = anywhere;
+    if (hosts.size) hosts.clear();
+    if (!cssFits(asked, el, page) || holds(el, NOWHERE)) continue;
+    const over = [...hosts].find((host) => {
+      if (el.contains(host)) return false;
+      // The mouse is over all that an element stands in, too.
+      const all = new Set([host]);
+      page.someRound(host, (e) => !all.add(e));
+      return holds(el, all);
+    });
+    if (over) out.push([el, over]);
+  }
+  return out;
 }
+const NOWHERE: ReadonlySet<Element> = new Set();

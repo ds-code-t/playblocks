@@ -8,6 +8,7 @@ import { decodePng } from '../select/index.ts';
 import {
   averageColour,
   textShowing,
+  asPages,
   hoverRulesIn,
   letterRulesIn,
   promptRulesIn,
@@ -81,22 +82,57 @@ test('a placeholder is seen by its colour, its opacity and whether it is hidden'
 });
 
 test('hover rules that show content are read from a style sheet', () => {
-  const rules = hoverRulesIn(
-    '/* x */ .menu:hover .items { display: block } a:hover { color: red } @media (x) { .m:hover > ul { opacity: 1 } }',
+  const on = (css: string) => hoverRulesIn(css).map((r) => (r.turns ? `${r.on} turns` : r.on));
+  assert.deepEqual(
+    on(
+      '/* x */ .menu:hover .items { display: block } a:hover { color: red } @media (x) { .m:hover > ul { opacity: 1 } }',
+    ),
+    ['.menu:hover .items', '.m:hover > ul'],
   );
-  assert.deepEqual(rules, [
-    { full: '.menu .items', host: '.menu' },
-    { full: '.m > ul', host: '.m' },
-  ]);
   // One that turns something round shows its other side; one that turns it in its place shows nothing.
   assert.deepEqual(
-    hoverRulesIn(
+    on(
       '.a:hover .in { transform: rotateY(180deg) } .b:hover .in { rotate: x 180deg } .c:hover .in { transform: rotate(90deg) }',
     ),
+    ['.a:hover .in turns', '.b:hover .in turns'],
+  );
+  // A comma in brackets, in a name or in a text parts nothing.
+  assert.deepEqual(
+    on(
+      String.raw`:is(.a, .b):hover .x, .c .x, .d\,e:hover [title="a, b"] { visibility: visible } .f:hover .x { opacity: 0% }`,
+    ),
+    [':is(.a, .b):hover .x', String.raw`.d\,e:hover [title="a, b"]`],
+  );
+});
+
+test('a rule that stands in another is read as it is by itself', () => {
+  const on = (css: string) => hoverRulesIn(css).map((r) => r.on);
+  assert.deepEqual(on('.row, .line { color: red; &:hover .x { display: block } }'), [
+    ':is(.row, .line):hover .x',
+  ]);
+  assert.deepEqual(on('.row { &:hover { .x { opacity: 1 } > .y { opacity: .5 } color: red } }'), [
+    ':is(:is(.row):hover) .x',
+    ':is(:is(.row):hover) > .y',
+  ]);
+  assert.deepEqual(on('.x { .row:hover & { display: flex } .z:hover { display: grid } }'), [
+    '.row:hover :is(.x)',
+    ':is(.x) .z:hover',
+  ]);
+  // As Tailwind writes them, with a letter that a name is not written with.
+  assert.deepEqual(
+    on(String.raw`@layer utilities { .group-hover\:block { &:is(:where(.group):hover *) { @media (hover: hover) { display: block; } } }
+      .group-hover\:opacity-100 { &:is(:where(.group):hover *) { @media (hover: hover) { opacity: 100%; } } } }`),
     [
-      { full: '.a .in', host: '.a', turns: true },
-      { full: '.b .in', host: '.b', turns: true },
+      String.raw`:is(.group-hover\:block):is(:where(.group):hover *)`,
+      String.raw`:is(.group-hover\:opacity-100):is(:where(.group):hover *)`,
     ],
+  );
+  // What is no rule of an element's, and what a rule says behind one that stands in it.
+  assert.deepEqual(
+    on(
+      '@import "a:hover{"; @keyframes k { from { display: block } } @font-face { src: url(a:hover) } .a:hover .x { .y { color: red } display: block }',
+    ),
+    ['.a:hover .x'],
   );
 });
 
@@ -110,11 +146,66 @@ test('a sheet with a long picture written into it is read in no time', () => {
     ['.x'],
   );
   assert.deepEqual(
-    hoverRulesIn(`${picture} .x:hover .in { display: block } ${picture}`).map((r) => r.host),
-    ['.x'],
+    hoverRulesIn(`${picture} .x:hover .in { display: block } ${picture}`).map((r) => r.on),
+    ['.x:hover .in'],
   );
   // Tried from every letter of the picture it takes minutes.
   assert.ok(performance.now() - t < 2000);
+});
+
+test('a drawing and a page served as XML are made a page as any other', () => {
+  /** A reply of one document: each node by its parent, its type and its name. */
+  const names = (nodes: [parent: number, type: number, name: string][]) => {
+    const strings = [...new Set(nodes.map((n) => n[2]))];
+    const reply = {
+      strings,
+      documents: [
+        {
+          nodes: {
+            parentIndex: nodes.map((n) => n[0]),
+            nodeType: nodes.map((n) => n[1]),
+            nodeName: nodes.map((n) => strings.indexOf(n[2])),
+          },
+        },
+      ],
+    };
+    const [{ nodes: N }] = asPages(reply as never).documents;
+    return N.nodeName.map((n, i) => `${N.nodeType[i]} ${reply.strings[n]}`).join(', ');
+  };
+  // Its document stands as the root; what is of a page in it is named so.
+  assert.equal(
+    names([
+      [-1, 9, '#document'],
+      [0, 8, '#comment'],
+      [0, 1, 'svg'],
+      [2, 1, 'a'],
+      [2, 1, 'foreignObject'],
+      [4, 1, 'button'],
+      [5, 3, '#text'],
+      [5, 1, 'svg'],
+      [7, 1, 'text'],
+    ]),
+    '1 HTML, 8 #comment, 1 svg, 1 a, 1 foreignObject, 1 BUTTON, 3 #text, 1 svg, 1 text',
+  );
+  assert.equal(
+    names([
+      [-1, 9, '#document'],
+      [0, 1, 'html'],
+      [1, 1, 'body'],
+      [2, 1, '::before'],
+      [2, 1, 'svg'],
+      [4, 1, 'a'],
+    ]),
+    '9 #document, 1 HTML, 1 BODY, 1 ::before, 1 svg, 1 a',
+  );
+  assert.equal(
+    names([
+      [-1, 9, '#document'],
+      [0, 1, 'HTML'],
+      [1, 1, 'svg'],
+    ]),
+    '9 #document, 1 HTML, 1 svg',
+  );
 });
 
 function png(w: number, h: number, rgb: [number, number, number]): Buffer {

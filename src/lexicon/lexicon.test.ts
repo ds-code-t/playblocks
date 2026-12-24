@@ -808,6 +808,50 @@ describe('positions', () => {
     const page = tree({ type: 'Page', kids: [row('a', 'b'), row('c', 'd'), row('e')] });
     assert.deepEqual(await find(page, 'the 2nd Cell in any Row'), ['b', 'd']);
     assert.deepEqual(await find(page, 'the 2nd Cell in the Rows'), ['b']);
+    assert.deepEqual(await find(page, 'Cell #1 in every Row'), ['a', 'c', 'e']);
+    assert.deepEqual(await find(page, 'the 1st /\\w/ Match in every Row'), ['a', 'c', 'e']);
+  });
+  test('what is said of one in every one of several is said of each', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Table', kids: [row(['A 5', ['checked']]), row('B 6')] },
+        { type: 'Table', kids: [row(['C 7', ['checked']], 'more')] },
+      ],
+    });
+    const holds = async (src: string) => {
+      const { pass, passed, members } = await check(page, src);
+      return `${pass ? 'holds' : 'fails'}: ${passed} of ${members}`;
+    };
+    for (const [line, says] of [
+      ['the 1st Cell in every Row contains "A"', 'fails: 1 of 3'],
+      ['the 1st Cell in every Row does not contain "A"', 'fails: 2 of 3'],
+      ['the 1st Cell in every Row contains ("A" or "B" or "C")', 'holds: 3 of 3'],
+      ['the 1st Cell in every Row is checked', 'fails: 2 of 3'],
+      ['the last Cell of every Row is checked', 'fails: 1 of 3'],
+      ['Cell #1 in every Row is checked', 'fails: 2 of 3'],
+      ['the 1st number in every Row equals 5', 'fails: 1 of 3'],
+      ['the 1st number in every Row is greater than 4', 'holds: 3 of 3'],
+      ['"A 5" equals the 1st Cell text in every Row', 'fails: 0 of 1'],
+      ['"A 5" does not equal the 1st Cell text in every Row', 'fails: 0 of 1'],
+      ['"D 8" does not equal the 1st Cell text in every Row', 'holds: 1 of 1'],
+      // One in each of those that are one in each themselves.
+      ['the 1st Cell in the 1st Row in every Table is checked', 'holds: 2 of 2'],
+      ['the 1st Cell in the last Row in every Table is checked', 'fails: 1 of 2'],
+      // One is enough where the line says so.
+      ['the 1st Cell in any Row contains "A"', 'holds: 1 of 3'],
+      ['any 1st Cell in every Row contains "A"', 'holds: 1 of 3'],
+      // One that has none there is one of which it is not so, unless it is that none is there or shows.
+      ['the 2nd Cell in every Row exists', 'fails: 1 of 3'],
+      ['the 2nd Cell in every Row contains "more"', 'fails: 1 of 3'],
+      ['the 9th Cell in every Row does not exist', 'holds: 0 of 0'],
+      ['the 1st Cell in every Row exists', 'holds: 3 of 3'],
+    ])
+      assert.equal(await holds(line), says, line);
+    assert.match(
+      (await check(page, 'the 2nd Cell in every Row contains "more"')).because!,
+      /one Row has no Cell at that position/,
+    );
   });
 });
 

@@ -727,9 +727,7 @@ export function matchDescription(
     return own(n);
   };
   const isPage = (n: SNode) =>
-    (n.tag === 'html' ||
-      n.tag === 'head' ||
-      (isBody(n.el) && !page && !(cat?.textOnly && saysItself(n.el)))) &&
+    (isBody(n.el) ? !page && !(cat?.textOnly && saysItself(n.el)) : n.tag === 'html' || n.tag === 'head') &&
     !isOwn(n);
   // Called by the name of what it is in (a Dropdown Selection by its Dropdown): the words in front
   // name that one, and only what a comparison word reads is its own.

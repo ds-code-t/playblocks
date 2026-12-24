@@ -15,8 +15,12 @@ const OWN: Route[] = ['on it'];
 const NAMED: Route[] = ['linked name'];
 /** Containers: named so, or by the heading just before them. */
 const LINKED_NAME: Route[] = [...NAMED, 'heading before'];
-/** The page a tab shows, a page of frames with all of them: that of a frame, of its own root and body, stands in it. */
-const TAB_PAGE = 'html > :is(body, frameset):not(html html *)';
+/**
+ * The page a tab shows, a page of frames with all of them: that of a frame, of its own root and body, stands in it.
+ * A drawing that the tab shows by itself has no body: all of it is the page.
+ */
+const TAB_PAGE =
+  'html > :is(body, frameset):not(html html *), html:not(html *):not(:has(> :is(head, body, frameset))):has(> *)';
 /** Buttons a person names by their look: glyph, icon name, attributes, then the picture. */
 const LOOK: Route[] = ['glyph', 'icon name', 'attributes', 'picture'];
 
