@@ -10,6 +10,7 @@ import {
   namedApart,
   roleNamedApart,
   hasProjectCategory,
+  isStateTold,
   nests,
   thingReader,
   stateRow,
@@ -681,6 +682,14 @@ export function matchDescription(
       (main ? { roles: [], query: main } : d.custom ? customCategory(d.category) : undefined))
     : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
+  // Of a state that a profile alone tells, where that is not in force: no thing is so, and none is not so.
+  for (const s of d.states) {
+    const state = s.replace(/^not /, '');
+    if (state === 'pickable' || isStateTold(state)) continue;
+    throw new PbError('E_INPUT', `nothing says how \`${state}\` shows here`, {
+      possibleCause: `this may be because the profile that says it is not in force here (the thing was named under another), or because the state has no meaning yet (define('state', '${state}', { meaning: { shows: '<selector>' } }))`,
+    });
+  }
   // A type told by where it sits (a Parent, a Child) is any element: what it is `of` says which.
   const tags = typeTags(d.category);
   const relative = tags.includes('relative');

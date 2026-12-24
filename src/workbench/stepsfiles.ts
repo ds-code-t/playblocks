@@ -33,7 +33,7 @@ export function stepsFiles(cwd: string): StepsFile[] {
   const specs = specFiles(cwd);
   const own = profileFolders(cwd).flatMap((name) =>
     profileFiles(cwd, name)
-      .filter((path) => /(?<!\.(?:d|test|spec|e2e))\.ts$/.test(path))
+      .filter((path) => /(?<!\.(?:d|test|spec|e2e))\.[cm]?[jt]s$/.test(path))
       .map((path) => ({
         file: relativePosix(cwd, path),
         ...(name === ROOT_PROFILE ? {} : { profile: name }),

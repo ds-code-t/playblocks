@@ -177,7 +177,7 @@ export function customsIn(r: unknown, out: CustomRead[] = []): CustomRead[] {
   return out;
 }
 
-/** Why a line's custom step is none in force, or a slot of it takes another kind; `instead`: the line with the nearest one's words. */
+/** Why a line's custom step is none in force, or a slot of it takes another kind; `instead`: the line with the nearest one's words, or with what fills the slot as a text. */
 export function customProblem(
   engine: Engine,
   line: string,
@@ -197,7 +197,13 @@ export function customProblem(
     }
     for (const [i, slot] of customSlots(step).entries()) {
       const why = misfit(engine, slot, c.fills[i]);
-      if (why) return { at: c.fills[i].node.at, message: why };
+      const there = why && customStepAt(line, c.at)?.pieces.filter((p) => p.slot)[i];
+      if (why)
+        return {
+          at: c.fills[i].node.at,
+          message: why,
+          ...(there ? { instead: slotInQuotes(line, there) } : {}),
+        };
     }
   }
   return undefined;
@@ -229,6 +235,14 @@ function inQuotes(line: string, c: CustomRead): string[] {
   return end === undefined || c.fills.length
     ? []
     : [`${line.slice(0, c.at)}${plainOf(line.slice(c.at + 1, end - 1))}${line.slice(end)}`];
+}
+
+/** The line with what fills a slot of a custom step in quotes, where it is words, a number, a date or an amount alone: they may be a value. */
+export function slotInQuotes(text: string, { at, end }: { at: number; end: number }): string[] {
+  const said = text.slice(at + 1, end - 1).trim();
+  return /[\p{L}\p{N}]/u.test(said) && !/["'{}()[\]]/.test(said)
+    ? [`${text.slice(0, at)}(${plainOf(said)})${text.slice(end)}`]
+    : [];
 }
 
 /** Why what a line fills a slot with is of none of the slot's kinds; undefined where it may be, or only the run can tell. */

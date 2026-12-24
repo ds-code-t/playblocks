@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import type { Inputs } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type StepCall, stepCallAt } from '../spec-steps/index.ts';
+import { type StepCall, stepCallAt, stepCalls } from '../spec-steps/index.ts';
 import {
   failureSlot,
   IF_FORMS,
@@ -29,6 +29,8 @@ interface Base {
   raw?: string;
   /** What the block says and holds as its text is read: its own fields, then where its steps stand in it. */
   sig?: string;
+  /** Which block on the canvas it is, where the page asks of its blocks (`spec.profiles`). */
+  canvas?: string;
 }
 /**
  * What stands around the steps of a place in a block's text: the comment behind its brace, on that
@@ -2153,6 +2155,53 @@ export function emitSpec(model: SpecModel): string {
   const windows = was.includes('\r\n') && !/(?<!\r)\n/.test(was);
   const whole = withImports(text, was, signed);
   return windows ? whole.replace(/(?<!\r)\n/g, '\r\n') : whole;
+}
+
+/** The named profiles at a block: the one it is read under (what holds steps: the one in force at the end of them), and the one in force right behind it. */
+interface UnderProfile {
+  own?: string;
+  behind?: string;
+}
+
+/**
+ * The named profile at each block of a file, whichever way the file switches it on: what the one reader of a file's
+ * steps (`spec-steps`) says of a line put in front of each block, behind the last and in between, in the text the
+ * blocks make.
+ */
+export function profilesAt(model: SpecModel): Map<Block, UnderProfile> {
+  const ASKED = 'the profile here ';
+  let marks = 0;
+  const found: { b: Block; before: number; end?: number; behind: number }[] = [];
+  const withMarks = (blocks: Block[]): Block[] => {
+    const mark = (): Block => ({ kind: 'step', sentence: `${ASKED}${marks++}` });
+    const out = [mark()];
+    for (const b of blocks) {
+      const before = marks - 1;
+      let end: number | undefined;
+      const { canvas: _, ...copy } = b as Block & Held;
+      for (const place of STEP_PLACES) {
+        if (!copy[place]) continue;
+        copy[place] = withMarks(copy[place]);
+        if (place === 'body') end = marks - 1;
+      }
+      out.push(copy as Block, mark());
+      found.push({ b, before, end, behind: marks - 1 });
+    }
+    return out;
+  };
+  const text = emitBody(withMarks(model.blocks), { ind: '', unit: '  ', signed: true });
+  const calls = stepCalls(text).filter((c) => c.how === 'step');
+  const at = new Map(calls.map((c, k) => [c.sentence, k]));
+  const under = (mark: number, next = 0) => calls[at.get(`${ASKED}${mark}`)! + next]?.profile;
+  return new Map(
+    found.map(({ b, before, end, behind }) => [
+      b,
+      {
+        own: b.kind === 'step' ? under(before, 1) : under(end ?? before),
+        behind: under(behind),
+      },
+    ]),
+  );
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */

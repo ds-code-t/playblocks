@@ -242,6 +242,11 @@ const hintsOp = defineOp({
   params: {
     sentences: { type: 'strings', pos: 0, desc: 'the steps, in order' },
     nested: { type: 'json', desc: 'how many steps are nested under each, in the same order ([0, 2, 0, 0])' },
+    profile: { ...UNDER, desc: 'the profile the steps are under (default: the one in force)' },
+    profiles: {
+      type: 'json',
+      desc: 'where they are not all under one: the profile of each, in the same order (["Shop", null])',
+    },
     around: {
       type: 'json',
       desc: 'where they stand: { flow: the flow they are in, steps: every step of the test or flow, as settings.at takes them, at: which of those each of these is }',
@@ -253,6 +258,8 @@ const hintsOp = defineOp({
     i: {
       sentences?: string[];
       nested?: number[];
+      profile?: string;
+      profiles?: (string | null)[];
       around?: Parameters<typeof hintsFor>[4];
       off?: string[];
       kinds?: boolean;
@@ -264,7 +271,12 @@ const hintsOp = defineOp({
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     loadDefinitions(ctx.cwd);
-    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested, i.around, ctx.cwd);
+    const sentences = i.sentences ?? [];
+    const named = (name?: string | null) => (!name || name === ROOT_PROFILE ? undefined : name);
+    return hintsFor(sentences, i.off ?? [], stepEngine(ctx.cwd), i.nested, i.around, ctx.cwd, {
+      names: sentences.map((_, k) => named(i.profiles ? i.profiles[k] : i.profile)),
+      read: (name, fn) => readUnder(ctx.cwd, name, fn),
+    });
   },
 });
 

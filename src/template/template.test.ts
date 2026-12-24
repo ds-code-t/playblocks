@@ -288,6 +288,42 @@ test('what a line masks where it writes it is a secret before the line runs', ()
     [MASK]: 1,
     by: [{ [`of ${MASK}`]: 2, [MASK]: 4, [`${MASK} 2`]: 3 }],
   });
+  // What says itself how JSON has it, as each object of Playwright's does, is told so, and not by all it holds.
+  class Live {
+    all: unknown[] = [this, 'wr1tten-a'];
+    toJSON() {
+      return { type: 'Page', of: 'wr1tten-a' };
+    }
+  }
+  const page = new Live();
+  assert.deepEqual(maskValue({ page, frame: { page } }), {
+    page: { type: 'Page', of: MASK },
+    frame: { page: { type: 'Page', of: MASK } },
+  });
+  // What holds itself is told once, and what stands in two places in both.
+  const row = { name: 'Ada' };
+  const ring: Record<string, unknown> = { rows: [row, row] };
+  ring.me = ring;
+  assert.deepEqual(maskValue(ring), { rows: [row, row], me: '[Circular]' });
+});
+
+test('a live object is handed on as it is, and nothing looks through what it holds', () => {
+  let reads = 0;
+  class Live {
+    a: unknown;
+    b: unknown;
+    constructor(next: unknown) {
+      this.a = this.b = next;
+    }
+  }
+  let at: unknown = {
+    get end() {
+      return ++reads;
+    },
+  };
+  for (let k = 0; k < 18; k++) at = new Live(at);
+  assert.equal(resolve('{{x}}', { values: { x: at } }), at);
+  assert.equal(reads, 0);
 });
 
 test('a secret that is a name in a value kept for the run is one there too, once the test that knew it is over', async (t) => {

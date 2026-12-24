@@ -2478,9 +2478,9 @@ function collected(o: Operand): Pick<StepAction, 'get' | 'fromIt'> | undefined {
 
 defineBinder('get', (v) => {
   const a = need(v.a, v, 'what it gets');
-  const got = collected(operand(a, v.ctx)) ?? readSlot(a, v);
-  // A name with no quotes stands for what it names: a kept thing is that thing, as in `click {{row}}`.
-  return typeof a === 'string' && isReference(a) ? { ...got, whole: true } : got;
+  const got: Partial<StepAction> = collected(operand(a, v.ctx)) ?? readSlot(a, v);
+  // A name with no quotes stands for what it names, one of several too: a kept thing is that thing, as in `click {{row}}`.
+  return got.lex || (typeof a === 'string' && isReference(a)) ? { ...got, whole: true } : got;
 });
 // `replace every zip-code in "{{note}}" with "XXXXX"`: a new value, made of the one it looks in.
 defineBinder('replace', (v) => {

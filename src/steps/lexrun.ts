@@ -85,7 +85,7 @@ import { awaitedGone, type ItPlace, onEach, together } from './lists.ts';
 import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { foundBy, type FoundBy, foundByOne, toldByIt, wordsFound, wordsRead } from './nameas.ts';
-import { eachKept, type Member, thingsHeld } from './named.ts';
+import { eachKept, type Member, namesKept, thingsHeld } from './named.ts';
 import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
@@ -815,7 +815,13 @@ async function readHere(
     const items: ReadOne[] = [];
     const late: (() => void)[] = [];
     const gone: string[] = [];
-    for (const [k, x] of q.items.entries()) {
+    for (const [k, written] of q.items.entries()) {
+      const x = a.whole ? asItself(written, p) : written;
+      // One or another is what is there of them: a kept thing that is gone is none.
+      if (q.by === 'or' && x !== written && (await isGone(x, p))) {
+        late.push(() => {});
+        continue;
+      }
       const filled = await thingInSlot(x, p);
       const own = toldByIt(x) || filled !== x;
       const got =
@@ -906,6 +912,14 @@ const isGone = async (o: Operand, p: LexPlace): Promise<boolean> =>
   o.kind === 'value' &&
   !!o.filled &&
   (await p.ev.kept({ ...o, vtype: undefined, via: undefined }))?.length === 0;
+
+/** A kept thing that a `get` names with no quotes among several, as the thing it is; anything else as it is. */
+function asItself(o: Operand, p: LexPlace): Operand {
+  if (o.kind !== 'value' || o.vtype || o.slot || o.filled || o.quote !== 'template' || !namesKept(o))
+    return o;
+  const value = p.kit.value(`{{${o.text}}}`, true);
+  return value instanceof NamedElement ? { ...o, filled: { value } } : o;
+}
 
 /** What fills a slot for a thing (`'Button: {{x}}'`): the thing its reference names or holds; anything else as it is. */
 const thingInSlot = async (o: Operand, p: LexPlace): Promise<Operand> =>

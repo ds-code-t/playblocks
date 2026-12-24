@@ -961,6 +961,9 @@ export function typesTelling(state: string): string[] {
     .filter((t) => !!slotOf(t, 'states', state) || stateByVariant(state, t).own.size > 0);
 }
 
+/** Whether a definition in force says how a state shows, on any type at all. */
+export const isStateTold = (state: string): boolean => tellsState(state) || typesTelling(state).length > 0;
+
 /** The root of the element types: every type is a kind of it. */
 const ROOT = 'thing';
 /** What a type is a kind of when it names no base: anything on a screen. */

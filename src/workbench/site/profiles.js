@@ -422,7 +422,7 @@
       const thing = Sn.queryText(block);
       // Which words fit a thing comes from its type's tags.
       try {
-        const fit = [].concat(await call('sentence.fits', { thing, profile: profileAt(block) }))[0] ?? {};
+        const fit = [].concat(await call('sentence.fits', { thing, ...(await under(block)) }))[0] ?? {};
         for (const n of entries) {
           const why = fit.words?.[`${n.defKind}:${n.name}`];
           if (why) next.set(`${n.defKind}:${n.name}`, why);
@@ -433,7 +433,7 @@
       try {
         const fit =
           [].concat(
-            await call('sentence.fits', { phrase: Sn.phraseText(block), profile: profileAt(block) }),
+            await call('sentence.fits', { phrase: Sn.phraseText(block), ...(await under(block)) }),
           )[0] ?? {};
         for (const n of entries)
           if (n.defKind === 'type' && fit.types?.[String(n.name).toLowerCase()])
@@ -1256,8 +1256,8 @@
     kindsNow()
       .filter((k) => k.layer === 'vocabulary' && k.canAdd)
       .map((k) => [k.id, `${k.said ?? k.id}${k.example ? ` (${k.example})` : ''}`]);
-  const placesAt = (block) => {
-    const here = block ? profileAt(block) : 'default';
+  const placesAt = async (at) => {
+    const here = at ? await profileAt(at) : 'default';
     const chain = here === 'default' ? [] : here.split('/').map((_, k, a) => a.slice(0, k + 1).join('/'));
     return [...chain.reverse(), 'default'].map((name, k) => [
       ptrOf(name),
@@ -1277,9 +1277,9 @@
    * A custom step typed in a step and in no profile yet: the editor opens on a new one with these words and
    * slots, in the profile the step is under, or in one around it, asked where there is one.
    */
-  async function defineStep(words, block) {
+  async function defineStep(words, at) {
     const kind = kindOf('custom step');
-    const places = placesAt(block);
+    const places = await placesAt(at);
     if (places.length === 1) return openNew(kind, words, places[0][0]);
     openDetails(undefined);
     detailsHandler.label = 'New custom step';
@@ -1296,12 +1296,12 @@
   }
   /** Open the definition of a word or a step as it is in force at a block, to read or to edit. */
   async function openDefinition(kind, key, block) {
-    await show(ptrOf(block ? profileAt(block) : 'default'), kind);
+    await show(ptrOf(block ? await profileAt(block) : 'default'), kind);
     const n = kindEntries(kind).find((x) => x.name === key);
     return n && openEntry(n);
   }
-  async function defineWord(word, block) {
-    const places = placesAt(block);
+  async function defineWord(word, at) {
+    const places = await placesAt(at);
     const wayPart = kindOf('verb')?.parts.find((p) => p.key === 'way');
     openDetails(undefined);
     detailsHandler.label = `Define ${word}`;
@@ -1875,57 +1875,83 @@
   wireDrop();
 
   // ---- the breadcrumb follows the profile in force where you are: the selected step, else the test ----
-  const PROFILE_LINE = /^\s*profile\(\s*['"`]([^'"`]+)['"`]\s*\);?\s*$/;
-  /** A block's own `profile('<name>')` line: a code block saying it, first in its body. */
-  function profileLineOf(container) {
-    for (let b = container?.getInputTargetBlock?.('BODY'); b; b = b.getNextBlock()) {
-      if (b.type !== 'pb_code') continue;
-      const m = PROFILE_LINE.exec(window.pbBlocks.getData(b).code ?? '');
-      if (m) return m[1];
-    }
-    return undefined;
-  }
-  /** The profile in force at a block: the nearest block around it that switches one on. */
-  function profileAt(block) {
-    for (let b = block; b; b = b.getSurroundParent?.()) {
-      if (b.type === 'pb_using') return b.getFieldValue('NAME');
-      const own = b.type === 'pb_log' && window.pbBlocks.getData(b).profileName;
-      if (own) return own;
-      if (b.type === 'pb_group' || b.type === 'pb_test' || b.type === 'pb_describe') {
-        const name = profileLineOf(b);
-        if (name) return name;
+  /**
+   * By a block's id, the named profile it is read under (`own`) and the one in force right behind it (`behind`), as
+   * the program reads the file; undefined where the file names none.
+   */
+  let places;
+  /** The change that answer is of, the last there was, and the asking there is. */
+  let answered = -1;
+  let changed = 0;
+  let asking;
+  /** Ask of the blocks as they stand, until nothing changed meanwhile; no file that names no profile is asked about. */
+  async function askPlaces() {
+    try {
+      while (answered !== changed) {
+        const of = changed;
+        const model = window.pbBlocks.withIds(() => window.pbApp.currentModel());
+        const names = JSON.stringify(model).includes('profile');
+        // Blocks that make no file yet leave the answer there was.
+        [places] = names ? await call('spec.profiles', { model }).catch(() => [places]) : [];
+        answered = of;
       }
+      return places;
+    } finally {
+      asking = undefined;
     }
+  }
+  const placesNow = async () => (answered === changed ? places : (asking ??= askPlaces()));
+  /**
+   * The profile in force at a block, or, for a line that is to stand behind one (`{ after }`; none: at the end of
+   * what is open), in that place.
+   */
+  async function profileAt(at) {
+    const ws = window.pbApp.mainWs();
+    const put = !!at && 'after' in at;
+    const block = put ? at.after : at;
+    let all = await placesNow();
+    // One made this moment, whose change nobody has heard of yet.
+    if (all && block?.previousConnection && block.workspace === ws && !all[block.id]) {
+      changed++;
+      all = await placesNow();
+    }
+    if (!all) return 'default';
+    if (put && all[block?.id]) return all[block.id].behind ?? 'default';
+    // A part of a step is read with the step.
+    for (let b = block ?? window.pbBlocks.rootOf(ws); b; b = b.getSurroundParent())
+      if (all[b.id]) return all[b.id].own ?? 'default';
     return 'default';
   }
   /** What an operation that reads a line is told of the profile of the block it stands in, or is to stand after. */
-  const under = (block) => (block ? { profile: profileAt(block) } : {});
+  const under = async (at) => (at ? { profile: await profileAt(at) } : {});
   let followed = '';
-  function follow(block) {
+  async function follow(block) {
     const ws = window.pbApp?.mainWs?.();
     const at = block ?? window.pbBlocks.rootOf?.(ws);
     if (!at) return;
-    const name = profileAt(at);
+    const name = await profileAt(at);
     if (name === followed) return;
     followed = name;
     const p = ptrOf(name);
-    if (p !== S.at && (p === ROOT || S.names.includes(name))) show(p).catch(() => {});
+    if (p !== S.at && (p === ROOT || S.names.includes(name))) await show(p);
   }
   const followWs = () => {
     const ws = window.pbWorkspace;
     if (!ws) return setTimeout(followWs, 200);
     ws.addChangeListener((e) => {
+      if (!e.isUiEvent) changed++;
       if (e.type !== window.Blockly.Events.SELECTED || !e.newElementId) return;
       const b = ws.getBlockById(e.newElementId);
       // A click on a profile wrapper's head always shows its profile, even when it is in force already.
       if (b?.type === 'pb_using') followed = '';
-      follow(b);
+      follow(b).catch(() => {});
     });
   };
   followWs();
   window.addEventListener('pb-opened', () => {
+    changed++;
     followed = '';
-    setTimeout(() => follow(), 0);
+    setTimeout(() => follow().catch(() => {}), 0);
   });
   // The header offers a profile for the open test: drawn again when a file opens or closes.
   new MutationObserver(() => draw()).observe(document.body, {

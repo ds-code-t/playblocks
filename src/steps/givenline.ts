@@ -61,7 +61,7 @@ export function givenDefinition(a: StepAction): () => unknown {
   const needs = saysHowMany(d.of!) || isRead(d.of!);
   finds.set(fn, {
     by: value
-      ? { ...a, word: word('get'), define: undefined, given: true }
+      ? { ...a, word: word('get'), whole: true, define: undefined, given: true }
       : { ...a, ...(a.lex ? { target: undefined } : {}), word: word('in'), define: undefined },
     value,
     needs,

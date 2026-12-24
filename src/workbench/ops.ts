@@ -54,6 +54,7 @@ import {
   importedFlows,
   notAName,
   parseSpec,
+  profilesAt,
   quote,
   type RunShown,
   type SpecModel,
@@ -64,6 +65,7 @@ import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts'
 import {
   contextIn,
   frozenStore,
+  holdsNoSettings,
   likelyAct,
   likenessStep,
   nameElement,
@@ -185,18 +187,12 @@ function flowsOnce(cwd: string): () => FlowsDeclared {
 type StepOfModel = Parameters<Parameters<typeof eachStep>[1]>[0];
 
 /** The steps of a file's model by the named profile each is under, where the file switches one on for it. */
-function byProfile(model: SpecModel, text: string): Map<string | undefined, StepOfModel[]> {
+function byProfile(model: SpecModel): Map<string | undefined, StepOfModel[]> {
   const out = new Map<string | undefined, StepOfModel[]>();
-  const calls = stepCalls(text);
-  let at = 0;
+  const at = profilesAt(model);
   eachStep(model.blocks, (b) => {
-    // Both are in the order written, and a mode word in front is no part of the model's sentence.
-    const is = (c: (typeof calls)[number]) => c.how === 'step' && !!c.sentence?.endsWith(b.sentence);
-    const next = calls.findIndex((c, k) => k >= at && is(c));
-    const found = calls[next < 0 ? calls.findIndex(is) : next];
-    if (next >= 0) at = next + 1;
-    const its = out.get(found?.profile) ?? [];
-    out.set(found?.profile, [...its, b]);
+    const own = at.get(b)?.own;
+    out.set(own, [...(out.get(own) ?? []), b]);
   });
   return out;
 }
@@ -205,9 +201,9 @@ function byProfile(model: SpecModel, text: string): Map<string | undefined, Step
  * Mark each step with its reading (its actions and pieces), or with the reader's reason when the
  * grammar does not read it: the grammar of the project the file is in, under the profile the step is under.
  */
-function annotateSteps(model: SpecModel, cwd: string, text: string): void {
+function annotateSteps(model: SpecModel, cwd: string): void {
   const flows = flowsOnce(cwd);
-  for (const [profile, steps] of byProfile(model, text))
+  for (const [profile, steps] of byProfile(model))
     try {
       readUnder(cwd, profile, () => annotate(steps, cwd, flows));
     } catch (e) {
@@ -493,7 +489,7 @@ function openedAs(name: string, text: string, cwd: string, read = true): SpecMod
   const model = parseSpec(text, { flows: projectFlows(cwd, safePath(cwd, name)) });
   loadDefinitions(cwd);
   if (!read) return model;
-  annotateSteps(model, cwd, text);
+  annotateSteps(model, cwd);
   annotateCalls(model, cwd);
   return model;
 }
@@ -734,6 +730,10 @@ function checkSpecText(
           ...unknownUsers(plan),
         ])
           out.push({ line: c.line, problem, sentence });
+        // A line that runs nothing loses the settings it is given.
+        const given = c.how === 'step' && c.args < 3 ? c.options?.values.profile : undefined;
+        const lost = given === undefined ? undefined : holdsNoSettings(plan.actions, sentence);
+        if (lost) throw lost;
         return typeSlips(plan.sentence);
       });
       if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
@@ -1901,6 +1901,21 @@ const specEmit = defineOp({
   run: (i: { model: SpecModel }) => {
     writeEditedSteps(i.model);
     return { text: emitSpec(i.model) };
+  },
+});
+
+const specProfiles = defineOp({
+  name: 'spec.profiles',
+  group: 'sentences',
+  summary:
+    'Which named profile each block of a file is under, whichever way the file switches it on (a line in front, a block around it, its own option, a hook): for each block that says its id (`canvas`), the profile it is read under (`own`; what holds steps: the one at the end of them) and the one for what is put right behind it (`behind`); left out where that is the default',
+  tags: SPEC_READ,
+  params: { model: { type: 'json', required: true, desc: 'the blocks, as spec.open gives them' } },
+  run(i: { model: SpecModel }) {
+    writeEditedSteps(i.model);
+    return Object.fromEntries(
+      [...profilesAt(i.model)].flatMap(([b, under]) => (b.canvas === undefined ? [] : [[b.canvas, under]])),
+    );
   },
 });
 
@@ -3596,6 +3611,7 @@ export const ops: OpDef[] = [
   specOpen,
   specSave,
   specEmit,
+  specProfiles,
   specParse,
   overlayInject,
   chatSend,

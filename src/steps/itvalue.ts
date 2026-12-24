@@ -118,9 +118,14 @@ export function elementsIn(value: unknown): NamedElement[] {
   return all.every((v) => v instanceof NamedElement) ? all : [];
 }
 
-/** The elements a phrase gave that is on none of its own: what a run handed back, or a kept one it read. They are `it` after it. */
-export const elementsGiven = (a: StepAction, value: unknown): NamedElement[] =>
-  onThing(a) ? [] : elementsIn(value);
+/**
+ * The elements a phrase gave that is on none of its own: what a run handed back, or a kept one it read; and of
+ * several that a `get` names, each that is one, found there or kept. They are `it` after it.
+ */
+export function elementsGiven(a: StepAction, value: unknown): NamedElement[] {
+  if (!a.whole || !a.lex) return onThing(a) ? [] : elementsIn(value);
+  return (Array.isArray(value) ? value : [value]).filter((v) => v instanceof NamedElement);
+}
 
 /** What an action on an element gives a test's code is a short reference; the element it stands for, kept when it is asked for. */
 const refersTo = new WeakMap<object, NonNullable<Gave['thing']>>();
@@ -129,9 +134,18 @@ export function referenceTo<T extends object>(reference: T, thing: Gave['thing']
   return reference;
 }
 
-/** What steps that ran gave back, for the phrase that ran them: an element their last action was on is that element. */
-export const handedBack = async (value: unknown): Promise<unknown> =>
-  (value && typeof value === 'object' && (await refersTo.get(value)?.())) || value;
+/**
+ * What steps that ran gave back, for the phrase that ran them: an element their last action was on is that element,
+ * and so is each of a list of such.
+ */
+export async function handedBack(value: unknown): Promise<unknown> {
+  const thing = (v: unknown) => (v && typeof v === 'object' ? refersTo.get(v) : undefined);
+  if (!Array.isArray(value)) return (await thing(value)?.()) ?? value;
+  if (!value.some(thing)) return value;
+  const each = await Promise.all(value.map(async (v) => (await thing(v)?.()) ?? v));
+  // An action that was on several stands for each of them, in a list of things alone.
+  return each.every((v) => elementsIn(v).length) ? each.flat() : each;
+}
 
 const reads = new Set<string>();
 /** The name a phrase's value slot refers to what it reads by, by its place among the phrase's `reads`. */

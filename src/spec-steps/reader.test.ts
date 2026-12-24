@@ -116,6 +116,31 @@ test('the scope of a step is the grammar the blocks around it give, outermost fi
   );
 });
 
+test('options that an object of the file gives are read as if they stood in the call', () => {
+  const text = [
+    `const SHOP = { profile: 'Shop', dynamic: true } as const;`,
+    `const TWICE = { profile: 'Pega' };`,
+    `{ const TWICE = { profile: 'Bank' }; }`,
+    `const made = make({ profile: 'Pega' });`,
+    `await pb('click it', SHOP);`,
+    `await log('group', async () => pb('click it'), SHOP);`,
+    `await pb('click it', TWICE);`,
+    `await pb('click it', made);`,
+    `await pb('click it', imported);`,
+  ].join('\n');
+  // A name that says two things, or that code makes, is no plain data.
+  assert.deepEqual(
+    stepCalls(text).map((c) => [c.profile, c.dynamic]),
+    [
+      ['Shop', true],
+      ['Shop', false],
+      [undefined, false],
+      [undefined, false],
+      [undefined, false],
+    ],
+  );
+});
+
 test('a step knows the named profile its file switches on around it', () => {
   const text = [
     `await pb('click the "None" Button');`,

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (388)
+## Operations (389)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -330,6 +330,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `spec.new` | A new test file with one test (tests/<name>.spec.ts), or --flow a flow file (flows/<name>.ts) | `npx playblocks spec.new "Checkout with a coupon"` |
 | `spec.open` | Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks) | `npx playblocks spec.open tests/checkout.spec.ts --outline` |
 | `spec.parse` | Turn spec text into blocks | `npx playblocks spec.parse --text <text>` |
+| `spec.profiles` | Which named profile each block of a file is under, whichever way the file switches it on (a line in front, a block around it, its own option, a hook): for each block that says its id (`canvas`), the profile it is read under (`own`; what holds steps: the one at the end of them) and the one for what is put right behind it (`behind`); left out where that is the default | `npx playblocks spec.profiles --model <model>` |
 | `spec.save` | Save blocks back to the spec file (unchanged blocks keep their exact text) | `npx playblocks spec.save <file> --model <model>` |
 | `spec.scope` | Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the given lines fused to it (those just above it); --run adds what the last run resolved there, each value with its layer | `npx playblocks spec.scope tests/checkout.spec.ts 2/0 --run` |
 | `spec.tree` | A test or flow file as its blocks, one level at a time (like log.tree): each block with its pointer, kind, short label, line and, for a step, the run log key (file:line:hash); --at opens one block, --find lists every block whose label holds the text | `npx playblocks spec.tree tests/checkout.spec.ts --find "Pay"` |

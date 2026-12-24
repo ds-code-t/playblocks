@@ -58,6 +58,7 @@ export {
 } from './outcome.ts';
 export { hasPicture } from './pagequery.ts';
 export {
+  holdsNoSettings,
   type PbOptions,
   pb,
   runSentence,

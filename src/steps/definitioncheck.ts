@@ -97,9 +97,16 @@ function unreadInCode(own: OwnDefinition, engine: Engine): { line: string; why: 
   return undefined;
 }
 
+/** What stands in code that is no code: a comment, and what a text says (its quotes stay). */
+const NO_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g;
+
 /** What a function takes of its first input by its names (`async ({ row, colour: c }) => …`), where it is written so. */
 const takenByName = (code: string): string[] =>
-  (/^(?:async\s+)?(?:function\b\s*)?\w*\s*\(\s*\{([^{}]*)\}/.exec(code)?.[1] ?? '')
+  (
+    /^(?:async\s+)?(?:function\b\s*)?\w*\s*\(\s*\{([^{}]*)\}/.exec(
+      code.replace(NO_CODE, (_all, quote) => (quote ? quote + quote : ' ')).trim(),
+    )?.[1] ?? ''
+  )
     .split(',')
     .flatMap((x) => /^\s*(\w+)/.exec(x)?.[1] ?? []);
 

@@ -162,6 +162,9 @@ test('a slot holds what it takes: a thing, a value, or plain words as they are',
   assert.match(says(`'(turn (none))'`), /cannot stand here|takes "on"/);
   // A bare number is no text.
   assert.equal(says(`'(note (5))'`), '(what) takes a text, and this is the number 5');
+  // So may a number, a date and an amount be, where the slot takes a text, or the line reads no such thing bare.
+  for (const said of ['5', '2026-01-02', '$5.00', '5.00', '-5'])
+    assert.deepEqual(tried(`'(note (${said}))'`), [`'(note ("${said}"))'`], said);
   custom(`'(note ("5"))'`);
   assert.match(says(`'(pay () by (card))'`), /this one is empty/);
   assert.match(says(`'(pay (teh Row) by (card))'`), /"teh" is not a known word/);

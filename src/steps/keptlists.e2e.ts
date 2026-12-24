@@ -1,7 +1,7 @@
 // Several things kept together under one name: what one save keeps (`save every Row as "rows"`), a group in
 // parentheses, a list kept whole. A loop goes through them as the things they are, a thing is in the name
-// where it is one of them or in one, and a name saved again with one thing is that one alone. On a page and on
-// a live session alike; in a test, what a flow or a custom step is handed, and things kept in another tab too.
+// where it is one of them or in one, and a name saved again with one thing is that one alone. Several that a
+// `get` or a given line names are each itself, and `them`. On a page and on a live session alike; in a test, what a flow or a custom step is handed, and things kept in another tab too.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -15,6 +15,9 @@ import { runSentence } from './run.ts';
 const row = (name: string) =>
   `<tr aria-label="${name}"><td>${name}</td><td><button onclick="this.dataset.n = 1 + Number(this.dataset.n ?? 0)">Pick</button></td></tr>`;
 const PAGE = `<main><table aria-label="People"><tbody>${['Ada', 'Bob', 'Cy', 'Di'].map(row).join('')}</tbody></table><a href="#help">Help</a></main>`;
+
+/** Two rows, each kept by itself. */
+const BOB_CY = 'save the "Bob" Row as "bob"; save the "Cy" Row as "cy"';
 
 /** What keeps the things, the line over them, and how often each Pick is pressed by it. */
 const LINES: [keeps: string, line: string, pressed: string][] = [
@@ -74,6 +77,34 @@ const LINES: [keeps: string, line: string, pressed: string][] = [
   ],
   ['for every Row, save it as "row"', 'click every "Pick" Button in {{row}}', '0001'],
   ['save every Row as "row"; save the "Bob" Row as "row"', 'for every Button in {{row}}, click it', '0100'],
+  // Kept ones that a `get` names, one or several, are what it is and what they are after it, not what was before.
+  ...(
+    [
+      ['{{bob}}', '0100'],
+      ['{{bob}} and {{cy}}', '0110'],
+      ['{{bob}} or {{cy}}', '0100'],
+      ['any of ({{bob}} and {{cy}})', '0100'],
+      ['all of ({{bob}} and {{cy}})', '0110'],
+      ['{{bob}} and the "Cy" Row', '0110'],
+      ['the "Cy" Row and {{bob}}', '0110'],
+      [`'Row: {{bob}}' and the "Cy" Row`, '0110'],
+      ['it and {{cy}}', '1010'],
+      ['{{bob}} and "a word"', '0100'],
+      // What is read off them is a value, which leaves the thing before.
+      ['"{{bob}}" and "{{cy}}"', '1000'],
+    ] as const
+  ).map(([what, pressed]): [string, string, string] => [
+    BOB_CY,
+    `get the "Ada" Row, then get ${what}, then click every "Pick" Button in them`,
+    pressed,
+  ]),
+  [
+    BOB_CY,
+    'get {{bob}} and {{cy}} as "both", then for all of {{both}}, click the "Pick" Button in it',
+    '0110',
+  ],
+  [`${BOB_CY}; given "both" is ({{bob}} and {{cy}})`, 'click every "Pick" Button in {{both}}', '0110'],
+  [`${BOB_CY}; given "both" is ({{bob}} and the "Di" Row)`, 'click every "Pick" Button in {{both}}', '0101'],
 ];
 
 const HOLDS: [keeps: string, line: string, no: string][] = [
@@ -87,6 +118,14 @@ const HOLDS: [keeps: string, line: string, no: string][] = [
     'it holds for 0 of 1',
   ],
   ['save the "Cy" Row and the "Ada" Row as "two"', 'click the "Pick" Button in {{two}}', '2 elements match'],
+  // A check asks each of those a `get` or a given line named.
+  [BOB_CY, 'get the "Ada" Row, then get {{bob}} and {{cy}}, then ensure they contain "Pick"', ''],
+  [
+    BOB_CY,
+    'get the "Ada" Row, then get {{bob}} and {{cy}}, then ensure they contain "Bob"',
+    'it shows "Cy Pick"',
+  ],
+  [`${BOB_CY}; given "both" is ({{bob}} and {{cy}})`, 'ensure {{both}} contain "Bob"', 'it holds for 1 of 2'],
   // One of them that is not there is never left out unsaid.
   ['', 'save (the "Ada" Row and the "Nobody" Row) as "two"', 'no Row "Nobody" was found'],
   ['', 'log (the "Ada" Row and the "Nobody" Row)', 'no Row "Nobody" was found'],
@@ -119,13 +158,22 @@ test('things kept together are gone through, and are a place', async (t) => {
     for (const [keeps, line, no] of HOLDS)
       await withScope('test', `${where}: ${line}`, async () => {
         await page.setContent(PAGE);
-        if (keeps) await run(keeps);
+        for (const l of keeps.split('; ').filter(Boolean)) await run(l);
         const said = await run(line).then(
           () => '',
           (e: Error) => e.message,
         );
         assert.ok(no ? said.includes(no) : !said, `${where}: ${line}: ${said || 'it ran'}`);
       });
+    await withScope('test', where, async () => {
+      await page.setContent(PAGE);
+      for (const l of BOB_CY.split('; ')) await run(l);
+      await page.getByRole('row', { name: 'Bob' }).evaluate((tr) => tr.remove());
+      // Of one or another it is the one that is there.
+      await run('get {{bob}} or {{cy}}, then click the "Pick" Button in it');
+      assert.equal(await pressed(), '010', where);
+      await assert.rejects(run('get {{bob}} or the "Bob" Row'), /none of them was found/, where);
+    });
     await withScope('test', where, async () => {
       await page.setContent(PAGE);
       await run('save every Row as "rows"');
@@ -161,6 +209,12 @@ test('handed on', async ({ page }) => {
   expect(await picked(page)).toBe('3742');
   await pb('run "Pick" passing "rows" set to every Row');
   expect(await picked(page)).toBe('4853');
+  // Kept by names of their own, they are handed on as the things they are too.
+  await pb('save the "Bob" Row as "bob", then save the "Di" Row as "di"');
+  expect(await pb(\`'(pick in (({{bob}} and {{di}})))'\`)).toBe('the "Bob" Row, the "Di" Row');
+  await pb('run "Pick" passing "rows" set to ({{bob}} and {{di}})');
+  // Bob's is pressed 11 times by now.
+  expect(await picked(page)).toBe('41156');
   await expect(pb('run "Pick" passing "rows" set to (the "Ada" Row and the "Help" Link)', { timeout: 300 })).rejects.toThrow(
     /the rows of "Pick" is a Row, and this is the "Help" Link/,
   );

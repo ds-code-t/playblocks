@@ -1200,7 +1200,7 @@
   /** The info icons: the help text from the schema, shown in the status line. */
 
   /** The plan of a line as the grammar in force at a block reads it. */
-  const planOf = (block, sentence) => call('parse', { sentence, ...window.pbProfiles?.under?.(block) });
+  const planOf = async (at, sentence) => call('parse', { sentence, ...(await window.pbProfiles?.under(at)) });
 
   // ---- the add-step picker: +, / and Enter open one searchable list ----
   // Type a sentence (read live by the grammar), or pick a phrase, a project function, a flow,
@@ -1208,7 +1208,7 @@
   // the row it was added from; a new step after the selected block.
   async function pickerEntries(at) {
     // A step under a named profile may be of any form that profile has.
-    const { profile = 'default' } = window.pbProfiles?.under?.(at) ?? {};
+    const { profile = 'default' } = (await window.pbProfiles?.under(at)) ?? {};
     const phrases =
       profile === 'default'
         ? (window.pbSchema?.phrases ?? [])
@@ -1357,7 +1357,7 @@
         ? 'Add to this step, or a step after it'
         : 'Add a step';
     // Where the new one is to stand: after a step, or in one.
-    const at = pickerTarget.after ?? pickerTarget.phrase ?? null;
+    const at = pickerTarget.phrase ?? { after: pickerTarget.after };
     const entries = [...(target?.adds ?? []), ...(await pickerEntries(at))];
     let parsed = null;
     let sel = 0;
@@ -1423,7 +1423,7 @@
           // Where the grammar in force at the step stops, when that is a word it does not know.
           const [stop] = await call('sentence.read', {
             lines: [text],
-            ...window.pbProfiles?.under?.(at),
+            ...(await window.pbProfiles?.under(at)),
           }).catch(() => []);
           if (q.value.trim() === text) {
             unknown = stop?.unknown;
@@ -1531,7 +1531,7 @@
     const place = (x) => placeBlock(x, t.after);
     let b;
     if (!e.block && e.sentence && !e.text)
-      b = await window.pbSentence.lineFromText(ws, e.sentence, place, undefined, t.after);
+      b = await window.pbSentence.lineFromText(ws, e.sentence, place, undefined, { after: t.after });
     else
       window.pbSentence.asOne(() => {
         b = ws.newBlock(e.block || 'pb_step');
@@ -1565,13 +1565,9 @@
     let sel = Blockly.getSelected?.();
     while (sel?.outputConnection) sel = sel.getParent();
     const after = sel && sel.workspace === ws ? sel : null;
-    const b = await window.pbSentence.lineFromText(
-      ws,
-      sentence,
-      (x) => placeBlock(x, after),
-      undefined,
+    const b = await window.pbSentence.lineFromText(ws, sentence, (x) => placeBlock(x, after), undefined, {
       after,
-    );
+    });
     b.select?.();
     return b;
   }
@@ -1655,7 +1651,7 @@
    */
   async function chooseProfileFor(b) {
     const list = ((await call('profile.list', {})) ?? []).map((x) => x.name).filter((n) => n !== 'default');
-    const inForce = window.pbProfiles?.profileAt(b) ?? 'default';
+    const inForce = (await window.pbProfiles?.profileAt(b)) ?? 'default';
     const r = b.getSvgRoot().getBoundingClientRect();
     const at = { preventDefault() {}, clientX: r.left + 20, clientY: r.bottom + 4 };
     window.pbInline.menu(at, [
@@ -2410,7 +2406,7 @@
   /** The block's own resolved view as a standalone profile: the profile in force at the block, and
    *  every setting it holds or inherits from its parents (not PlayBlocks' defaults), each with where it came from. */
   async function exportBlockView(block) {
-    const name = window.pbProfiles?.profileAt?.(block) ?? 'default';
+    const name = (await window.pbProfiles?.profileAt(block)) ?? 'default';
     let host = $('#profile-ask');
     if (!host) {
       host = document.createElement('div');
@@ -2836,7 +2832,10 @@
       S.asOne(() => swap(S.whole(make)));
       return;
     }
-    const [r] = await call('sentence.read', { lines: [m.sentence], ...window.pbProfiles?.under?.(b) });
+    const [r] = await call('sentence.read', {
+      lines: [m.sentence],
+      ...(await window.pbProfiles?.under(b)),
+    });
     if (!r.ok) {
       status(`Stays text: ${r.message}`, true);
       return;
@@ -3425,7 +3424,7 @@
           // The steps are replaced by a run of the new flow, in one step to undo.
           const [read] = await call('sentence.read', {
             lines: [r.run],
-            ...window.pbProfiles?.under?.(first),
+            ...(await window.pbProfiles?.under(first)),
           });
           window.pbSentence.asOne(() => {
             const prev = first.previousConnection?.targetConnection;
@@ -4879,7 +4878,11 @@
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.refresh().catch(() => {}), 600);
     },
-    async refresh() {
+    turn: 0,
+    refresh() {
+      return (this.latest = this.ask(++this.turn));
+    },
+    async ask(turn) {
       const groups = new Map();
       for (const x of logView.stepBlocks()) {
         const k = x.test ?? '';
@@ -4888,7 +4891,15 @@
       }
       for (const blocks of groups.values()) {
         const sentences = blocks.map((b) => logView.sentenceOf(b) ?? '');
-        const list = await call('hints', { sentences, ...standing(blocks), off: [...hintStore.off] });
+        const profiles = await Promise.all(blocks.map((b) => window.pbProfiles?.profileAt(b) ?? 'default'));
+        const list = await call('hints', {
+          sentences,
+          ...standing(blocks),
+          ...(profiles.some((p) => p !== 'default') ? { profiles } : {}),
+          off: [...hintStore.off],
+        });
+        // Asked again meanwhile: the later answer is of the blocks as they stand by now.
+        if (turn !== this.turn) return this.latest;
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
             (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),

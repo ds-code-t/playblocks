@@ -629,12 +629,21 @@ ${lines.map((l) => `    await pb(${JSON.stringify(l)});`).join('\n')}
       "import { define } from 'playblocks';\n\nexport default define('state', 'lit', { about: 'It is on.', meaning: { shows: '.lit' } });\n",
     // Read under its own profile, which alone knows the word.
     'profiles/Shop/ask.ts': step('ask whether it is on', 'ensure the "Lamp" Button is lit'),
+    // A helper beside them, whatever its ending.
+    'profiles/Shop/help.mts': `import { pb } from 'playblocks';\nexport const lamp = () => pb('click the lit Button');\n`,
     'a.spec.ts': `import { pb, test } from 'playblocks';
+const SHOP = { profile: 'Shop', timeout: 100 };
 test('t', async () => {
   await pb("'(pay (3))'");
   await pb('ensure {{paid}} is 3');
+  await pb('ensure the "Lamp" Button is lit', { profile: 'Shop' });
+  await pb('ensure the 1st Button is lit', SHOP);
 });
 `,
+    'profiles/Shop/if.ts': step('ask it as a claim').replace(
+      'async () => {',
+      `async () => {\n    if (await pb.test('the "Lamp" Button is lit')) await pb('log "lit"');`,
+    ),
   };
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -656,10 +665,46 @@ test('t', async () => {
     return u.uses.map((x) => `${x.file}:${x.line}`);
   };
   assert.deepEqual(await uses('project/custom-step/pay (n: number)'), [
-    'a.spec.ts:3',
+    'a.spec.ts:4',
     'profiles/default/twice.ts:5',
   ]);
-  assert.deepEqual(await uses('project/Shop/state/lit'), ['profiles/Shop/ask.ts:5']);
+  // Under the profile a line has for itself, and as the claim it is where the code only asks.
+  assert.deepEqual(await uses('project/Shop/state/lit'), [
+    'a.spec.ts:6',
+    'a.spec.ts:7',
+    'profiles/Shop/ask.ts:5',
+    'profiles/Shop/help.mts:2',
+    'profiles/Shop/if.ts:5',
+  ]);
+});
+
+test('a given or a whenever line with nothing under it loses the profile it is given, and the check says so', async (t) => {
+  const cwd = tempDir(t, 'pb-lost-');
+  mkdirSync(join(cwd, 'profiles/Shop'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles/Shop/profile.ts'),
+    "import { profile } from 'playblocks';\n\nexport default profile({});\n",
+  );
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    `import { pb, test } from 'playblocks';
+test('t', async () => {
+  await pb('given "x" is the 1st Row', { profile: 'Shop' });
+  await pb('given "x" is the 1st Row', { profile: 'Shop' }, async () => pb('click {{x}}'));
+  await pb('given "x" is the 1st Row. click {{x}}', { profile: 'Shop' });
+  await pb('whenever a step ends, log "over"', { profile: 'Shop' });
+  await pb('click {{x}}', { profile: 'Shop' });
+});
+`,
+  );
+  const items = (await main(['check'], { out: () => {}, cwd, env: {} })).items as CheckProblem[];
+  assert.deepEqual(
+    items.filter((p) => /holds no settings/.test(p.problem)).map((p) => [p.line, p.problem]),
+    [
+      [3, 'a given line with no steps under it holds no settings: given "x" is the 1st Row'],
+      [6, 'a whenever line with no steps under it holds no settings: whenever a step ends, log "over"'],
+    ],
+  );
 });
 
 test('check names what the settings of a profile say that there is none of', async (t) => {

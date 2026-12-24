@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 
@@ -234,4 +235,26 @@ test('the hints of a long test take no longer for each step than those of a shor
   );
   // Some 0.5 s on two slow cores; asked of the whole grammar for each pair of steps, over half a minute.
   assert.ok(ms < 10_000, `${Math.round(ms)} ms`);
+});
+
+test('each step is read with the words of the profile it is under', async (t) => {
+  const cwd = tempDir(t, 'pb-hints-');
+  defineIn(cwd, 'state', 'archived', { about: 'Moved.', meaning: { shows: '.archived' } }, 'Shop');
+  const unread = async (...more: string[]) => {
+    const lines = Array(3).fill('ensure the 1st Row is archived');
+    const e = await main(['hints', ...lines, '--off', 'unused-name', ...more], {
+      out: () => {},
+      cwd,
+      env: {},
+    });
+    return (e.items as { id: string; step: number; message: string }[]).map((h) => [h.id, h.step, h.message]);
+  };
+  const why = 'This step does not read, so nothing else can be checked: ';
+  const word = `${why}cannot read "ensure the 1st Row is archived": "archived" is not a known word`;
+  assert.deepEqual(await unread('--profiles', '["Shop", null, "Nope"]'), [
+    ['does-not-read', 1, word],
+    ['does-not-read', 2, `${why}no profile "Nope"`],
+  ]);
+  assert.deepEqual(await unread('--profile', 'Shop'), []);
+  assert.equal((await unread()).length, 3);
 });

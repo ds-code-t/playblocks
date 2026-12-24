@@ -16,7 +16,7 @@ import { editDistance } from '../registry/index.ts';
 import { hasReference, opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, type Problem, type Tabled, tabled, wordProblems } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
-import { customProblem, type CustomStep, listedThere } from './customstep.ts';
+import { customProblem, type CustomStep, listedThere, slotInQuotes } from './customstep.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
 import { customStepAt, type CustomWritten, piecesWritten, quotedEnd, sealedAmong } from './quoted.ts';
 import { idleTime } from './times.ts';
@@ -294,14 +294,6 @@ export function plainFill(engine: Engine, written: CustomWritten, k: number): bo
   if (!PLAIN.test(said)) return false;
   const first = compiled.lexicon.get(/^\S+/.exec(said)![0]);
   return !first || !thingStarts.has(first.term);
-}
-
-/** The line with what fills a slot of a custom step in quotes, where it is words alone: they may be a value. */
-function slotInQuotes(text: string, { at, end }: { at: number; end: number }): string[] {
-  const said = text.slice(at + 1, end - 1).trim();
-  return /\p{L}/u.test(said) && !/["'{}()[\]]/.test(said)
-    ? [`${text.slice(0, at)}(${plainOf(said)})${text.slice(end)}`]
-    : [];
 }
 
 /** A line cut into its words, a joiner not yet read with what follows it. */

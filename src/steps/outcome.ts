@@ -66,7 +66,14 @@ export function outcome(of = currentTestInfo()): Outcome {
 // A named step's final record goes into the run record (small values only), so the Workbench can
 // suggest its fields with a sample from a past run.
 onStepRecord((name, record) => {
-  const small = JSON.stringify(record, (_k, v) => (typeof v === 'string' ? toldShort(v, 300) : v));
+  const short = (r: unknown) => JSON.stringify(r, (_k, v) => (typeof v === 'string' ? toldShort(v, 300) : v));
+  let small: string | undefined;
+  try {
+    small = short(record);
+  } catch {
+    // What JSON refuses (it holds itself) is told in words.
+    small = short(maskValue(record));
+  }
   if (small && small.length <= 20_000)
     recordEvent({ type: 'step-record', name, record: maskValue(JSON.parse(small)) });
 });

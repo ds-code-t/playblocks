@@ -43,6 +43,7 @@ export {
   slotOf,
   stateByVariant,
   stateShows,
+  isStateTold,
   tellsState,
   typesTelling,
   type Variants,

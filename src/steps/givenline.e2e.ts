@@ -43,8 +43,8 @@ test('anything', async () => {
 });
 `,
   });
-  await runTests(dir, {});
-  assert.ok(true);
+  const { failures, passed } = await runTests(dir, {});
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 3 });
 });
 
 const ROWS =

@@ -109,6 +109,12 @@ interface Around {
   flow?: string;
 }
 
+/** The named profile each step is under, none for one under none, and what reads something as its steps are read. */
+interface Under {
+  names: (string | undefined)[];
+  read(name: string, fn: () => void): void;
+}
+
 const rules = new Map<string, HintRule>();
 
 /** Add a hint rule (later ones: other syntax, steps, configurations). */
@@ -141,7 +147,7 @@ function linesSettingThere(steps: PlacedStep[], engine: Engine, root: string): L
 /**
  * The hints for a list of steps in order (one test, flow or block body), read with a project's grammar;
  * `nested` says how many steps are nested under each, and `around` where each stands, where the caller knows;
- * `root` is the project's folder.
+ * `root` is the project's folder, and `under` says the named profile each is under, whose words it is read with.
  */
 export function hintsFor(
   sentences: string[],
@@ -150,6 +156,7 @@ export function hintsFor(
   nested: number[] = [],
   around: Around = {},
   root = process.cwd(),
+  under?: Under,
 ): Hint[] {
   const placed = (around.steps ?? sentences.map(() => ({}))).map((s, i) => ({
     sentence: around.at ? '' : (sentences[i] ?? ''),
@@ -169,23 +176,50 @@ export function hintsFor(
       ? {}
       : { held: l.pinned === 'run' ? 'the project or the run' : block(l.pinned) }),
   }));
-  const steps: StepInfo[] = sentences.map((sentence, i) => {
-    const mine = settings.filter((l) => l.step === (around.at?.[i] ?? i));
-    const step = { engine, sentence, nested: nested[i], settings: mine };
-    try {
-      return { ...step, actions: parseSentence(sentence, engine).actions };
-    } catch (e) {
-      return { ...step, actions: [], error: (e as Error).message };
+  /** Do something for the steps of each profile, under it, with its grammar; `none` for those of one there is none of. */
+  const byProfile = (go: (i: number, engine: Engine) => void, none = (_i: number, _e: Error) => {}): void => {
+    for (const own of new Set(sentences.map((_, i) => under?.names[i]))) {
+      const its = sentences.flatMap((_, i) => (under?.names[i] === own ? [i] : []));
+      if (own === undefined) for (const i of its) go(i, engine);
+      else
+        try {
+          under!.read(own, () => {
+            const words = stepEngine(root);
+            for (const i of its) go(i, words);
+          });
+        } catch (e) {
+          for (const i of its) none(i, e as Error);
+        }
     }
+  };
+  const steps: StepInfo[] = [];
+  const told = (i: number, engine: Engine) => ({
+    engine,
+    sentence: sentences[i]!,
+    nested: nested[i],
+    settings: settings.filter((l) => l.step === (around.at?.[i] ?? i)),
   });
+  byProfile(
+    (i, words) => {
+      const step = told(i, words);
+      try {
+        steps[i] = { ...step, actions: parseSentence(step.sentence, words).actions };
+      } catch (e) {
+        steps[i] = { ...step, actions: [], error: (e as Error).message };
+      }
+    },
+    (i, { message }) => {
+      steps[i] = { ...told(i, engine), actions: [], error: message };
+    },
+  );
   const out: Hint[] = [];
-  for (const r of rules.values()) {
-    if (off.includes(r.id)) continue;
-    steps.forEach((_, i) => {
-      const h = asked(r, steps, i);
+  const hint = (i: number): void => {
+    for (const r of rules.values()) {
+      const h = off.includes(r.id) ? undefined : asked(r, steps, i);
       if (h) out.push({ id: r.id, step: i, ...h });
-    });
-  }
+    }
+  };
+  byProfile(hint, hint);
   return out.sort((a, b) => a.step - b.step);
 }
 

@@ -60,6 +60,16 @@ function needUser(name: string): HeldDefinition {
   });
 }
 
+/**
+ * The group a user acts in that a line with a profile of its own names: the one the line is in, or, for a user that
+ * only its profile has, the line itself, since nobody after it knows that user.
+ */
+export function groupOf(name: string, line: Scope, around: Scope): Scope {
+  if (name === SELF) return around;
+  const known = runInScope(around, () => usersInForce().some(({ key }) => key === name));
+  return known ? around : line;
+}
+
 /** A line names who acts: the steps of its group act as that user from here on. */
 export function actAs(name: string, group: Scope): void {
   if (name !== SELF) needUser(name);

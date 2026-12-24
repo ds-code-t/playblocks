@@ -4,6 +4,7 @@ import { PbError } from '../registry/index.ts';
 import { currentScope, withScope } from './context.ts';
 import { NamedElement, thingKept } from './element.ts';
 import { lookUpAlong, mapHolding } from './lookup.ts';
+import { ValueMap } from './map.ts';
 import { type PathPart, pathHead, selectPath } from './path.ts';
 import type { Scope } from './scope.ts';
 import { copyKept } from './written.ts';
@@ -27,8 +28,8 @@ export function namedElement(
   layers?: readonly string[],
 ): NamedElement | undefined {
   const { found, rest: path } = lookUpAlong(name, from, { layers });
-  let v = found?.value;
   const [at] = path;
+  let v = gives(found?.value, at);
   if (typeof at === 'number') {
     const saved = found?.entries ?? [];
     const all = saved.length > 1 || !Array.isArray(v) ? saved : v;
@@ -38,6 +39,11 @@ export function namedElement(
   v = within(v, path);
   return v instanceof NamedElement ? v : undefined;
 }
+/** What a name on its own reads, or by a place in it: of what ran under it, what that gave. */
+const gives = (value: unknown, part: PathPart | undefined): unknown =>
+  value instanceof ValueMap && typeof part !== 'string' && value.has('$RETURN')
+    ? value.read('$RETURN')
+    : value;
 /** What stands at a path in a map or a list, and nothing where that leads into a kept thing, whose parts are values. */
 function within(value: unknown, path: readonly PathPart[]): unknown {
   let v = value;
@@ -56,7 +62,7 @@ export function keptTogether(
   layers?: readonly string[],
 ): { values: unknown[]; from: number } | undefined {
   const { found, rest: path } = lookUpAlong(name, scope, { layers });
-  const value = within(found?.value, path);
+  const value = within(gives(found?.value, path[0]), path);
   if (Array.isArray(value)) return { values: value, from: 0 };
   const from = path.length ? undefined : found?.together;
   return from === undefined ? undefined : { values: found!.entries!.slice(from), from };

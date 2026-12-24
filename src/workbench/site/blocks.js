@@ -2256,9 +2256,22 @@ window.pbBlocks = (() => {
       }
       const d = getData(b);
       // A step's given lines go back as their own lines just above it.
-      out.push(...(window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop) : [toModel(b)]));
+      const lines = window.pbFused ? window.pbFused.unfold(toModel(b), d.fusedTop) : [toModel(b)];
+      if (saysWhich && lines.length) lines.at(-1).canvas = b.id;
+      out.push(...lines);
     }
     return out;
+  }
+  /** Whether the models made now say which block each is of. */
+  let saysWhich = false;
+  /** What makes models of the blocks, each with the id of its block (`canvas`), for what is asked of them. */
+  function withIds(make) {
+    saysWhich = true;
+    try {
+      return make();
+    } finally {
+      saysWhich = false;
+    }
   }
 
   /** Blockly block -> model block (recursively). */
@@ -2829,6 +2842,7 @@ window.pbBlocks = (() => {
     watchRoot,
     fromModel,
     save,
+    withIds,
     toModel,
     getData,
     setData,

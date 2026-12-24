@@ -56,6 +56,8 @@ export interface FlowCall {
   ownSettings?: boolean;
   /** Told of the scope its steps run in before they do: what the step that runs it says of it (internal). */
   begins?: (scope: Scope) => void;
+  /** What the run gives of what its function gives back, and is told under its key: the element a short reference stands for (internal). */
+  gives?: (value: unknown) => Promise<unknown>;
 }
 
 /**
@@ -196,7 +198,8 @@ export function flow<R>(
       for (const [k, v] of Object.entries(values)) scope.set(k, v);
       for (const h of flowHooks) await h(scope, opts);
       try {
-        return await fn(values);
+        const out = await fn(values);
+        return call.gives ? ((await call.gives(out)) as R) : out;
       } catch (e) {
         for (const h of flowFailHooks) h(name, opts, e);
         throw e;

@@ -115,6 +115,19 @@ test('defs.add refuses code with a step that does not read, and a slot its code 
     await wrong('press (what: Button)', 'async ({ row }, { page }) => page.title()'),
     /its code takes "row", which is no slot of it \(its slots: what\)/,
   );
+  // What a comment or a text among the names says is none of them.
+  for (const [names, odd] of [
+    ['what /* first, second */', undefined],
+    ['what, // the row, as given\n', undefined],
+    [`what = 'a, b'`, undefined],
+    ['what = `a, ${"b"}`', undefined],
+    ['what /* first, second */, row', 'row'],
+    [`what = 'a, b', row`, 'row'],
+  ] as const) {
+    const { ok, err } = await give('press (what: Button)', `async ({ ${names} }) => {}`);
+    assert.equal(ok, !odd, names);
+    if (odd) assert.match(String(err?.msg), /its code takes "row", which is no slot/, names);
+  }
   // A line put together as it runs, and one a reference fills, are read then.
   const code =
     'async ({ what }) => { await pb(`click the "${what}" Button`); await pb(\'{{x}}\', { dynamic: true }); }';

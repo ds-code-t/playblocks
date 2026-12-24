@@ -688,10 +688,11 @@ window.pbSentence = (() => {
     cut && cut.open && cut.segs.length === 1 && cut.segs[0].t === 'text' ? colourOf(cut.segs[0].v) : null;
 
   /**
-   * Lines read by the grammar under the profile of the block they belong to, so the types of that
-   * profile's folder (and their accepts) count, as they do when the lines run.
+   * Lines read by the grammar under the profile of the block they belong to, or are to stand after (`{ after }`),
+   * so the types of that profile's folder (and their accepts) count, as they do when the lines run.
    */
-  const readLines = (lines, block) => call('sentence.read', { lines, ...window.pbProfiles?.under?.(block) });
+  const readLines = async (lines, at) =>
+    call('sentence.read', { lines, ...(await window.pbProfiles?.under(at)) });
   /**
    * A value that is one true-or-false reference (`{{true}}`, `"{{false}}"`) is a switch: whether it
    * is on and the other one as written, from the reference reader (`pbPills.switchOf`).
@@ -2311,7 +2312,7 @@ window.pbSentence = (() => {
     const text = line.sentence_();
     const value = block.value_();
     const at = startOf(block);
-    const profile = window.pbProfiles?.profileAt?.(block);
+    const profile = await window.pbProfiles?.profileAt(block);
     const put = async (written) =>
       relayLine(line, text.slice(0, at) + written + text.slice(at + value.length));
     let got;
@@ -2503,7 +2504,7 @@ window.pbSentence = (() => {
   /**
    * Make a line block from a sentence (the add-step picker, the scratch area, the gallery), with the data
    * it carries; `place` puts it where it belongs, in the same step to undo, and it is read as a line there is:
-   * by, or in, the block `at`.
+   * in the place of the block `at`, or behind one (`{ after }`).
    */
   async function lineFromText(ws, text, place, d = { sentence: '' }, at = undefined) {
     const [r] = await readLines([text], at);

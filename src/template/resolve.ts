@@ -678,7 +678,8 @@ function inWords(v: unknown, told: (x: unknown) => unknown): string | undefined 
 /**
  * The same for a value a test holds. Its names are the test's or the app's, and may be secrets as its texts
  * are (`{ [card]: 1 }`), and so may its numbers (`{{$mask(48151623)}}`): each a whole one. A value JSON does
- * not write is told in words.
+ * not write is told in words, one that says itself how JSON has it (what Playwright gives) as it says, and one
+ * that holds itself once.
  */
 export function maskValue<T>(value: T): T {
   // A reply read from a secret holds hundreds: a text that is one as a whole is told by asking once.
@@ -686,14 +687,28 @@ export function maskValue<T>(value: T): T {
   const numbers = secretNumbers();
   const text = (t: string) => (whole.has(t) ? MASK : maskText(t));
   const name = askedOnce(text);
-  const walk = (v: unknown): unknown => {
-    if (numbers.has(typeof v === 'bigint' ? Number(v) : v)) return MASK;
+  const inText = (v: unknown): string | undefined => {
+    const words = inWords(v, walk);
+    return words === undefined ? undefined : text(words);
+  };
+  const within = (v: object): unknown => {
     if (Array.isArray(v)) return v.map(walk);
     if (v instanceof Kept) return walk(toldFor(v));
-    const words = inWords(v, walk);
-    if (words !== undefined) return text(words);
-    if (v && typeof v === 'object') return mapTold(v, name, walk);
-    return typeof v === 'string' ? text(v) : v;
+    const words = inText(v);
+    if (words !== undefined) return words;
+    const { toJSON } = v as { toJSON?: unknown };
+    return typeof toJSON === 'function' ? walk(toJSON.call(v, '')) : mapTold(v, name, walk);
+  };
+  const told = new Map<object, unknown>();
+  const walk = (v: unknown): unknown => {
+    if (numbers.has(typeof v === 'bigint' ? Number(v) : v)) return MASK;
+    if (typeof v === 'string') return text(v);
+    if (!v || typeof v !== 'object') return inText(v) ?? v;
+    if (!told.has(v)) {
+      told.set(v, '[Circular]');
+      told.set(v, within(v));
+    }
+    return told.get(v);
   };
   return walk(value) as T;
 }
@@ -1261,14 +1276,13 @@ const isPlain = (v: object): boolean => {
 };
 
 /** True when a value holds a template somewhere (a string with a reference, or a value written with its type). */
-function holdsTemplate(v: unknown, depth = 0): boolean {
-  if (depth > 64) return false;
+function holdsTemplate(v: unknown, seen = new Set<object>()): boolean {
   if (typeof v === 'string') return v.includes('{{') && hasRefsSafe(v);
-  if (Array.isArray(v)) return v.some((x) => holdsTemplate(x, depth + 1));
+  if (!v || typeof v !== 'object' || seen.has(v)) return false;
   if (isWrittenValue(v)) return true;
-  if (v && typeof v === 'object' && isPlain(v))
-    return Object.values(v).some((x) => holdsTemplate(x, depth + 1));
-  return false;
+  if (!Array.isArray(v) && !isPlain(v)) return false;
+  seen.add(v);
+  return Object.values(v).some((x) => holdsTemplate(x, seen));
 }
 
 function hasRefsSafe(v: string): boolean {
@@ -1331,7 +1345,7 @@ useParts(partsOf);
 function materialize(v: unknown, depth = 0): unknown {
   if (!v || typeof v !== 'object' || depth > 200) return v;
   const lazy = (v as Record<symbol, unknown>)[LAZY];
-  if (!lazy && !containsLazy(v, 0)) return v;
+  if (!lazy && !containsLazy(v)) return v;
   const made = Array.isArray(v)
     ? v.map((x) => materialize(x, depth + 1))
     : Object.fromEntries(
@@ -1340,10 +1354,13 @@ function materialize(v: unknown, depth = 0): unknown {
   return writtenAlike<unknown>(made, v);
 }
 
-function containsLazy(v: unknown, depth: number): boolean {
-  if (!v || typeof v !== 'object' || depth > 64) return false;
+/** Whether data holds what is worked out when it is read. A live object (a page, a locator) is no data, and is not looked through. */
+function containsLazy(v: unknown, seen = new Set<object>()): boolean {
+  if (!v || typeof v !== 'object' || seen.has(v)) return false;
   if ((v as Record<symbol, unknown>)[LAZY] || keyedOf(v)) return true;
-  return Object.values(v).some((x) => containsLazy(x, depth + 1));
+  seen.add(v);
+  if (!Array.isArray(v) && !isPlain(v)) return false;
+  return Object.values(v).some((x) => containsLazy(x, seen));
 }
 
 /** The root values the last query read, for the resolution trace. */

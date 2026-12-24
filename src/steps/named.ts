@@ -569,7 +569,8 @@ async function findKept<H, T>(
       const look = () => p.look(words(), { ...by?.from.state });
       return await (by ? by.asKept(look) : look());
     } catch (e) {
-      if (e instanceof PbError) return undefined;
+      // Asked for by its words, one whose type or state nothing in force defines is no thing that is not there.
+      if (e instanceof PbError && !(ref.via === 'query' && e.code === 'E_INPUT')) return undefined;
       throw e;
     }
   };

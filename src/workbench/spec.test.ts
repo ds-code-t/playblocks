@@ -8,7 +8,7 @@ import type { Inputs } from '../data/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
-import { stepLists, twiceNamed } from './spec.ts';
+import { profilesAt, stepLists, twiceNamed } from './spec.ts';
 import { packageNames } from './structures.ts';
 import { yaml } from '../data/index.ts';
 import { parseSentence, savePlaces } from '../steps/index.ts';
@@ -1697,4 +1697,50 @@ test('two things of one name in one place are told; one in a place of its own is
   assert.equal(twiceNamed(`const a = await pb('x');\nconst b = 1;\nconst a = await pb('x');`), 'a');
   assert.equal(twiceNamed(`const a = 1;\nif (x) {\n  const a = 2;\n}`), undefined);
   assert.equal(twiceNamed(`const = `), undefined);
+});
+
+test('the profile at each block of a file, whichever way the file switches it on', () => {
+  const at = (body: string) => {
+    const model = parseSpec(`import { flow, pb, profile, test } from 'playblocks';\n\n${body}\n`);
+    const said = profilesAt(model);
+    const out: string[] = [];
+    const go = (all: Block[], depth: string): void => {
+      for (const b of all) {
+        const { own = '-', behind = '-' } = said.get(b)!;
+        out.push(`${depth}${'sentence' in b ? b.sentence : b.kind}: ${own} ${behind}`);
+        if ('body' in b && Array.isArray(b.body)) go(b.body, `${depth}  `);
+      }
+    };
+    go(model.blocks, '');
+    return out;
+  };
+  assert.deepEqual(
+    at(`profile('Site');
+
+test('t', async () => {
+  await pb('one');
+  profile('Shop');
+  await pb('two', { profile: 'Pega' });
+  await pb('three:', { profile: 'Pega' }, async () => {
+    await pb('four');
+    profile('Bank');
+  });
+});`),
+    [
+      'code: - -',
+      'code: - Site',
+      // What holds steps is under the one at the end of them.
+      'test: Shop Site',
+      '  one: Site Site',
+      '  code: Site Shop',
+      '  two: Pega Shop',
+      '  three:: Pega Shop',
+      '    four: Pega Pega',
+      '    code: Pega Bank',
+    ],
+  );
+  // Nothing of the asking is left in the blocks.
+  const shop = parseSpec(fixture);
+  profilesAt(shop);
+  assert.equal(emitSpec(shop), fixture);
 });

@@ -189,6 +189,7 @@ async function found(
           ? { begins: (scope: Scope) => setSettings(scope, { user: userActing() }) }
           : {}),
         context: a.passContext,
+        gives: handedBack,
       }),
     tells: true,
   });
@@ -257,7 +258,7 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   const passed = await passedBy(a, k, key);
   const go = async (): Promise<() => Promise<unknown>> => {
     const { go, tells } = await found(a, k, key, passed);
-    return tells ? go : () => underKey(a, key, go);
+    return tells ? go : () => underKey(a, key, async () => handedBack(await go()));
   };
   // What goes on past this line reads the context it is passed as it stands here.
   const here = a.passContext ? asItStands : currentScope;
@@ -266,7 +267,7 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     return undefined;
   }
   const runs = await go();
-  if (!a.background) return handedBack(await runs());
+  if (!a.background) return runs();
   runInScope(here(), () => inBackground(a.as ?? key, runs, { noKey: a.as === undefined }));
   return undefined;
 }

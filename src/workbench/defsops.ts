@@ -39,9 +39,12 @@ import {
   profileFolders,
   profileSettings,
   quietProblems,
+  readClaim,
+  readUnder,
   refusedUnder,
   removeDefinition,
   slotLost,
+  stepEngine,
   writeDefinition,
   withoutWrong,
   writtenDefinition,
@@ -509,15 +512,19 @@ async function linesUsing(ctx: OpContext, key: string, kind?: KindDef) {
   const out: { file: string; line: number; text: string }[] = [];
   for (const { file, profile } of stepsFiles(ctx.cwd))
     for (const c of stepCalls(readFileSync(join(ctx.cwd, file), 'utf8'))) {
-      const { sentence, line } = c;
+      const { sentence, line, how } = c;
       if (sentence === undefined || out.length >= MOST_LINES) continue;
       const under = c.profile ?? profile;
       let reading: unknown;
       try {
-        ({ reading } = await read<{ reading?: unknown }>(ctx, 'grammar.read', {
-          line: sentence,
-          ...(under === undefined ? {} : { profile: under }),
-        }));
+        // What `pb.test` asks is a claim, which reads as the check it is.
+        ({ reading } =
+          how === 'test'
+            ? readUnder(ctx.cwd, under, () => readClaim(sentence, stepEngine(ctx.cwd)))
+            : await read<{ reading?: unknown }>(ctx, 'grammar.read', {
+                line: sentence,
+                ...(under === undefined ? {} : { profile: under }),
+              }));
       } catch {
         continue;
       }

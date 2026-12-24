@@ -15,6 +15,7 @@ import {
 } from './outcome.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { inspect } from 'node:util';
 import {
   useTable,
   currentTestInfo as info,
@@ -76,7 +77,16 @@ import {
   useNameLists,
 } from '../snapshot/index.ts';
 import { type Account, counted, openSession, own } from '../own/index.ts';
-import { highest, later, type Level, mayRun, nearBy, PbError, reaches } from '../registry/index.ts';
+import {
+  highest,
+  keptShort,
+  later,
+  type Level,
+  mayRun,
+  nearBy,
+  PbError,
+  reaches,
+} from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   addSecret,
@@ -435,7 +445,7 @@ import {
   reuseFile,
   withLock,
 } from './session.ts';
-import { actAs, needActing, userActing } from './users.ts';
+import { actAs, groupOf, needActing, userActing } from './users.ts';
 import { withWorkedOut } from './workedout.ts';
 export type { StepMode };
 
@@ -1056,6 +1066,8 @@ interface RunCtx {
   caller: Scope;
   /** The line's own scope: what a save `to the step` goes into. */
   line?: Scope;
+  /** The line has a profile of its own. */
+  own?: boolean;
   /** The group a user it names acts in to its end, where that is not the caller's: a line that is asked leaves nobody acting. */
   asked?: Scope;
   /** What the line has said of who acts, one for all its places. */
@@ -1096,8 +1108,8 @@ interface RunCtx {
   kept?: { acted?: string };
   /** Keeps the app's window this phrase is done in, once it has found what it acts on there. */
   keeps?: (found: PageNode, app: App) => void;
-  /** The app the phrase in progress ends with (`… in the "Orders" App`), found once for it and for its hooks. */
-  itsApp?: { ref: AppRef; app: Promise<App> };
+  /** The app the phrase in progress ends with (`… in the "Orders" App`), found once for it and for its hooks, and what the phrase was on there. */
+  itsApp?: { ref: AppRef; app: Promise<App>; state?: DriverState };
   /** The steps nested under the line's colon, given what the phrase before them gave. */
   nested?: (value: unknown, gave?: Gave) => unknown;
   /** What the phrase before gave the next one as a value; undefined at the start of a line, or of a pass of its own. */
@@ -1172,6 +1184,18 @@ const gaveOn = (a: StepAction, value: unknown, ctx: RunCtx): Gave =>
   gaveBy(a, value, isCheck(a), () =>
     a.inApp ? undefined : itsThing(ctx, wordsAfter(a) ?? gaveHere(ctx)?.words, appFor(a, ctx)),
   );
+
+/** What an action gives a test's code: a short reference to the element it was on, on the page or in an app; none where it was on none. */
+async function actedOnNote(a: StepAction, ctx: RunCtx, thing: Gave['thing']): Promise<object | undefined> {
+  if (!actsOnElement(a) || !a.target) return undefined;
+  if (!runsInApp(a, ctx))
+    return ctx.prev && referenceTo({ element: actedOnWords(a), locator: String(ctx.prev) }, thing);
+  const own = a.inApp && ctx.itsApp?.ref === a.inApp ? ctx.itsApp : undefined;
+  const app = a.inApp ? await own?.app : appFor(a, ctx);
+  const state = a.inApp ? own?.state : app && placeIn(app, ctx);
+  const its = app && state && itsThing({ ...ctx, appAt: { app, state } }, wordsAfter(a), app);
+  return its && referenceTo({ element: actedOnWords(a), app: app!.name }, thing ?? its.thing);
+}
 
 /** A phrase standing for a thing alone, to find it by. */
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
@@ -1711,8 +1735,10 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 async function placeForActor(a: StepAction, ctx: RunCtx): Promise<void> {
   // The name is read as whoever acts before it.
   const { actor } = a;
-  if (actor) actAs(await withWorkedOut(actor, async () => text(actor)), ctx.asked ?? ctx.caller);
-  else needActing();
+  if (actor) {
+    const name = await withWorkedOut(actor, async () => text(actor));
+    actAs(name, ctx.asked ?? (ctx.own && ctx.line ? groupOf(name, ctx.line, ctx.caller) : ctx.caller));
+  } else needActing();
   if (a.actor || a.setting === 'user') ctx.says.user = true;
   focusCtx(ctx);
 }
@@ -2265,7 +2291,13 @@ function phraseText(a: StepAction): string {
 /** A phrase's value kept on its light record: small values only, elements as a short reference. */
 function lightValue(v: unknown): unknown {
   if (v === undefined) return undefined;
-  const t = JSON.stringify(v);
+  let t: string | undefined;
+  try {
+    t = JSON.stringify(v);
+  } catch {
+    // JSON has no way of writing it: it holds itself.
+    return keptShort(inspect(v, { depth: 1, breakLength: Number.POSITIVE_INFINITY }), 200);
+  }
   return t === undefined || t.length <= 200 ? v : { size: t.length };
 }
 
@@ -2556,8 +2588,7 @@ async function runPhraseCounted(
   const by = gestures.get(a)?.did.at(-1) ?? a;
   await itIsGiven(by, r, ctx);
   const gave = gaveOn(by, r, ctx);
-  if (r === undefined && actsOnElement(by) && by.target && ctx.prev && !runsInApp(by, ctx))
-    gave.value = r = referenceTo({ element: actedOnWords(by), locator: String(ctx.prev) }, gave.thing);
+  if (r === undefined) gave.value = r = await actedOnNote(by, ctx, gave.thing);
   if (!onlyPlaces(a)) giveTo(ctx.caller, (ctx.gave = gaveOr(gave, gaveHere(ctx))));
   const value = lightValue(r);
   recordEvent({
@@ -3048,11 +3079,6 @@ async function addWhenever(
   const here = data.scope;
   const above = pendingWhenever.get(here) ?? [];
   if (!then) {
-    if (opts.profile)
-      throw new PbError('E_INPUT', `a whenever line with no steps under it holds no settings: ${sentence}`, {
-        possibleCause:
-          'this may be because they are meant for the steps it watches: nest those under it, or set them on the block around it',
-      });
     refuseOutsideTest(
       `a whenever line with no steps under it (${sentence})`,
       "every test has it from the root profile's body, or from beforeEach; the lines of one hook, nested under it",
@@ -3926,8 +3952,13 @@ registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as Snapshot
 
 /** Read a line a definition or a value holds as a step of a test is read: its references filled, its secrets known. */
 async function readLine(line: string): Promise<Plan> {
+  // A line beside this one may have put a profile of its own in force at any wait.
+  profileHere();
   await codeReady(line);
-  const plan = await settling(() => readStep(line));
+  const plan = await settling(() => {
+    profileHere();
+    return readStep(line);
+  });
   if (plan.sentence !== line) await codeReady(plan.sentence);
   maskLine(line, plan);
   return plan;
@@ -4358,12 +4389,14 @@ async function runWhereItIs(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.onePage) onStartsPage(a, ctx.from ?? lineOf(ctx));
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
-    const { itsApp } = ctx;
-    const app = await (itsApp?.ref === a.inApp ? itsApp.app : findApp(ctx.ti, a.inApp, appOpts()));
+    const its = ctx.itsApp?.ref === a.inApp ? ctx.itsApp : undefined;
+    const app = await (its?.app ?? findApp(ctx.ti, a.inApp, appOpts()));
     const rest = await preResolve({ ...a, inApp: undefined }, ctx);
     if (ctx.decides) ctx.decides.last = { app };
     // One that names what it found is asked for it where it looked.
-    return runInApp(rest, app, ctx, a.nameAs ? placeIn(app, ctx) : {});
+    const state = a.nameAs ? placeIn(app, ctx) : {};
+    if (its) its.state = state;
+    return runInApp(rest, app, ctx, state);
   }
   if (a.word === 'in' && a.asStarted) {
     // What the line started in: the page or the app in focus, or what a colon above it scoped.
@@ -5152,6 +5185,28 @@ function readerOf(
     });
 }
 
+/** Why a line with no steps under it, which runs nothing itself, takes no profile of its own; undefined for one that runs something. */
+export function holdsNoSettings(actions: StepAction[], line: string): PbError | undefined {
+  const [a, more] = actions;
+  const [what, meant] = a?.define
+    ? ['given', 'the step that uses the name, which looks for the thing: give them to that step']
+    : a?.whenever
+      ? ['whenever', 'the steps it watches: nest those under it']
+      : [];
+  if (!what || more) return undefined;
+  return new PbError('E_INPUT', `a ${what} line with no steps under it holds no settings: ${line}`, {
+    possibleCause: `this may be because they are meant for ${meant}, or set them on the block around it`,
+  });
+}
+
+/** A line that is refused is a step that failed, in the report and the record as any other. */
+function refusedLine(sentence: string, e: unknown): Promise<never> {
+  maskUnread(sentence);
+  return step(maskText(sentence), () => {
+    throw e;
+  });
+}
+
 async function lineStep(
   sentence: string,
   opts: PbOptions,
@@ -5171,7 +5226,12 @@ async function lineStep(
   const hold = held ?? holdSettings();
   await hold.bodies();
   const reading = readerOf(sentence, opts, hold);
-  await reading(() => codeReady(sentence));
+  try {
+    await reading(() => codeReady(sentence));
+  } catch (e) {
+    // The profile it is given is none, or does not load.
+    return refusedLine(sentence, e);
+  }
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow anywhere in the project: load them when one is named.
@@ -5231,11 +5291,7 @@ async function lineStep(
     // A line that a reference fills says its words only once it is read.
     if (plan.sentence !== (written ?? sentence)) await reading(() => codeReady(plan.sentence));
   } catch (e) {
-    // A line that is refused is a step that failed, in the report and the record as any other.
-    maskUnread(sentence);
-    return step(maskText(sentence), () => {
-      throw e;
-    });
+    return refusedLine(sentence, e);
   }
   // Known before the line runs: Playwright's own reports, and the watch, show it without its secrets.
   reading(() => maskLine(sentence, plan));
@@ -5249,6 +5305,8 @@ async function lineStep(
       });
     });
   }
+  const lost = opts.profile === undefined || then ? undefined : holdsNoSettings(plan.actions, sentence);
+  if (lost) return refusedLine(sentence, lost);
   // A given line runs nothing, and the next ordinary step takes the waiting ones; with steps nested under
   // it, it is a step like any other, which gives them its name.
   if (!then && plan.actions.length === 1 && plan.actions[0].define)
@@ -5367,6 +5425,7 @@ async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine
             await canvasTextHere(ctx.page);
             myScope = data.scope;
             ctx.line = myScope;
+            ctx.own = !!opts.profile;
             if (opts.profile) await startProfile(data.scope, opts.profile);
             // Watchdog triggers on this step's time (running alongside).
             {
@@ -5488,7 +5547,7 @@ async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine
     // Every step keeps its record: status and error, reachable by key ({{name.$status}}), with a
     // kind code saying why.
     const kind = errorKind(e);
-    if (e && typeof e === 'object' && !('kind' in e)) Object.assign(e, { kind });
+    if (e && typeof e === 'object' && !('kind' in e) && Object.isExtensible(e)) Object.assign(e, { kind });
     const err = {
       message: (e as Error).message,
       ...(e instanceof PbError ? { code: e.code } : {}),
@@ -5626,21 +5685,27 @@ async function reuseStep(name: string, line: ReadLine): Promise<unknown> {
   const { sentence, opts, ctx } = line;
   const file = reuseFile(name);
   return withLock(file, async () => {
-    if (existsSync(file)) {
-      const kept = JSON.parse(readFileSync(file, 'utf8')) as KeptStep;
-      putBack(mapNamed(name, sentence), kept.left, kept.past, getTestScope());
-      if (kept.user) actAs(kept.user, ctx.caller);
-      return step(`${sentence} (kept from earlier in this run)`, async () => {
-        const s = focusedBrowser(ctx.ti);
-        if (s && kept.state) await restoreState(s, kept.state);
-        if (opts.check && !(await lineHolds(await readLine(opts.check), ctx, 5000))) {
-          // What was kept no longer works: run the step again and keep the new result.
-          rmSync(file, { force: true });
-          return runAndKeep();
-        }
-        return undefined;
-      });
-    }
+    if (!existsSync(file)) return runAndKeep();
+    const kept = JSON.parse(readFileSync(file, 'utf8')) as KeptStep;
+    putBack(mapNamed(name, sentence), kept.left, kept.past, getTestScope());
+    if (kept.user) actAs(kept.user, ctx.caller);
+    const works = await step(`${maskText(sentence)} (kept from earlier in this run)`, async () => {
+      const s = focusedBrowser(ctx.ti);
+      if (s && kept.state) await restoreState(s, kept.state);
+      const { check, profile } = opts;
+      if (!check) return true;
+      // Its check is read and asked as the line itself is, under the profile it is given.
+      if (profile) await startProfile(data.scope, profile);
+      return lineHolds(await readLine(check), ctx, 5000);
+    });
+    if (works) return undefined;
+    // What was kept no longer works: run the step again and keep the new result.
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `what "${name}" left earlier in this run works no more (${opts.check}): it runs again`,
+    });
+    rmSync(file, { force: true });
     return runAndKeep();
   });
   /** It runs as any line does, and what it leaves is kept: all but one that failed. */
@@ -5650,8 +5715,9 @@ async function reuseStep(name: string, line: ReadLine): Promise<unknown> {
     const result = await gather({ saved, block: true }, () => runRead(line));
     // One that failed in a `walk`, or that a limit on its time ended, gives its answer and leaves nothing.
     if (own.read('$passed') === false && own.read('$status') !== 'soft-failed') return result;
-    // Kept whoever acted before it: a test that finds the step done goes on as the user its line says.
-    const user = ctx.says.user ? userActing(ctx.line) : undefined;
+    // Kept whoever acted before it: a test that finds the step done goes on as the user its line says, if anybody does.
+    const acts = ctx.says.user ? userActing(ctx.line) : undefined;
+    const user = acts === userActing(ctx.caller) ? acts : undefined;
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });

@@ -309,3 +309,138 @@ test('another', async () => {
     [0, 1],
   );
 });
+
+/** A state of Shop's, and one of Pega's, each a word that the project does not know. */
+const SHOPS = `ensure the "Ada" Row is archived`;
+const PEGAS = `ensure the "Ada" Row is dear`;
+
+test('a step is under the profile that the file names for it, whichever way it does', async (t) => {
+  const { dir, start } = await open(t, {
+    'a.spec.ts': `import { flow, pb, profile, test } from 'playblocks';
+
+test('by a line in front', async () => {
+  await pb('log "not yet"');
+  profile('Shop');
+  await pb('${SHOPS}');
+  profile('Pega');
+  await pb('${PEGAS}');
+});
+
+test('by its own option', async () => {
+  await pb('${SHOPS}', { profile: 'Shop' });
+  await pb('for every Row:', { profile: 'Pega' }, async () => {
+    await pb('${PEGAS}');
+  });
+  await pb('log "the project again"');
+});
+
+test.describe('hooked', () => {
+  test.beforeEach(() => {
+    profile('Shop');
+  });
+  test('by a hook', async () => {
+    await pb('${SHOPS}');
+  });
+});
+
+const ship = flow('Ship', { profile: 'Shop' }, async () => {
+  await pb('${SHOPS}');
+});
+
+const pay = flow('Pay', async () => {
+  profile('Pega');
+  await pb('${PEGAS}');
+});
+`,
+  });
+  defineIn(dir, 'state', 'archived', { about: 'Moved.', meaning: { shows: '.archived' } }, 'Shop');
+  defineIn(dir, 'state', 'dear', { about: 'It costs more.', meaning: { shows: '.dear' } }, 'Pega');
+  const page = await start();
+  /** The open test's lines, each with the profile it is under and the one for a line behind it, and what warns on it. */
+  const told = () =>
+    page.evaluate(async () => {
+      const w = window as any;
+      const all = w.pbWorkspace
+        .getAllBlocks(true)
+        .filter((b: any) => ['pb_line', 'pb_step'].includes(b.type));
+      await w.pbHints.refresh();
+      return Promise.all(
+        all.map(async (b: any) => [
+          b.type,
+          await w.pbProfiles.profileAt(b),
+          await w.pbProfiles.profileAt({ after: b }),
+          b.hints_.filter((h: any) => h.id === 'does-not-read').length,
+        ]),
+      );
+    });
+  /** Each line as text and back, drawn from its words again. */
+  const textAndBack = () =>
+    page.evaluate(async () => {
+      const w = window as any;
+      const lines = (type: string) => w.pbWorkspace.getAllBlocks(true).filter((b: any) => b.type === type);
+      const n = lines('pb_line').length;
+      for (let k = 0; k < n; k++) await w.pbToggleText(lines('pb_line')[0]);
+      const texts = lines('pb_step');
+      for (const b of texts) await w.pbToggleText(b);
+      return [texts.length, lines('pb_line').length];
+    });
+  const at = (name: string) => page.evaluate((n) => (window as any).pbSwitchTest(n), name);
+  const by: Record<string, unknown[][]> = {
+    'by a line in front': [
+      ['pb_line', 'default', 'default', 0],
+      ['pb_line', 'Shop', 'Shop', 0],
+      ['pb_line', 'Pega', 'Pega', 0],
+    ],
+    'by its own option': [
+      ['pb_line', 'Shop', 'default', 0],
+      ['pb_line', 'Pega', 'default', 0],
+      ['pb_line', 'Pega', 'Pega', 0],
+      ['pb_line', 'default', 'default', 0],
+    ],
+    'by a hook': [['pb_line', 'Shop', 'Shop', 0]],
+    Ship: [['pb_line', 'Shop', 'Shop', 0]],
+    Pay: [['pb_line', 'Pega', 'Pega', 0]],
+  };
+  for (const [name, lines] of Object.entries(by)) {
+    await at(name);
+    assert.deepEqual(await told(), lines, name);
+    assert.deepEqual(await textAndBack(), [lines.length, lines.length], name);
+    assert.deepEqual(await told(), lines, `${name}, as text and back`);
+  }
+  // A line picked behind a step is read with the words in force there: the step's own profile is not.
+  const reads = async (after: string, line: string) => {
+    await pick(page, after, line);
+    const shown = page.locator('#picker-list li:has(.group:text-is("Sentence")) .muted').first();
+    await shown.waitFor();
+    const text = (await shown.textContent()) ?? '';
+    await page.keyboard.press('Escape');
+    return text.startsWith('Reads as');
+  };
+  await at('by its own option');
+  assert.equal(await reads('ensure the "Ada" Row is archived', SHOPS), false);
+  assert.equal(await reads('ensure the "Ada" Row is dear', PEGAS), true);
+  await at('by a line in front');
+  assert.equal(await reads('log "not yet"', SHOPS), false);
+  assert.equal(await reads('ensure the "Ada" Row is archived', SHOPS), true);
+  // What changes on the canvas changes it there and then: the line that names the profile taken out.
+  await page.evaluate(() => {
+    const w = window as any;
+    const named = w.pbWorkspace
+      .getAllBlocks(true)
+      .find((b: any) => /profile\('Shop'\)/.test(w.pbBlocks.getData(b).code ?? ''));
+    // Blockly tells of a change a moment after it.
+    const told = new Promise<void>((done) =>
+      w.pbWorkspace.addChangeListener((e: any) => e.type === w.Blockly.Events.BLOCK_DELETE && done()),
+    );
+    named.dispose(true);
+    return told;
+  });
+  assert.deepEqual(
+    (await told()).map((l: unknown[]) => [l[1], l[3]]),
+    [
+      ['default', 0],
+      ['default', 1],
+      ['Pega', 0],
+    ],
+  );
+});

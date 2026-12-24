@@ -509,7 +509,7 @@ export interface StepAction {
    * it is set to, as `get` does (a value, or the element a thing or a reference names).
    */
   passing?: { name: string; from: StepAction }[];
-  /** get: an element its value refers to is that element, not the value it holds (a bare {{row}}, and what a run is passed). */
+  /** get: an element its value refers to is that element, not the value it holds (a bare {{row}}, by itself or among several, and what a run is passed). */
   whole?: boolean;
   /** run "Checkout" using the "admin" Profile: the flow's named set of values. */
   set?: string;

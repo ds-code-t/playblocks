@@ -173,11 +173,39 @@ function under(around: Around, profile: unknown): Around {
   };
 }
 
+/** The objects a file names, looked for once one is asked for. */
+type Named = () => Map<string, Node>;
+
+/** The objects a file gives a name to once (`const SHOP = { profile: 'Shop' }`), by that name. */
+function objectsNamed(program: Node): Map<string, Node> {
+  const found = new Map<string, Node | undefined>();
+  const look = (n: Node): void => {
+    if (n.type === 'VariableDeclarator') {
+      const { id, init } = n as unknown as { id: Node; init?: Node };
+      const made = /^TS(As|Satisfies)Expression$/.test(init?.type ?? '') ? (init!.expression as Node) : init;
+      const name = id.type === 'Identifier' ? (id.name as string) : undefined;
+      if (name !== undefined)
+        found.set(name, found.has(name) || made?.type !== 'ObjectExpression' ? undefined : made);
+    }
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'loc' || k === 'extra' || k.endsWith('Comments')) continue;
+      for (const x of Array.isArray(v) ? v : [v]) if (isNode(x)) look(x);
+    }
+  };
+  look(program);
+  return new Map([...found].flatMap(([name, n]) => (n ? [[name, n]] : [])));
+}
+
+/** What the options of a call say in plain data, whether they are written in it or are an object the file names. */
+const optionsSaid = (n: Node | undefined, named: Named): Record<string, unknown> | undefined => {
+  const o = n?.type === 'Identifier' ? named().get(n.name as string) : n;
+  return o?.type === 'ObjectExpression' ? plainValues(o) : undefined;
+};
+
 /** The profile a call sets for what is in it: `profile` in an options object among its arguments. */
-function ownProfile(call: Node): unknown {
+function ownProfile(call: Node, named: Named): unknown {
   for (const a of call.arguments as Node[]) {
-    if (a.type !== 'ObjectExpression') continue;
-    const profile = plainValues(a)?.[PROFILE];
+    const profile = optionsSaid(a, named)?.[PROFILE];
     if (profile !== undefined) return profile;
   }
   return undefined;
@@ -234,6 +262,8 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
   }
   const out: StepCall[] = [];
   const lineOf = (n: Node) => n.loc.start.line;
+  let objects: Map<string, Node> | undefined;
+  const named: Named = () => (objects ??= objectsNamed(program));
 
   const sentenceAt = (how: StepCall['how'], holder: Node, at: Node, around: Around): StepCall | undefined => {
     const w = written(at);
@@ -261,8 +291,8 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
     const o = args[1];
     if (o?.type === 'ObjectExpression') {
       step.options = { start: o.start, end: o.end, values: plainValues(o) ?? {} };
-      step.dynamic = step.options.values.dynamic === true;
     }
+    step.dynamic = optionsSaid(o, named)?.dynamic === true;
     const fn = args[args.length - 1];
     const block = fn.body as Node | undefined;
     if (/^(Arrow)?FunctionExpression$/.test(fn.type) && block?.type === 'BlockStatement')
@@ -307,7 +337,7 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
   const visit = (n: Node, around: Around) => {
     let inner = around;
     if (n.type === 'CallExpression') {
-      inner = under(around, ownProfile(n));
+      inner = under(around, ownProfile(n, named));
       call(n, inner);
     } else if (opts.quoted && (n.type === 'StringLiteral' || n.type === 'TemplateLiteral')) {
       quoted(n, around);

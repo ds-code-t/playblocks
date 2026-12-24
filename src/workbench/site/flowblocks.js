@@ -439,7 +439,7 @@
     async offerFills_(k) {
       const { name } = this.rows_[k];
       const def = this.takes_?.inputs?.[name];
-      const profile = window.pbProfiles?.profileAt?.(this);
+      const profile = await window.pbProfiles?.profileAt(this);
       let fills = [];
       try {
         fills = await window.pbApi.call('sentence.fills', {
@@ -689,7 +689,7 @@
     /** Say what its runs would refuse of what it takes and of its sets, in the words `check` says of it once it is saved. */
     async askDeclared_() {
       const [inputs, sets] = [this.readInputs_(), this.sets_()];
-      const profile = window.pbProfiles?.profileAt?.(this);
+      const profile = await window.pbProfiles?.profileAt(this);
       const asking = this.asking_;
       let wrong = [];
       if ((inputs || sets) && !this.code_)
