@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5es of docs/plan.md, urgent for 1 to 4: a frame on a dark page, a line stopped at a Dialog, an answer that another takes the place of, a red alert on a dark blue card, and what else the pass of 5dj found, to completion
 started: 2026-12-24T03:44:05Z
-last seen: 2026-12-24T05:50:17Z
+last seen: 2026-12-24T06:21:49Z
 inbox mark: 2026-12-24T06:07:11Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-24T06:07:11Z
 - 2026-12-24T04:52:43Z put-backs and neighbours running; docs written
 - 2026-12-24T05:21:58Z put-backs and neighbours still running, green so far but for what is red on main (outside 10, 15, 16; agent 1)
 - 2026-12-24T05:50:17Z static checks green, unit tests running; random lines with Dialogs agree with a model on a page and a session; waiting in the row
+- 2026-12-24T06:21:49Z rebased on 5ft (004257833), the whole check runs on that tree
