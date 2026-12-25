@@ -36,12 +36,26 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `the only`: exactly that many, or the step stops.
   - `every`: all of them, and it needs at least one (the setting `emptyEvery` changes that).
   - `any`: all there are, and none is fine.
-  - `the`: see part 2.
+  - `the`: the first that fits (part 2).
 - **Place words are separate:** `the 2nd`, `the last`, `the first 2`, `every 2nd`, `any 2nd`.
 - **Goes:** `a`, as in held call 49 of 2026-12-18.
-- **Read from it by the chat, for Dan to correct:** a plain number in an action (`click 2 "Save" Buttons`) goes too, being none of the four; `the first 2` and `the only 2` say it.
+- **A plain number is a count, not one of these words** (Dan): it belongs where things are counted (a Row that contains two Buttons), so `click 2 "Save" Buttons` goes; `the first 2` and `the only 2` say it. How a count is written is not settled here.
+- **Why:** the Blockly editor offers the choices, so they can be few and fixed.
 - **Settles:** the half of L22 that kept `a`. `the first 2` still wants two (L42, L376).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `a` and the plain number in an action.
 - **Principle wording:** none changed.
 
-**Part 2, what `the` does where two fit: open.** Dan's two answers differ: held call 49 (2026-12-18) takes the first, and on 2026-12-21 Dan took all of the lead's recommendations at once, one of which was exactly one (L22).
+**Part 2, what `the` does where two fit: decided** (Dan, by voice, 2026-12-25)
+
+- **Ruling:** `the` is the first that fits. One or twenty makes no difference; it is an error only where there is none.
+- **Overrides:** L22 as a whole (the recommendation of 2026-12-21, exactly one) and the triage lean; held call 49 stands.
+- **Settles:** the stops where two fit `the` go (L871, L872, L1306, and those in B5, B7 and F1). Two rows that both fit (L1345) give the first, on a page of plain boxes as in a table.
+- **Read from it by the chat, for Dan to correct:**
+  - `the` takes one, so a plural after a bare `the`, or with no word at all, goes in an action (`click the "Pick" Buttons`, L1929): the line says `every`, `any` or `the only 2`.
+  - It holds in a check as in an action: `ensure the "Save" Button is visible` asks the first one.
+- **Follow-up work:** code, the note on `the` in the grammar, generated docs, tests and examples.
+- **Principle wording:** none changed. "Never guess" says that finding again "never takes the first fit"; that is about a kept thing (0.5), not about `the`.
+
+**Part 3, `any` in a check: open** (`ensure any Checkbox is checked`; L50, L2764)
+
+**Still to ask:** a plural with no how-many word in a check, a save and a loop (L1488, L1923); whether `the first 2` keeps wanting two (L42, L376) and a line that did fewer than it says fails (L284).
