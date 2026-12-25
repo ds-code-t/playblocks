@@ -38,11 +38,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `any`: all there are, and none is fine.
   - `the`: the first that fits (part 2).
 - **Place words are separate** (part 3): `the 2nd`, `the last`, `the first 2`.
-- **Goes:** `a`, as in held call 49 of 2026-12-18.
+- **`a` is only a filler, as `the` is** (Dan, 2026-12-25): it has no meaning of its own, and whichever reads as good English is written. `a` as a word with a meaning ("any one") goes. This takes the place of held call 49's "`a` goes".
 - **A plain number** (`click the 2 Checkboxes`): see part 3.
 - **Why:** the Blockly editor offers the choices, so they can be few and fixed.
-- **Settles:** the half of L22 that kept `a`. `the first 2` still wants two (L42, L376).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `a` in an action.
+- **Settles:** the half of L22 that gave `a` a meaning of its own, and the open question of L873. `the first 2` still wants two (L42, L376).
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: the meaning of `a`.
 - **Principle wording:** none changed.
 
 **Part 2, what `the` does where two fit: decided** (Dan, by voice, 2026-12-25)
@@ -83,10 +83,35 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The same logic everywhere the context reaches:** frames, frames of another site, closed shadow roots, and what is selected in an app, on a desktop or on any other platform, not only a page.
 - **One part of its own:** the rules for place words, numbers and ranges (part 3) are one encapsulated selection logic, the same in an action, a check, a condition and a context, whatever how-many word stands round it.
 - **Settles:** the general form of "acted on once" in part 3.
-- **Open:** how that part is split inside (filter, group, pick), who fills in the default first place, and who decides what a missing thing means. The lead's proposal is with Dan.
+- **How it goes inside:** by the order of the words (part 5), not in a fixed order. It only reports what is missing; the words round it say what that means (part 6).
+- **Open:** where the default first place is filled in (the lead proposed: before the selection, so that it needs no special case).
 - **Follow-up work:** code: one selection part that every surface and every kind of phrase uses, with tests on plain inputs.
 - **Principle wording:** none changed. It follows `AGENTS.md` 21 (a core takes generic inputs) and 25 (one master).
 
-**Part 5, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
+**Part 5, the order words narrow in: decided** (Dan, 2026-12-25)
+
+- **Ruling:** start at the noun and go right to left, each word narrowing what stands to its right.
+  - `the 4th checked Checkbox`: the checked ones, then the 4th of those; it may be the 6th on the page.
+  - `the checked 4th Checkbox`: the 4th on the page, and only if it is checked.
+  - `the 3rd 2 Checkboxes`: groups of two, then the 3rd group.
+- **What Dan asks of it:** source first and elegant, and intuitive to build in the Blockly editor, above all for close pairs such as the first two. How the editor shows it is open.
+- **Not covered yet:** what stands after the noun (`the 4th Checkbox that is checked`, `the 4th Checkbox in the "A" Section`). As built, all of it narrows before the place word picks.
+- **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor, generated docs, tests and examples.
+- **Principle wording:** none changed.
+
+**Part 6, what a missing thing means: decided** (Dan, 2026-12-25)
+
+- **Ruling:** the verb decides, in a check and in an `if` alike.
+  - `is displayed` asks whether the thing is there. With no 4th Checkbox, `if the 4th Checkbox is displayed, …` is a no, and the test goes on.
+  - `is checked` takes it that the thing is there. With no 4th Checkbox, `if the 4th Checkbox is checked, …` fails.
+- **Rewrites:** L175, L557 and L626, by which a missing thing is a no in an `if`, whatever the line asks of it.
+- **Read from it by the chat, for Dan to correct:** the words that ask whether it is there are `is displayed`, `is visible`, `exists`, their opposites and `is hidden`; every other state and comparison takes it as there, with `not` too (`is not checked`).
+- **Beside 0.1 part 1:** that one is about a missing *place* where a line asks that something is absent (`if no Button in the "Contcat" Section, …`): it holds, with the warning. This one is about a missing *thing* a line says something of. For Dan, not settled here:
+  - `if the "Save" Button in the "Contcat" Section is checked, …`: the thing is missing because its place is. By this part it fails; 0.1 part 1 says that a missing place never fails, but of a line that asks for absence.
+  - `if the "Save" Button in the "Contcat" Section is displayed, …` is a no. Whether it warns of the missing place, as 0.1 part 1 has it, is not said.
+- **Follow-up work:** code, generated docs, tests and examples: which words ask whether a thing is there, stated once on their definitions.
+- **Principle wording:** none changed. "An empty set is a value (false), never an error by itself. The step that uses it decides" (Never guess) fits it.
+
+**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
 
 **Still to ask:** a plural with no how-many word (`click the Checkboxes`; L1488, L1923, L1929), and where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
