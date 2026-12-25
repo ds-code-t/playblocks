@@ -37,35 +37,43 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `every`: all of them, and it needs at least one (the setting `emptyEvery` changes that).
   - `any`: all there are, and none is fine.
   - `the`: the first that fits (part 2).
-- **Place words are separate:** `the 2nd`, `the last`, `the first 2`, `every 2nd`, `any 2nd`.
+- **Place words are separate** (part 3): `the 2nd`, `the last`, `the first 2`.
 - **Goes:** `a`, as in held call 49 of 2026-12-18.
-- **A plain number is a count, not one of these words** (Dan): it belongs where things are counted (a Row that contains two Buttons), so `click 2 "Save" Buttons` goes; `the first 2` and `the only 2` say it. How a count is written is not settled here.
+- **A plain number** (`click the 2 Checkboxes`): see part 3.
 - **Why:** the Blockly editor offers the choices, so they can be few and fixed.
 - **Settles:** the half of L22 that kept `a`. `the first 2` still wants two (L42, L376).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `a` and the plain number in an action.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `a` in an action.
 - **Principle wording:** none changed.
 
 **Part 2, what `the` does where two fit: decided** (Dan, by voice, 2026-12-25)
 
 - **Ruling:** `the` is the first that fits. One or twenty makes no difference; it is an error only where there is none.
+- **`the` is only a spacer** (Dan, 2026-12-25): it carries no meaning of its own. Where no how-many word and no place word is written, the default is the first match.
 - **Overrides:** L22 as a whole (the recommendation of 2026-12-21, exactly one) and the triage lean; held call 49 stands.
 - **Settles:** the stops where two fit `the` go (L871, L872, L1306, and those in B5, B7 and F1). Two rows that both fit (L1345) give the first, on a page of plain boxes as in a table.
 - **Read from it by the chat, for Dan to correct:**
-  - `the` takes one, so a plural after a bare `the`, or with no word at all, goes in an action (`click the "Pick" Buttons`, L1929): the line says `every`, `any` or `the only 2`.
   - It holds in a check as in an action: `ensure the "Save" Button is visible` asks the first one.
 - **Follow-up work:** code, the note on `the` in the grammar, generated docs, tests and examples.
 - **Principle wording:** none changed. "Never guess" says that finding again "never takes the first fit"; that is about a kept thing (0.5), not about `the`.
 
-**Part 3, `any` in a check: decided** (Dan, by voice, 2026-12-25)
+**Part 3, place words, numbers, lists and ranges: decided** (Dan, 2026-12-25)
 
-- **Ruling:** `any` means the same in a check as in an action: if there are any, it is so of all of them; where there are none it holds. `ensure any Checkbox is checked` fails with one of two checked. `every` is the same, but fails where there are none.
-- **Why:** what is asked is not part of the filter. The line first finds the things, then asks it of each.
-- **Goes:** `any` as "at least one" in a check, as built; `at least 1` says that (held call 50).
-- **Settles:** L50 as built. Bug L2764 has its answer: `any Text does not contain "Plain"` means that none does, now as in the past.
-- **Read from it by the chat, for Dan to correct:** `any of (…)` and `any of {{x}}` follow the same meaning.
-- **Follow-up work:** code, the note on `any`, generated docs, tests and examples (tests on main hold the other meaning, such as those in `src/steps/ondriver.test.ts`).
+- **One rule:** a number makes groups of that size, and a place word picks a group. With no number a group is one thing; with no place word it is the first group.
+  - Of 6 Checkboxes, `the 2nd Checkbox` is 2, `the first 2 Checkboxes` is 1 and 2, `the 3rd 2 Checkboxes` is 5 and 6.
+- **An incomplete group is no match:** of 5 Checkboxes, `the 3rd 2 Checkboxes` fails as any missing thing does.
+- **`last` counts its groups from the end:** of 5 Checkboxes, `the last 2 Checkboxes` is 4 and 5.
+- **A list picks several groups:** `the 2nd and 4th Checkboxes`; of 8, `the 1st and 3rd 2 Checkboxes` is 1, 2, 5 and 6.
+  - Where one of them is missing, the step fails and acts on none of them.
+  - What two of them share is acted on once: of 3 Checkboxes, `click the first and last 2 Checkboxes` clicks 1, 2 and 3.
+- **`through` is the word for a range**, both ends included, and takes the place of `to` in every range: `the 2nd through 4th Checkboxes`, `the 2nd through last Checkboxes`.
+- **`the 2nd to last Checkbox` is the one before the last**, as in everyday English: 7 of 8.
+- **Unusual forms** (`the 3rd 2 Checkboxes`) are allowed when written, and the editor does not suggest them.
+- **Why:** one rule with no exceptions, clean in the logic, comes before keeping a writer from an odd line.
+- **Settles:** L42 and L376 as built: `the first 2` wants two. The range `the 2nd to last` of L376 goes, with every range written with `to`.
+- **Read from it by the chat, for Dan to correct:** `click the 2 Checkboxes` is the first group, 1 and 2.
+- **Follow-up work:** code, the grammar's place words (`to` as a range, `through`), the editor's menus, generated docs, tests and examples.
 - **Principle wording:** none changed.
 
-**Part 4, `any` in a condition: open** (`if any "Error" Text is visible, …`, which by part 3 is a yes where there is none)
+**Part 4, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
 
-**Still to ask:** a plural with no how-many word in a check, a save and a loop (L1488, L1923); whether `the first 2` keeps wanting two (L42, L376) and a line that did fewer than it says fails (L284).
+**Still to ask:** a plural with no how-many word (`click the Checkboxes`; L1488, L1923, L1929), and where there are none; whether a selection never holds a thing twice as a general rule, and in what order it goes; whether a line that did fewer than it says fails (L284).
