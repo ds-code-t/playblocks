@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "id": "20261206-073614-ce1d/failurecopy-off-keeps-nothing-31ed75df-r0",
+ "launch": "20261206-073614-ce1d",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-46c802bb8bd559ee110f",
+  "title": "failureCopy off keeps nothing",
+  "titlePath": [
+   "explain.spec.ts",
+   "failureCopy off keeps nothing"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 88,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T14:36:33.337Z",
+ "ms": 2442,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:91:b2903826ccdd",
+   "file": "tests/explain.spec.ts",
+   "line": 91,
+   "hash": "b2903826ccdd",
+   "path": "click the \"Missing\" Button",
+   "title": "click the \"Missing\" Button",
+   "cat": "test.step",
+   "start": 1796567793650,
+   "ms": 2197,
+   "ok": false,
+   "err": "TimeoutError: locator.click: Timeout 800ms exceeded."
+  }
+ ],
+ "errors": [
+  {
+   "msg": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).and(locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true}}')).or(getByRole('button', { includeHidden: false }).and(locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true}}'))).and(locator(':not([data-pb-overlay], [data-pb-overlay] *)')).first()\n",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796567793492,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Missing\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Missing",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796567793653,
+   "step": "click the \"Missing\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796567793654,
+   "step": "click the \"Missing\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Missing\" Button",
+   "status": "failed",
+   "ms": 1866,
+   "at": 1796567795521,
+   "step": "click the \"Missing\" Button"
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Missing\" Button",
+   "file": "attachments/0-frozen-click-the-missing-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Missing\" Button",
+   "file": "attachments/1-after-click-the-Missing-Button-e8ca814215662969026a29853bb312ed456763ba.jpg",
+   "type": "image/jpeg"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/3-needs-investigation-35e24054629db57c22298f0803945bd68972c341.json",
+   "type": "application/json"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/4-watch-ndjson-908d3927155a0cd632a8e0ee76574760f0675d8d.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/5-diagnosis-md-f966ef16de48ec3f28e6ef9684e84b914c23e052.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/6-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-failureCopy-off-keeps-nothing/trace.zip",
+ "tags": []
+}

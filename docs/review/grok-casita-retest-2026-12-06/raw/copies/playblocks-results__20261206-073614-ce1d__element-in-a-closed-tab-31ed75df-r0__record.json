@@ -1,0 +1,154 @@
+{
+ "v": 1,
+ "id": "20261206-073614-ce1d/element-in-a-closed-tab-31ed75df-r0",
+ "launch": "20261206-073614-ce1d",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-882be99f234cafb7ad27",
+  "title": "element in a closed tab",
+  "titlePath": [
+   "explain.spec.ts",
+   "element in a closed tab"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 41,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T14:36:19.477Z",
+ "ms": 580,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:54:a6d884c4fd16",
+   "file": "tests/explain.spec.ts",
+   "line": 54,
+   "hash": "a6d884c4fd16",
+   "path": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "title": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "cat": "test.step",
+   "start": 1796567779826,
+   "ms": 254,
+   "ok": false,
+   "err": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab"
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796567779645,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Inside tab",
+      "category": "Button"
+     }
+    },
+    {
+     "verb": "assert",
+     "check": "ensure",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Inside tab",
+      "category": "Button"
+     },
+     "expect": "text",
+     "value": "nope"
+    }
+   ],
+   "actor": "me",
+   "at": 1796567779828,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796567779830,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Inside tab\" Button",
+   "status": "failed",
+   "ms": 225,
+   "at": 1796567780056,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Inside tab\" Button",
+   "file": "attachments/0-frozen-click-the-inside-tab-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Inside tab\" Button",
+   "file": "attachments/1-after-click-the-Inside-tab-Button-411f92975553733555db8813f265a1fec02258df.jpg",
+   "type": "image/jpeg"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-12cda1129431c89949332833d0d60ef2bc8e74ec.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-f46afc33f71146cb26e6e4a5f9ffaffe69fb0def.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-37261c6d33310e48ac78a9a5c77626db68e66faa.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-7fe7cd665cfde0aa35072c58b7267a522a9f673c.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-f2c425ef49ab8da325abc9db2f8ffb42c7f1df6c.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-in-a-closed-tab/trace.zip",
+ "tags": []
+}

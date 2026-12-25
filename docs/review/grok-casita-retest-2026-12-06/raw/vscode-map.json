@@ -1,0 +1,402 @@
+{
+ "port": 49630,
+ "pid": 48096,
+ "idCount": 1107,
+ "wIds": [
+  "w0n7",
+  "w0n8",
+  "w0n9",
+  "w0n10",
+  "w0n11",
+  "w0n12",
+  "w0n13",
+  "w0n14",
+  "w0n15",
+  "w0n16",
+  "w0n17",
+  "w0n18",
+  "w0n19",
+  "w0n20",
+  "w0n21",
+  "w0n22",
+  "w0n23",
+  "w0n24",
+  "w0n25",
+  "w0n26",
+  "w0n27",
+  "w0n28",
+  "w0n29",
+  "w0n30",
+  "w0n31",
+  "w0n32",
+  "w0n33",
+  "w0n34",
+  "w0n35",
+  "w0n36",
+  "w0n37",
+  "w0n38",
+  "w0n39",
+  "w0n40",
+  "w0n41",
+  "w0n42",
+  "w0n43",
+  "w0n44",
+  "w0n45",
+  "w0n46"
+ ],
+ "spaces": [
+  {
+   "id": "screen",
+   "kind": "screen",
+   "toParent": {
+    "s": 1,
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "id": "root",
+   "kind": "window",
+   "toParent": {
+    "s": 1,
+    "dx": 352,
+    "dy": 140
+   }
+  },
+  {
+   "id": "w0",
+   "kind": "web",
+   "prefix": "w0",
+   "host": "n13",
+   "toParent": {
+    "s": 1,
+    "dx": 8,
+    "dy": 0
+   }
+  }
+ ],
+ "nodeCount": 1110,
+ "webCount": 874,
+ "webSample": [
+  {
+   "ref": "w0n7",
+   "role": "application",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n8",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n9",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n10",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n11",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n12",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 33,
+    "w": 1200,
+    "h": 4
+   }
+  },
+  {
+   "ref": "w0n13",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 33,
+    "w": 1200,
+    "h": 4
+   }
+  },
+  {
+   "ref": "w0n14",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 776,
+    "w": 1200,
+    "h": 4
+   }
+  },
+  {
+   "ref": "w0n15",
+   "role": "presentation",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "reachable",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n16",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 800
+   }
+  },
+  {
+   "ref": "w0n17",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 35
+   }
+  },
+  {
+   "ref": "w0n18",
+   "role": "none",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "reachable",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 35
+   }
+  },
+  {
+   "ref": "w0n19",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help Search Search ",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n20",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 1200,
+    "h": 35
+   }
+  },
+  {
+   "ref": "w0n21",
+   "role": "generic",
+   "name": "File Edit Selection View Go Run Terminal Help",
+   "level": "visible",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 334.6,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n22",
+   "role": "generic",
+   "name": "",
+   "level": "reachable",
+   "box": {
+    "x": 8,
+    "y": 0,
+    "w": 35,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n23",
+   "role": "menubar",
+   "name": "File Edit Selection View Go Run Terminal Help",
+   "level": "reachable",
+   "box": {
+    "x": 43,
+    "y": 0,
+    "w": 299.6,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n24",
+   "role": "menuitem",
+   "name": "File",
+   "level": "reachable",
+   "box": {
+    "x": 43,
+    "y": 0,
+    "w": 35.5,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n25",
+   "role": "none",
+   "name": "File",
+   "level": "reachable",
+   "box": {
+    "x": 43,
+    "y": 6,
+    "w": 35.5,
+    "h": 22
+   }
+  },
+  {
+   "ref": "w0n26",
+   "role": "generic",
+   "name": "F",
+   "level": "reachable",
+   "box": {
+    "x": 51,
+    "y": 8,
+    "w": 6.4,
+    "h": 17
+   }
+  },
+  {
+   "ref": "w0n27",
+   "role": "menuitem",
+   "name": "Edit",
+   "level": "reachable",
+   "box": {
+    "x": 78.5,
+    "y": 0,
+    "w": 37.8,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n28",
+   "role": "none",
+   "name": "Edit",
+   "level": "reachable",
+   "box": {
+    "x": 78.5,
+    "y": 6,
+    "w": 37.8,
+    "h": 22
+   }
+  },
+  {
+   "ref": "w0n29",
+   "role": "generic",
+   "name": "E",
+   "level": "reachable",
+   "box": {
+    "x": 86.5,
+    "y": 8,
+    "w": 6.6,
+    "h": 17
+   }
+  },
+  {
+   "ref": "w0n30",
+   "role": "menuitem",
+   "name": "Selection",
+   "level": "reachable",
+   "box": {
+    "x": 116.3,
+    "y": 0,
+    "w": 68.2,
+    "h": 34
+   }
+  },
+  {
+   "ref": "w0n31",
+   "role": "none",
+   "name": "Selection",
+   "level": "reachable",
+   "box": {
+    "x": 116.3,
+    "y": 6,
+    "w": 68.2,
+    "h": 22
+   }
+  }
+ ],
+ "mapped": {
+  "ref": "w0n7",
+  "role": "application",
+  "name": "",
+  "storedBox": {
+   "x": 8,
+   "y": 0,
+   "w": 1200,
+   "h": 800
+  },
+  "pageBox": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 800
+  },
+  "space": "w0"
+ },
+ "left": [],
+ "closedPid": 48096
+}

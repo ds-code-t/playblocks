@@ -1,0 +1,31 @@
+(node:41328) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+capture 17 ms; engine firefox; viewport 1280x720; deviceScaleFactor unset; angular: extra; page errors: none
+exact W01 expect hidden             got hidden             mix-blend screen vanishes
+exact W02 expect hidden             got hidden             filter opacity 0
+exact W03 expect visible            got visible            in SVG foreignObject
+exact W04 expect hidden             got hidden             foreignObject outside SVG
+exact W05 expect dismiss            got dismiss            under sticky header  -> after reveal: n/a (a plain cover: Escape cannot remove it, the step fails with that fix) (4 rounds)
+exact W06 expect hidden             got hidden             fixed inside off-page transform
+exact W07 expect visible            got visible            fixed in on-screen transform
+exact W08 expect visible            got visible            in dialog shown with show()
+exact W09 expect hidden             got hidden             in dialog never opened
+exact W10 expect open               got open               in closed popover  -> after reveal: visible (1 round)
+exact W11 expect visible            got visible            in open popover
+exact W12 expect hidden             got hidden             outside contain paint
+exact W13 expect visible            got visible            inside contain paint
+WRONG W14 expect hidden             got visible            zoom 0  []
+exact W15 expect visible            got visible            zoom 2
+exact W16 expect hidden             got hidden             RTL off the inline end
+exact W17 expect visible            got visible            RTL visible
+exact W18 expect expand             got expand             Bootstrap dropdown item  -> after reveal: visible (1 round)
+exact W19 expect tab                got tab                Bootstrap tab  -> after reveal: visible (1 round)
+exact W20 expect visible            got visible            virtual row in view
+exact W21 expect absent             got absent             virtual row 500 not drawn
+exact W22 expect hidden             got hidden             same colour as image
+exact W23 expect visible            got visible            mix-blend multiply still seen
+exact W24 expect hidden             got hidden             parent filter opacity 0
+exact W25 expect hidden             got hidden             zoom 0.01
+exact W26 expect hidden             got hidden             same colour as its background
+exact W27 expect tab                got tab                tab panel no aria-controls  -> after reveal: reachable (4 rounds)
+exact 26, level only 0, wrong 1 of 27; reveals that worked 3 of 4

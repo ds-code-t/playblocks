@@ -1,0 +1,14 @@
+{
+  "sampler": "GetCursorPos every 8 ms, powershell pid 42860 (children 78500 and 41332), stopped with taskkill /PID 42860 /T /F",
+  "samples": 13850,
+  "changes": [
+    [5, 705, 298],
+    [92744, -1528, 148],
+    [92790, -1478, 148],
+    [217532, -1528, 148],
+    [217578, -1478, 148],
+    [217641, -1478, 469],
+    [217658, -958, 469]
+  ],
+  "note": "Times are milliseconds from sampler start. The 92744 pair is the run whose third sentence failed. The 217532 sequence is the run that completed."
+}

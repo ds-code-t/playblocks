@@ -1,0 +1,21 @@
+{
+  "viewport": {
+    "width": 1201,
+    "height": 720
+  },
+  "kind": "desktop",
+  "title": "Untitled - Notepad",
+  "sampleBoxes": [
+    "0,0,1201,720",
+    "6,75,1189,607",
+    "6,75,1189,607",
+    "46,10,287,32",
+    "46,10,287,32",
+    "46,10,287,32",
+    "48,10,248,32",
+    "50,10,246,32"
+  ],
+  "htmlHasScreenSizedBox": false,
+  "viewerBoxDivs": 43,
+  "viewerStage": "width:1201px;height:720px"
+}

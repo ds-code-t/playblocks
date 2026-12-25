@@ -1,0 +1,286 @@
+{
+ "dumpPid": 36216,
+ "exit": 0,
+ "stdout": "C:\\pb\\gcc\\scratch\\desktop\\desktop-notepad.uia.json 139 ms (cache), providers loaded, OCR not available here\n",
+ "stderr": "(node:36216) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+ "before": [
+  42100
+ ],
+ "after": [
+  42100
+ ],
+ "started": [],
+ "uiaBytes": 20592,
+ "snapBytes": 12107,
+ "rawLoad": {
+  "name": "PbError",
+  "code": "E_INPUT",
+  "message": "this is a raw desktop tree, not a snapshot",
+  "fix": "open the .snapshot.json written beside it (composite-dump writes both), or convert the tree with uiaToMarkup from the Windows driver"
+ },
+ "editorRef": {
+  "ref": "n2",
+  "role": "textbox",
+  "name": "Text editor"
+ },
+ "fileRef": {
+  "ref": "n14",
+  "role": "menuitem",
+  "name": "File"
+ },
+ "editorEvidence": {
+  "ref": "n2",
+  "role": "textbox",
+  "name": "Text editor",
+  "level": "visible",
+  "claims": {
+   "role": [
+    {
+     "s": "uia",
+     "v": "textbox"
+    }
+   ],
+   "name": [
+    {
+     "s": "uia",
+     "v": "Text editor"
+    }
+   ]
+  },
+  "facts": [
+   {
+    "fact": "box",
+    "value": {
+     "x": 6,
+     "y": 75,
+     "w": 1189,
+     "h": 607
+    },
+    "s": "uia"
+   }
+  ],
+  "unknown": [
+   "whether something covers it: no hit test here",
+   "whether it is drawn: no screenshot in this capture (the pixels source can tell)"
+  ]
+ },
+ "fileEvidence": {
+  "ref": "n14",
+  "role": "menuitem",
+  "name": "File",
+  "level": "visible",
+  "claims": {
+   "role": [
+    {
+     "s": "uia",
+     "v": "menuitem"
+    }
+   ],
+   "name": [
+    {
+     "s": "uia",
+     "v": "File"
+    }
+   ]
+  },
+  "facts": [
+   {
+    "fact": "box",
+    "value": {
+     "x": 10,
+     "y": 42,
+     "w": 41,
+     "h": 32
+    },
+    "s": "uia"
+   }
+  ],
+  "unknown": [
+   "whether something covers it: no hit test here",
+   "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+   "whether its text has ink: no colours from this source"
+  ]
+ },
+ "nodeSample": [
+  {
+   "ref": "n46",
+   "role": "generic",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n47",
+   "role": "generic",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n0",
+   "role": "window",
+   "name": "Untitled - Notepad",
+   "level": "visible"
+  },
+  {
+   "ref": "n1",
+   "role": "group",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n2",
+   "role": "textbox",
+   "name": "Text editor",
+   "level": "visible"
+  },
+  {
+   "ref": "n3",
+   "role": "group",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n4",
+   "role": "group",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n5",
+   "role": "tablist",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n6",
+   "role": "listbox",
+   "name": "System",
+   "level": "visible"
+  },
+  {
+   "ref": "n7",
+   "role": "tab",
+   "name": "Untitled. Unmodified.",
+   "level": "visible"
+  },
+  {
+   "ref": "n8",
+   "role": "text",
+   "name": "Untitled",
+   "level": "visible"
+  },
+  {
+   "ref": "n9",
+   "role": "button",
+   "name": "Close Tab",
+   "level": "visible"
+  },
+  {
+   "ref": "n10",
+   "role": "button",
+   "name": "Add New Tab",
+   "level": "visible"
+  },
+  {
+   "ref": "n11",
+   "role": "group",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n12",
+   "role": "group",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n13",
+   "role": "menubar",
+   "name": "",
+   "level": "visible"
+  },
+  {
+   "ref": "n14",
+   "role": "menuitem",
+   "name": "File",
+   "level": "visible"
+  },
+  {
+   "ref": "n15",
+   "role": "menuitem",
+   "name": "Edit",
+   "level": "visible"
+  },
+  {
+   "ref": "n16",
+   "role": "menuitem",
+   "name": "View",
+   "level": "visible"
+  },
+  {
+   "ref": "n17",
+   "role": "button",
+   "name": "Headings",
+   "level": "visible"
+  },
+  {
+   "ref": "n18",
+   "role": "button",
+   "name": "Lists",
+   "level": "visible"
+  },
+  {
+   "ref": "n19",
+   "role": "button",
+   "name": "Bold (Ctrl+B)",
+   "level": "visible"
+  },
+  {
+   "ref": "n20",
+   "role": "button",
+   "name": "Italic (Ctrl+I)",
+   "level": "visible"
+  },
+  {
+   "ref": "n21",
+   "role": "button",
+   "name": "Strikethrough (Ctrl+Shift+X)",
+   "level": "visible"
+  },
+  {
+   "ref": "n22",
+   "role": "button",
+   "name": "Link (Ctrl+K)",
+   "level": "visible"
+  },
+  {
+   "ref": "n23",
+   "role": "button",
+   "name": "Table",
+   "level": "visible"
+  },
+  {
+   "ref": "n24",
+   "role": "button",
+   "name": "Clear formatting (Ctrl+Space)",
+   "level": "visible"
+  },
+  {
+   "ref": "n25",
+   "role": "button",
+   "name": "Writing tools",
+   "level": "visible"
+  },
+  {
+   "ref": "n26",
+   "role": "button",
+   "name": "What's new",
+   "level": "visible"
+  },
+  {
+   "ref": "n27",
+   "role": "button",
+   "name": "User avatar",
+   "level": "visible"
+  }
+ ]
+}

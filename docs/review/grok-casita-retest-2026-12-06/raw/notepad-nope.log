@@ -1,0 +1,3 @@
+(node:47056) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ok":false,"op":"test","ms":4791,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: notepad-nope.spec.ts:4 notepad nope button: PbError: nothing matches the \"Nope\" Button; in \"click the \"Nope\" Button in the \"Notepad\" App\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\fail\\.playblocks\\last-run.json"}}

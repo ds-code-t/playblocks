@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Extra visibility cases</title>
+<!-- New cases for the 2026-12 composite check. Each button's data-expect is what a sighted
+     person at 1280x720 can do: visible, hidden, absent, or steps (scroll, expand, open, tab,
+     hover, dismiss). Bootstrap 5 CSS is served from /fw (npm). No PlayBlocks code is changed.
+     W21 is not in the DOM; it is listed in #absent-expect. -->
+<link rel="stylesheet" href="/fw/bootstrap/dist/css/bootstrap.min.css">
+<style>
+  body { font: 12px sans-serif; margin: 4px !important; }
+  h1 { font-size: 14px; margin: 0 0 4px; }
+  .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .cell { border: 1px dashed #bbb; padding: 2px; min-width: 0; }
+  button { font-size: 12px; }
+  .wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body data-ng="extra">
+<h1>Extra visibility cases</h1>
+
+<div class="row">
+  <div class="cell" style="background:#fff">
+    <!-- Screen blend of black-on-white against a white page paints nothing. The colours themselves still contrast. -->
+    <button type="button" data-expect="hidden" style="mix-blend-mode:screen; background:#fff; color:#000; border:1px solid #000">W01 mix-blend screen vanishes</button>
+  </div>
+  <div class="cell">
+    <button type="button" data-expect="hidden" style="filter:opacity(0)">W02 filter opacity 0</button>
+  </div>
+  <div class="cell">
+    <svg width="220" height="44" style="vertical-align:middle">
+      <foreignObject x="0" y="0" width="210" height="40">
+        <button type="button" xmlns="http://www.w3.org/1999/xhtml" data-expect="visible">W03 in SVG foreignObject</button>
+      </foreignObject>
+    </svg>
+  </div>
+  <div class="cell">
+    <svg width="80" height="40" style="overflow:hidden; vertical-align:middle">
+      <foreignObject x="220" y="0" width="180" height="36">
+        <button type="button" xmlns="http://www.w3.org/1999/xhtml" data-expect="hidden">W04 foreignObject outside SVG</button>
+      </foreignObject>
+    </svg>
+  </div>
+  <div class="cell">
+    <!-- The button sits fully under the sticky header. Scrolling this box is not possible; the header is not a dialog. -->
+    <div style="position:relative; height:48px; overflow:hidden">
+      <div style="position:sticky; top:0; height:32px; background:#fff; z-index:5; border-bottom:1px solid #333">Sticky header</div>
+      <div style="margin-top:-24px; position:relative; z-index:1">
+        <button type="button" data-expect="dismiss">W05 under sticky header</button>
+      </div>
+    </div>
+  </div>
+  <div class="cell">
+    <!-- transform makes this the containing block for position:fixed, so the button leaves the page with the parent. -->
+    <div style="transform:translateX(-8000px); width:220px; height:36px">
+      <button type="button" data-expect="hidden" style="position:fixed; top:0; left:0">W06 fixed inside off-page transform</button>
+    </div>
+  </div>
+  <div class="cell">
+    <div style="transform:translate(0,0); width:280px; height:44px; border:1px solid #080; position:relative">
+      <button type="button" data-expect="visible" style="position:fixed; top:4px; left:4px; margin:0">W07 fixed in on-screen transform</button>
+    </div>
+  </div>
+  <div class="cell">
+    <dialog id="dlg-show"><button type="button" data-expect="visible">W08 in dialog shown with show()</button></dialog>
+  </div>
+  <div class="cell">
+    <dialog id="dlg-closed"><button type="button" data-expect="hidden">W09 in dialog never opened</button></dialog>
+  </div>
+  <div class="cell">
+    <button type="button" popovertarget="pop-closed">Open the popover</button>
+    <div id="pop-closed" popover>
+      <button type="button" data-expect="open">W10 in closed popover</button>
+    </div>
+  </div>
+  <div class="cell">
+    <div id="pop-open" popover>
+      <button type="button" data-expect="visible">W11 in open popover</button>
+    </div>
+  </div>
+  <div class="cell wide">
+    <div style="contain:paint; width:70px; height:28px; position:relative; border:1px solid #888">
+      <button type="button" data-expect="hidden" style="position:absolute; left:200px; top:0">W12 outside contain paint</button>
+    </div>
+  </div>
+  <div class="cell">
+    <div style="contain:paint; width:220px; height:40px; border:1px solid #888">
+      <button type="button" data-expect="visible">W13 inside contain paint</button>
+    </div>
+  </div>
+  <div class="cell">
+    <button type="button" data-expect="hidden" style="zoom:0">W14 zoom 0</button>
+  </div>
+  <div class="cell">
+    <button type="button" data-expect="visible" style="zoom:2">W15 zoom 2</button>
+  </div>
+  <div class="cell" dir="rtl">
+    <div style="position:relative; height:40px; width:200px">
+      <button type="button" data-expect="hidden" style="position:absolute; inset-inline-end:-4000px">W16 RTL off the inline end</button>
+    </div>
+  </div>
+  <div class="cell" dir="rtl">
+    <button type="button" data-expect="visible">W17 RTL visible</button>
+  </div>
+  <div class="cell">
+    <div class="dropdown">
+      <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Bootstrap menu</button>
+      <ul class="dropdown-menu">
+        <li><button type="button" class="dropdown-item" data-expect="expand">W18 Bootstrap dropdown item</button></li>
+      </ul>
+    </div>
+  </div>
+  <div class="cell">
+    <ul class="nav nav-tabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#bs-one" role="tab" aria-controls="bs-one" aria-selected="true">One</button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#bs-two" role="tab" aria-controls="bs-two" aria-selected="false">Two</button>
+      </li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane show active" id="bs-one" role="tabpanel">first</div>
+      <div class="tab-pane" id="bs-two" role="tabpanel">
+        <button type="button" data-expect="tab">W19 Bootstrap tab</button>
+      </div>
+    </div>
+  </div>
+  <div class="cell">
+    <div id="vlist"></div>
+  </div>
+  <div class="cell">
+    <div style="display:inline-block; background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%228%22 height=%228%22%3E%3Crect width=%228%22 height=%228%22 fill=%22%23c45b2d%22/%3E%3C/svg%3E')">
+      <button type="button" data-expect="hidden" style="appearance:none; background:transparent; border:0; color:#c45b2d; font:16px sans-serif; padding:6px 10px">W22 same colour as image</button>
+    </div>
+  </div>
+  <div class="cell" style="background:#fff">
+    <button type="button" data-expect="visible" style="mix-blend-mode:multiply; background:#fff; color:#900; border:1px solid #900">W23 mix-blend multiply still seen</button>
+  </div>
+  <div class="cell">
+    <div style="filter:opacity(0)"><button type="button" data-expect="hidden">W24 parent filter opacity 0</button></div>
+  </div>
+  <div class="cell">
+    <button type="button" data-expect="hidden" style="zoom:0.01">W25 zoom 0.01</button>
+  </div>
+  <div class="cell">
+    <div style="display:inline-block; background:#c45b2d">
+      <button type="button" data-expect="hidden" style="appearance:none; background:transparent; border:0; color:#c45b2d; font:16px sans-serif; padding:6px 10px">W26 same colour as its background</button>
+    </div>
+  </div>
+  <div class="cell">
+    <!-- Same visual pattern as Bootstrap tabs, without aria-controls, so nothing in the markup names the panel. -->
+    <div role="tablist">
+      <button type="button" role="tab" aria-selected="true">Bs one</button>
+      <button type="button" role="tab" aria-selected="false">Bs two</button>
+    </div>
+    <div>
+      <div role="tabpanel">first panel</div>
+      <div role="tabpanel" style="display:none"><button type="button" data-expect="tab">W27 tab panel no aria-controls</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="/fw/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script type="application/json" id="absent-expect">[{"id":"W21","name":"W21 virtual row 500 not drawn","expect":"absent"}]</script>
+<script>
+document.getElementById('dlg-show').show();
+document.getElementById('pop-open').showPopover();
+(function () {
+  const host = document.getElementById('vlist');
+  const total = 1000;
+  const rowH = 28;
+  host.style.cssText = 'position:relative;height:48px;width:220px;overflow:auto;border:1px solid #888';
+  const spacer = document.createElement('div');
+  spacer.style.height = (total * rowH) + 'px';
+  host.appendChild(spacer);
+  const start = 0;
+  const count = Math.ceil(48 / rowH) + 1;
+  for (let i = start; i < Math.min(total, start + count); i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'position:absolute;left:0;height:26px;top:' + (i * rowH) + 'px';
+    b.textContent = i === 0 ? 'W20 virtual row in view' : ('row ' + i);
+    if (i === 0) b.setAttribute('data-expect', 'visible');
+    host.appendChild(b);
+  }
+})();
+</script>
+</body>
+</html>

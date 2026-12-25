@@ -1,0 +1,182 @@
+{
+ "port": 57992,
+ "pageUrl": "http://127.0.0.1:57992/",
+ "slim": [
+  {
+   "args": [
+    "session",
+    "start",
+    "http://127.0.0.1:57992/",
+    "--width",
+    "1280",
+    "--height",
+    "720"
+   ],
+   "code": 0,
+   "pid": 26216,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"session.start\",\"ms\":259,\"items\":[{\"session\":\"s1\",\"url\":\"http://127.0.0.1:57992/\"}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:26216) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "variants"
+   ],
+   "code": 0,
+   "pid": 45136,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"variants\",\"ms\":7,\"items\":[{\"conditions\":[],\"variants\":[]}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:45136) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "variants",
+    "--try"
+   ],
+   "code": 0,
+   "pid": 82844,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"variants\",\"ms\":141,\"items\":[{\"conditions\":[],\"variants\":[],\"tried\":[]}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:82844) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "resize",
+    "600",
+    "900"
+   ],
+   "code": 0,
+   "pid": 1848,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"resize\",\"ms\":3,\"items\":[{\"session\":\"s1\",\"viewport\":{\"width\":600,\"height\":900}}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:1848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "device",
+    "phone"
+   ],
+   "code": 0,
+   "pid": 24748,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"device\",\"ms\":98,\"items\":[{\"session\":\"s1\",\"device\":\"Pixel 7\",\"viewport\":{\"width\":412,\"height\":839}}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:24748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "device",
+    "desktop"
+   ],
+   "code": 0,
+   "pid": 22376,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"device\",\"ms\":99,\"items\":[{\"session\":\"s1\",\"device\":\"desktop\",\"viewport\":{\"width\":1280,\"height\":800}}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:22376) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "snap"
+   ],
+   "code": 0,
+   "pid": 50768,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"snap\",\"ms\":19,\"items\":[{\"url\":\"http://127.0.0.1:57992/\",\"title\":\"Extra visibility cases\",\"file\":\".playblocks\\\\snapshots\\\\s1-1.json\",\"visible\":77,\"reachable\":6},\"# Extra visibility cases\",\"n6 heading \\\"Extra visibility cases\\\"\",\"n15 button \\\"W03 in SVG foreignObject\\\"\",\"n22 text \\\"Sticky header\\\"\",\"n24 button \\\"W05 under sticky header\\\" ~dismiss n22\",\"n30 button \\\"W07 fixed in on-screen transform\\\"\",\"n32 dialog [open]\",\"# dialog\",\"n33 button \\\"W08 in dialog shown with show()\\\"\",\"# Extra visibility cases\",\"n38 button \\\"Open the popover\\\"\",\"n40 button \\\"W10 in closed popover\\\" ~open n38\",\"n43 button \\\"W11 in open popover\\\"\",\"n49 button \\\"W13 inside contain paint\\\"\",\"n51 button \\\"W14 zoom 0\\\"\",\"n53 button \\\"W15 zoom 2\\\"\",\"n58 button \\\"W17 RTL visible\\\"\",\"n61 button \\\"Bootstrap menu\\\" [collapsed]\",\"n64 button \\\"W18 Bootstrap dropdown item\\\"\",\"n68 tab \\\"One\\\" [selected]\",\"n70 tab \\\"Two\\\"\",\"n72 tabpanel\",\"n74 button \\\"W19 Bootstrap tab\\\"\",\"n78 button \\\"W20 virtual row in view\\\"\",\"n79 button \\\"row 1\\\"\",\"n80 button \\\"row 2\\\" ~scroll n76 dy=33\",\"n85 button \\\"W23 mix-blend multiply still seen\\\"\",\"n96 tab \\\"Bs one\\\" [selected]\",\"n97 tab \\\"Bs two\\\"\",\"n99 tabpanel\",\"n101 button \\\"W27 tab panel no aria-controls\\\" ~select n97\"]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:50768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "snapshot",
+    "viewer",
+    "C:\\pb\\gcc\\scratch\\agent\\.playblocks\\snapshots\\s1-1.json"
+   ],
+   "code": 0,
+   "pid": 9172,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"snapshot.viewer\",\"ms\":132,\"items\":[{\"file\":\"C:\\\\pb\\\\gcc\\\\scratch\\\\agent\\\\.playblocks\\\\snapshots\\\\viewer.html\",\"picture\":false}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:9172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "session",
+    "stop",
+    "--all"
+   ],
+   "code": 0,
+   "pid": 29332,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"session.stop\",\"ms\":144,\"items\":[{\"stopped\":1}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:29332) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  },
+  {
+   "args": [
+    "host",
+    "stop"
+   ],
+   "code": 0,
+   "pid": 64652,
+   "stdoutHead": [
+    "{\"ok\":true,\"op\":\"host.stop\",\"ms\":118,\"items\":[{\"stopped\":82412,\"graceful\":true}]}",
+    ""
+   ],
+   "stderrHead": [
+    "(node:64652) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    ""
+   ]
+  }
+ ]
+}
