@@ -1,0 +1,54 @@
+(node:8668) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49976) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:77640) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+screen primary=True bounds=0,0 1920x1080
+screen primary=False bounds=-1920,3 1920x1080
+place x=-1820 y=83 pid=9344
+hwnd=17696808 title=Untitled - Notepad before=-1559,90 1201x720 after=-1820,83 1201x720 ok=True
+
+  x  1 tests\notepad-nope.spec.ts:9:1 › click the Nope button in Notepad (9.6s)
+
+
+  1) tests\notepad-nope.spec.ts:9:1 › click the Nope button in Notepad › click the "Nope" Button in the "Notepad" App 
+
+    PbError: nothing matches the "Nope" Button
+
+
+    attachment #1: app: Notepad (outline) (text/plain) ─────────────────────────────────────────────
+    # Untitled - Notepad
+    n2 textbox "Text editor"
+    n6 listbox "System" (label n42 0.88)
+    n7 tab "Untitled. Unmodified." [selected]
+    n9 button "Close Tab"
+    n10 button "Add New Tab"
+    n14 menuitem "File"
+    n15 menuitem "Edit"
+    n16 menuitem "View"
+    n17 button "Headings" [collapsed]
+    n18 button "Lists" [collapsed]
+    n19...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: diagnosis: viewer (Notepad) (text/html) ─────────────────────────────────────────
+    test-results\notepad-nope-click-the-Nope-button-in-Notepad\attachments\diagnosis-viewer-Notepad--fca47318935d51c9c62a5c1bc6e79b147f3298a3.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\notepad-nope-click-the-Nope-button-in-Notepad\attachments\needs-investigation-4f25b97f4c07415105123435e19612b71091a85e.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\notepad-nope-click-the-Nope-button-in-Notepad\attachments\diagnosis-md-50f52fff1936e99f3437987336aaba7977992a57.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\notepad-nope-click-the-Nope-button-in-Notepad\error-context.md
+
+  1 failed
+    tests\notepad-nope.spec.ts:9:1 › click the Nope button in Notepad ──────────────────────────────
+{"ok":false,"op":"test","ms":11515,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: notepad-nope.spec.ts:9 click the Nope button in Notepad: PbError: nothing matches the \"Nope\" Button; in \"click the \"Nope\" Button in the \"Notepad\" App\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}

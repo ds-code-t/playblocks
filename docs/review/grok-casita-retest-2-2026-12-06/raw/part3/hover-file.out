@@ -1,0 +1,46 @@
+(node:80372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:73112) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:21784) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\hover-file.spec.ts:5:3 › open Notepad then hover File (1) (2.4s)
+  ok 2 tests\hover-file.spec.ts:5:3 › open Notepad then hover File (2) (2.5s)
+  ok 3 tests\hover-file.spec.ts:5:3 › open Notepad then hover File (3) (1.5s)
+  ok 4 tests\hover-file.spec.ts:5:3 › open Notepad then hover File (4) (2.2s)
+  x  5 tests\hover-file.spec.ts:5:3 › open Notepad then hover File (5) (11.7s)
+
+
+  1) tests\hover-file.spec.ts:5:3 › open Notepad then hover File (5) › hover over the "File" Menu item 
+
+    PbError: nothing matches the "File" Menu item
+
+
+    attachment #1: app: Notepad (outline) (text/plain) ─────────────────────────────────────────────
+    n2 listbox
+    n3 tab "Untitled. Unmodified." [selected]
+    n5 button "Close Tab"
+    n6 button "Add New Tab"
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: diagnosis: viewer (Notepad) (text/html) ─────────────────────────────────────────
+    test-results\hover-file-open-Notepad-then-hover-File-5-\attachments\diagnosis-viewer-Notepad--3cec5c869eef8ebd418ed76d0ea70c6d5a60869d.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\hover-file-open-Notepad-then-hover-File-5-\attachments\needs-investigation-bc12c57827363fab9a0dffea192b5beb7c9b9618.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\hover-file-open-Notepad-then-hover-File-5-\attachments\diagnosis-md-34f63ff6a03d7921ce258c3eed37b8c5389cb59f.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\hover-file-open-Notepad-then-hover-File-5-\error-context.md
+
+  1 failed
+    tests\hover-file.spec.ts:5:3 › open Notepad then hover File (5) ────────────────────────────────
+  4 passed (21.4s)
+{"ok":false,"op":"test","ms":22114,"err":{"code":"E_ASSERT","msg":"1 failed, 4 passed: hover-file.spec.ts:5 open Notepad then hover File (5): PbError: nothing matches the \"File\" Menu item; in \"hover over the \"File\" Menu item\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}

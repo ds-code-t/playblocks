@@ -1,0 +1,527 @@
+{
+ "title": "Notepad: the window at the failure",
+ "stage": {
+  "w": "",
+  "h": ""
+ },
+ "image": {
+  "complete": true,
+  "w": 1201,
+  "h": 720
+ },
+ "boxes": [
+  {
+   "ref": "n0",
+   "role": "window",
+   "name": "Untitled - Notepad",
+   "level": "visible",
+   "states": [],
+   "left": "0px",
+   "top": "0px",
+   "width": "1201px",
+   "height": "720px"
+  },
+  {
+   "ref": "n1",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "6px",
+   "top": "75px",
+   "width": "1189px",
+   "height": "607px"
+  },
+  {
+   "ref": "n2",
+   "role": "textbox",
+   "name": "Text editor",
+   "level": "visible",
+   "states": [],
+   "left": "6px",
+   "top": "75px",
+   "width": "1189px",
+   "height": "607px"
+  },
+  {
+   "ref": "n3",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "46px",
+   "top": "10px",
+   "width": "287px",
+   "height": "32px"
+  },
+  {
+   "ref": "n4",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "46px",
+   "top": "10px",
+   "width": "287px",
+   "height": "32px"
+  },
+  {
+   "ref": "n5",
+   "role": "tablist",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "46px",
+   "top": "10px",
+   "width": "287px",
+   "height": "32px"
+  },
+  {
+   "ref": "n6",
+   "role": "listbox",
+   "name": "System",
+   "level": "visible",
+   "states": [],
+   "left": "48px",
+   "top": "10px",
+   "width": "248px",
+   "height": "32px"
+  },
+  {
+   "ref": "n7",
+   "role": "tab",
+   "name": "Untitled. Unmodified.",
+   "level": "visible",
+   "states": [
+    "selected"
+   ],
+   "left": "50px",
+   "top": "10px",
+   "width": "246px",
+   "height": "32px"
+  },
+  {
+   "ref": "n8",
+   "role": "text",
+   "name": "Untitled",
+   "level": "visible",
+   "states": [],
+   "left": "63px",
+   "top": "18px",
+   "width": "44px",
+   "height": "15px"
+  },
+  {
+   "ref": "n9",
+   "role": "button",
+   "name": "Close Tab",
+   "level": "visible",
+   "states": [],
+   "left": "255px",
+   "top": "14px",
+   "width": "32px",
+   "height": "24px"
+  },
+  {
+   "ref": "n10",
+   "role": "button",
+   "name": "Add New Tab",
+   "level": "visible",
+   "states": [],
+   "left": "299px",
+   "top": "16px",
+   "width": "32px",
+   "height": "24px"
+  },
+  {
+   "ref": "n11",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "6px",
+   "top": "42px",
+   "width": "1189px",
+   "height": "33px"
+  },
+  {
+   "ref": "n12",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "6px",
+   "top": "42px",
+   "width": "1189px",
+   "height": "33px"
+  },
+  {
+   "ref": "n13",
+   "role": "menubar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "6px",
+   "top": "42px",
+   "width": "159px",
+   "height": "32px"
+  },
+  {
+   "ref": "n14",
+   "role": "menuitem",
+   "name": "File",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "10px",
+   "top": "42px",
+   "width": "41px",
+   "height": "32px"
+  },
+  {
+   "ref": "n15",
+   "role": "menuitem",
+   "name": "Edit",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "59px",
+   "top": "42px",
+   "width": "44px",
+   "height": "32px"
+  },
+  {
+   "ref": "n16",
+   "role": "menuitem",
+   "name": "View",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "111px",
+   "top": "42px",
+   "width": "50px",
+   "height": "32px"
+  },
+  {
+   "ref": "n17",
+   "role": "button",
+   "name": "Headings",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "437px",
+   "top": "42px",
+   "width": "56px",
+   "height": "32px"
+  },
+  {
+   "ref": "n18",
+   "role": "button",
+   "name": "Lists",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "493px",
+   "top": "42px",
+   "width": "56px",
+   "height": "32px"
+  },
+  {
+   "ref": "n19",
+   "role": "button",
+   "name": "Bold (Ctrl+B)",
+   "level": "visible",
+   "states": [],
+   "left": "549px",
+   "top": "42px",
+   "width": "32px",
+   "height": "32px"
+  },
+  {
+   "ref": "n20",
+   "role": "button",
+   "name": "Italic (Ctrl+I)",
+   "level": "visible",
+   "states": [],
+   "left": "581px",
+   "top": "42px",
+   "width": "32px",
+   "height": "32px"
+  },
+  {
+   "ref": "n21",
+   "role": "button",
+   "name": "Strikethrough (Ctrl+Shift+X)",
+   "level": "visible",
+   "states": [],
+   "left": "613px",
+   "top": "42px",
+   "width": "32px",
+   "height": "32px"
+  },
+  {
+   "ref": "n22",
+   "role": "button",
+   "name": "Link (Ctrl+K)",
+   "level": "visible",
+   "states": [],
+   "left": "645px",
+   "top": "42px",
+   "width": "32px",
+   "height": "32px"
+  },
+  {
+   "ref": "n23",
+   "role": "button",
+   "name": "Table",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "677px",
+   "top": "42px",
+   "width": "56px",
+   "height": "32px"
+  },
+  {
+   "ref": "n24",
+   "role": "button",
+   "name": "Clear formatting (Ctrl+Space)",
+   "level": "visible",
+   "states": [],
+   "left": "733px",
+   "top": "42px",
+   "width": "32px",
+   "height": "32px"
+  },
+  {
+   "ref": "n25",
+   "role": "button",
+   "name": "Writing tools",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "1029px",
+   "top": "42px",
+   "width": "56px",
+   "height": "32px"
+  },
+  {
+   "ref": "n26",
+   "role": "button",
+   "name": "What's new",
+   "level": "visible",
+   "states": [],
+   "left": "1089px",
+   "top": "43px",
+   "width": "30px",
+   "height": "30px"
+  },
+  {
+   "ref": "n27",
+   "role": "button",
+   "name": "User avatar",
+   "level": "visible",
+   "states": [],
+   "left": "1123px",
+   "top": "42px",
+   "width": "30px",
+   "height": "32px"
+  },
+  {
+   "ref": "n28",
+   "role": "button",
+   "name": "Settings",
+   "level": "visible",
+   "states": [],
+   "left": "1157px",
+   "top": "42px",
+   "width": "30px",
+   "height": "32px"
+  },
+  {
+   "ref": "n32",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "6px",
+   "top": "682px",
+   "width": "1189px",
+   "height": "32px"
+  },
+  {
+   "ref": "n33",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "6px",
+   "top": "682px",
+   "width": "1189px",
+   "height": "32px"
+  },
+  {
+   "ref": "n34",
+   "role": "text",
+   "name": "Line 1, Column 1",
+   "level": "visible",
+   "states": [],
+   "left": "22px",
+   "top": "690px",
+   "width": "59px",
+   "height": "16px"
+  },
+  {
+   "ref": "n35",
+   "role": "text",
+   "name": "0 characters",
+   "level": "visible",
+   "states": [],
+   "left": "111px",
+   "top": "690px",
+   "width": "66px",
+   "height": "16px"
+  },
+  {
+   "ref": "n36",
+   "role": "text",
+   "name": "Plain text",
+   "level": "visible",
+   "states": [],
+   "left": "313px",
+   "top": "682px",
+   "width": "62px",
+   "height": "32px"
+  },
+  {
+   "ref": "n37",
+   "role": "text",
+   "name": "Zoom",
+   "level": "visible",
+   "states": [],
+   "left": "824px",
+   "top": "690px",
+   "width": "32px",
+   "height": "16px"
+  },
+  {
+   "ref": "n38",
+   "role": "text",
+   "name": "Windows (CRLF)",
+   "level": "visible",
+   "states": [],
+   "left": "892px",
+   "top": "690px",
+   "width": "91px",
+   "height": "16px"
+  },
+  {
+   "ref": "n39",
+   "role": "text",
+   "name": "UTF-8",
+   "level": "visible",
+   "states": [],
+   "left": "1060px",
+   "top": "690px",
+   "width": "36px",
+   "height": "16px"
+  },
+  {
+   "ref": "n40",
+   "role": "banner",
+   "name": "Untitled - Notepad",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "8px",
+   "width": "1185px",
+   "height": "23px"
+  },
+  {
+   "ref": "n41",
+   "role": "menubar",
+   "name": "System Menu Bar",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "8px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n42",
+   "role": "menuitem",
+   "name": "System",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "8px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n43",
+   "role": "button",
+   "name": "Minimize",
+   "level": "visible",
+   "states": [],
+   "left": "1056px",
+   "top": "1px",
+   "width": "47px",
+   "height": "30px"
+  },
+  {
+   "ref": "n44",
+   "role": "button",
+   "name": "Maximize",
+   "level": "visible",
+   "states": [],
+   "left": "1103px",
+   "top": "1px",
+   "width": "46px",
+   "height": "30px"
+  },
+  {
+   "ref": "n45",
+   "role": "button",
+   "name": "Close",
+   "level": "visible",
+   "states": [],
+   "left": "1149px",
+   "top": "1px",
+   "width": "47px",
+   "height": "30px"
+  }
+ ],
+ "boxCount": 43,
+ "graftedCount": 0,
+ "negativeCount": 0,
+ "negative": [],
+ "fileBox": {
+  "ref": "n14",
+  "role": "menuitem",
+  "name": "File",
+  "level": "visible",
+  "states": [
+   "collapsed"
+  ],
+  "left": "10px",
+  "top": "42px",
+  "width": "41px",
+  "height": "32px"
+ },
+ "panel": "n14  menuitem \"File\"\nlevel: visible\nstates: collapsed"
+}

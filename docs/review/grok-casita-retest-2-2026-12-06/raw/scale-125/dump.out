@@ -1,0 +1,11 @@
+node.exe : (node:64660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At C:\pb\gcc\scratch\run-dump-checked.ps1:21 char:1
++ & node scripts/composite-dump.ts --desktop notepad.exe --name notepad ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:64660) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+C:\pb\gcc\scratch\desktop\desktop-notepad125.uia.json 548 ms (cache), providers loaded, OCR not available here
+WALL_MS=3609
+EXIT=0

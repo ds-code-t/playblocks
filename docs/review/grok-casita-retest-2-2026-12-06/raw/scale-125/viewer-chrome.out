@@ -1,0 +1,194 @@
+node.exe : (node:21528) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At C:\pb\gcc\scratch\run-viewer.ps1:6 char:1
++ & node docs/review/grok-casita-retest-2-2026-12-06/viewer-chrome.mjs  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:21528) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+CHROME_PIDS=27064,81580,68440,78736,67100,13576,48648,26556
+title=Notepad: the window at the failure boxes=43 negative=0 dpr=1.25 image=1501x900 stage=x
+PANEL
+n14  menuitem "File"
+level: visible
+states: collapsed
+MEASURE
+{
+  "scale": {
+    "sx": 1,
+    "sy": 1,
+    "image": [
+      1501,
+      900
+    ],
+    "stage": [
+      1501,
+      900
+    ]
+  },
+  "paper": {
+    "x": 8,
+    "y": 94,
+    "w": 1486,
+    "h": 758,
+    "samples": 281586
+  },
+  "controls": [
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "x": 8,
+      "y": 93,
+      "w": 1485,
+      "h": 759,
+      "ink": {
+        "count": 63,
+        "css": {
+          "x": 28,
+          "y": 113,
+          "w": 1469,
+          "h": 199
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 4,
+          "bottom": 0
+        },
+        "centerDx": 12,
+        "centerDy": -260
+      }
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "x": 13,
+      "y": 52,
+      "w": 52,
+      "h": 40,
+      "ink": {
+        "count": 15,
+        "css": {
+          "x": 30,
+          "y": 40,
+          "w": 15,
+          "h": 1
+        },
+        "outside": {
+          "left": 0,
+          "top": 12,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": -1.5,
+        "centerDy": -31.5
+      }
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "x": 75,
+      "y": 52,
+      "w": 55,
+      "h": 40,
+      "ink": {
+        "count": 0
+      }
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "x": 140,
+      "y": 52,
+      "w": 62,
+      "h": 40,
+      "ink": {
+        "count": 0
+      }
+    },
+    {
+      "ref": "n43",
+      "role": "button",
+      "name": "Minimize",
+      "x": 1315,
+      "y": 1,
+      "w": 60,
+      "h": 37,
+      "ink": {
+        "count": 12,
+        "css": {
+          "x": 1340,
+          "y": 18,
+          "w": 12,
+          "h": 1
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": 1,
+        "centerDy": -1
+      }
+    },
+    {
+      "ref": "n44",
+      "role": "button",
+      "name": "Maximize",
+      "x": 1375,
+      "y": 1,
+      "w": 59,
+      "h": 37,
+      "ink": {
+        "count": 40,
+        "css": {
+          "x": 1398,
+          "y": 13,
+          "w": 12,
+          "h": 12
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": -0.5,
+        "centerDy": -0.5
+      }
+    },
+    {
+      "ref": "n45",
+      "role": "button",
+      "name": "Close",
+      "x": 1434,
+      "y": 1,
+      "w": 60,
+      "h": 37,
+      "ink": {
+        "count": 39,
+        "css": {
+          "x": 1457,
+          "y": 0,
+          "w": 42,
+          "h": 25
+        },
+        "outside": {
+          "left": 0,
+          "top": 1,
+          "right": 5,
+          "bottom": 0
+        },
+        "centerDx": 14,
+        "centerDy": -7
+      }
+    }
+  ]
+}
+WALL_MS=1670
+EXIT=0

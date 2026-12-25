@@ -1,0 +1,154 @@
+{
+ "v": 1,
+ "id": "20261206-101648-65c9/element-with-opacity-0-01-31ed75df-r0",
+ "launch": "20261206-101648-65c9",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-99abeae664be104766c3",
+  "title": "element with opacity 0.01",
+  "titlePath": [
+   "explain.spec.ts",
+   "element with opacity 0.01"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 60,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T17:16:55.234Z",
+ "ms": 2633,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:63:d07670eb536a",
+   "file": "tests/explain.spec.ts",
+   "line": 63,
+   "hash": "d07670eb536a",
+   "path": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "title": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "cat": "test.step",
+   "start": 1796577415594,
+   "ms": 2119,
+   "ok": false,
+   "err": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it"
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796577415387,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Faint",
+      "category": "Button"
+     }
+    },
+    {
+     "verb": "assert",
+     "check": "ensure",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Faint",
+      "category": "Button"
+     },
+     "expect": "text",
+     "value": "nope"
+    }
+   ],
+   "actor": "me",
+   "at": 1796577415597,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796577415598,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Faint\" Button",
+   "status": "failed",
+   "ms": 2090,
+   "at": 1796577417689,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Faint\" Button",
+   "file": "attachments/0-frozen-click-the-faint-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Faint\" Button",
+   "file": "attachments/1-after-click-the-Faint-Button-2e6ae6df849200c26dd2ac5b1f895270a86b6473.jpg",
+   "type": "image/jpeg"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-184d297729a83077b078e7f6da94a3806d25b18e.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-795a1f3bf505bfa26fd00756166424e4e5b0f704.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-4ec76f466f06d1de54a2965c94ed886dc259db68.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-c18962da98008d1c783c9f82d89c0c2c19f78077.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-93939bb37eb1b6622f57526f398fc09fc0423b88.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-with-opacity-0-01/trace.zip",
+ "tags": []
+}

@@ -1,0 +1,157 @@
+{
+  "summary": {
+    "viewport": {
+      "width": 1501,
+      "height": 900
+    },
+    "meta": {
+      "title": "Untitled - Notepad",
+      "app": "notepad.exe",
+      "capturedAt": "2026-12-06T17:53:34.222Z"
+    },
+    "frame": null,
+    "sources": [
+      {
+        "name": "uia",
+        "ms": 548,
+        "nodes": 46
+      }
+    ],
+    "kind": "desktop",
+    "scaleKeys": [],
+    "rawScaleKeys": [],
+    "rawMeta": {
+      "real": true,
+      "os": "win32",
+      "app": "notepad.exe",
+      "ms": 548,
+      "bulk": "cache",
+      "providers": "loaded",
+      "capturedAt": "2026-12-06T17:53:34.222Z"
+    },
+    "rawRect": [
+      -1720,
+      123,
+      1501,
+      900
+    ],
+    "editor": {
+      "ref": "n2",
+      "box": {
+        "x": 8,
+        "y": 93,
+        "w": 1485,
+        "h": 759
+      }
+    },
+    "file": {
+      "ref": "n14",
+      "box": {
+        "x": 13,
+        "y": 52,
+        "w": 52,
+        "h": 40
+      }
+    },
+    "nodeCount": 48
+  },
+  "picked": [
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "level": "visible",
+      "box": {
+        "x": 8,
+        "y": 93,
+        "w": 1485,
+        "h": 759
+      },
+      "evidence": {
+        "ref": "n2",
+        "role": "textbox",
+        "name": "Text editor",
+        "level": "visible",
+        "claims": {
+          "role": [
+            {
+              "s": "uia",
+              "v": "textbox"
+            }
+          ],
+          "name": [
+            {
+              "s": "uia",
+              "v": "Text editor"
+            }
+          ]
+        },
+        "facts": [
+          {
+            "fact": "box",
+            "value": {
+              "x": 8,
+              "y": 93,
+              "w": 1485,
+              "h": 759
+            },
+            "s": "uia"
+          }
+        ],
+        "unknown": [
+          "whether something covers it: no hit test here",
+          "whether it is drawn: no screenshot in this capture (the pixels source can tell)"
+        ]
+      }
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "level": "visible",
+      "box": {
+        "x": 13,
+        "y": 52,
+        "w": 52,
+        "h": 40
+      },
+      "evidence": {
+        "ref": "n14",
+        "role": "menuitem",
+        "name": "File",
+        "level": "visible",
+        "claims": {
+          "role": [
+            {
+              "s": "uia",
+              "v": "menuitem"
+            }
+          ],
+          "name": [
+            {
+              "s": "uia",
+              "v": "File"
+            }
+          ]
+        },
+        "facts": [
+          {
+            "fact": "box",
+            "value": {
+              "x": 13,
+              "y": 52,
+              "w": 52,
+              "h": 40
+            },
+            "s": "uia"
+          }
+        ],
+        "unknown": [
+          "whether something covers it: no hit test here",
+          "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+          "whether its text has ink: no colours from this source"
+        ]
+      }
+    }
+  ]
+}

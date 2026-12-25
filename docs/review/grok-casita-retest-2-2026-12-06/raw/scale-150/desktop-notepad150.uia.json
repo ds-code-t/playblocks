@@ -1,0 +1,881 @@
+{
+ "meta": {
+  "real": true,
+  "os": "win32",
+  "app": "notepad.exe",
+  "ms": 366,
+  "bulk": "cache",
+  "providers": "loaded",
+  "capturedAt": "2026-12-06T18:07:45.788Z"
+ },
+ "states": [
+  {
+   "type": "Window",
+   "name": "Untitled - Notepad",
+   "automationId": "",
+   "className": "Notepad",
+   "localType": "window",
+   "enabled": true,
+   "offscreen": false,
+   "focused": false,
+   "password": false,
+   "runtimeId": "42.15271326",
+   "rect": [
+    -1801,
+    3,
+    1802,
+    1008
+   ],
+   "children": [
+    {
+     "type": "Pane",
+     "name": "",
+     "automationId": "",
+     "className": "NotepadTextBox",
+     "localType": "pane",
+     "enabled": true,
+     "offscreen": false,
+     "focused": true,
+     "password": false,
+     "runtimeId": "42.6292952",
+     "rect": [
+      -1792,
+      115,
+      1784,
+      839
+     ],
+     "msaaRole": 10,
+     "children": [
+      {
+       "type": "Document",
+       "name": "Text editor",
+       "automationId": "",
+       "className": "RichEditD2DPT",
+       "localType": "document",
+       "enabled": true,
+       "offscreen": false,
+       "focused": true,
+       "password": false,
+       "runtimeId": "42.12917190",
+       "rect": [
+        -1792,
+        115,
+        1784,
+        839
+       ],
+       "value": ""
+      }
+     ]
+    },
+    {
+     "type": "Pane",
+     "name": "",
+     "automationId": "",
+     "className": "Microsoft.UI.Content.DesktopChildSiteBridge",
+     "localType": "pane",
+     "enabled": true,
+     "offscreen": false,
+     "focused": false,
+     "password": false,
+     "runtimeId": "42.12583640",
+     "rect": [
+      -1732,
+      17,
+      431,
+      48
+     ],
+     "msaaRole": 10,
+     "children": [
+      {
+       "type": "Pane",
+       "name": "",
+       "automationId": "",
+       "className": "InputSiteWindowClass",
+       "localType": "pane",
+       "enabled": true,
+       "offscreen": false,
+       "focused": true,
+       "password": false,
+       "runtimeId": "42.14421508",
+       "rect": [
+        -1732,
+        17,
+        431,
+        48
+       ],
+       "msaaRole": 10,
+       "children": [
+        {
+         "type": "Tab",
+         "name": "",
+         "automationId": "Tabs",
+         "className": "Microsoft.UI.Xaml.Controls.TabView",
+         "localType": "tab",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.14421508.4.1",
+         "rect": [
+          -1732,
+          17,
+          431,
+          48
+         ],
+         "children": [
+          {
+           "type": "List",
+           "name": "",
+           "automationId": "TabListView",
+           "className": "ListView",
+           "localType": "list",
+           "enabled": true,
+           "offscreen": false,
+           "focused": false,
+           "password": false,
+           "runtimeId": "42.14421508.4.2",
+           "rect": [
+            -1729,
+            17,
+            372,
+            48
+           ],
+           "scroll": {
+            "vView": 100,
+            "hView": 100,
+            "v": -1,
+            "h": -1
+           },
+           "children": [
+            {
+             "type": "TabItem",
+             "name": "Untitled. Unmodified.",
+             "automationId": "",
+             "className": "ListViewItem",
+             "localType": "tab item",
+             "enabled": true,
+             "offscreen": false,
+             "focused": false,
+             "password": false,
+             "runtimeId": "42.14421508.4.3",
+             "rect": [
+              -1726,
+              17,
+              369,
+              48
+             ],
+             "selected": true,
+             "children": [
+              {
+               "type": "Text",
+               "name": "Untitled",
+               "automationId": "",
+               "className": "TextBlock",
+               "localType": "text",
+               "enabled": true,
+               "offscreen": false,
+               "focused": false,
+               "password": false,
+               "runtimeId": "42.14421508.4.4",
+               "rect": [
+                -1707,
+                29,
+                67,
+                23
+               ]
+              },
+              {
+               "type": "Button",
+               "name": "Close Tab",
+               "automationId": "CloseButton",
+               "className": "Button",
+               "localType": "button",
+               "enabled": true,
+               "offscreen": false,
+               "focused": false,
+               "password": false,
+               "runtimeId": "42.14421508.4.5",
+               "rect": [
+                -1418,
+                23,
+                48,
+                36
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "Button",
+           "name": "Add New Tab",
+           "automationId": "AddButton",
+           "className": "Button",
+           "localType": "button",
+           "enabled": true,
+           "offscreen": false,
+           "focused": false,
+           "password": false,
+           "runtimeId": "42.14421508.4.6",
+           "rect": [
+            -1352,
+            26,
+            48,
+            36
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "Pane",
+     "name": "",
+     "automationId": "",
+     "className": "Microsoft.UI.Content.DesktopChildSiteBridge",
+     "localType": "pane",
+     "enabled": true,
+     "offscreen": false,
+     "focused": false,
+     "password": false,
+     "runtimeId": "42.33098412",
+     "rect": [
+      -1792,
+      65,
+      1784,
+      50
+     ],
+     "msaaRole": 10,
+     "children": [
+      {
+       "type": "Pane",
+       "name": "",
+       "automationId": "",
+       "className": "InputSiteWindowClass",
+       "localType": "pane",
+       "enabled": true,
+       "offscreen": false,
+       "focused": true,
+       "password": false,
+       "runtimeId": "42.12651000",
+       "rect": [
+        -1792,
+        65,
+        1784,
+        50
+       ],
+       "msaaRole": 10,
+       "children": [
+        {
+         "type": "MenuBar",
+         "name": "",
+         "automationId": "MenuBar",
+         "className": "",
+         "localType": "menu bar",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.7",
+         "rect": [
+          -1792,
+          65,
+          239,
+          48
+         ],
+         "children": [
+          {
+           "type": "MenuItem",
+           "name": "File",
+           "automationId": "File",
+           "className": "Microsoft.UI.Xaml.Controls.MenuBarItem",
+           "localType": "menu item",
+           "enabled": true,
+           "offscreen": false,
+           "focused": false,
+           "password": false,
+           "runtimeId": "42.12651000.4.8",
+           "rect": [
+            -1786,
+            65,
+            62,
+            48
+           ],
+           "expand": "Collapsed"
+          },
+          {
+           "type": "MenuItem",
+           "name": "Edit",
+           "automationId": "Edit",
+           "className": "Microsoft.UI.Xaml.Controls.MenuBarItem",
+           "localType": "menu item",
+           "enabled": true,
+           "offscreen": false,
+           "focused": false,
+           "password": false,
+           "runtimeId": "42.12651000.4.9",
+           "rect": [
+            -1712,
+            65,
+            66,
+            48
+           ],
+           "expand": "Collapsed"
+          },
+          {
+           "type": "MenuItem",
+           "name": "View",
+           "automationId": "View",
+           "className": "Microsoft.UI.Xaml.Controls.MenuBarItem",
+           "localType": "menu item",
+           "enabled": true,
+           "offscreen": false,
+           "focused": false,
+           "password": false,
+           "runtimeId": "42.12651000.4.10",
+           "rect": [
+            -1634,
+            65,
+            75,
+            48
+           ],
+           "expand": "Collapsed"
+          }
+         ]
+        },
+        {
+         "type": "Button",
+         "name": "Headings",
+         "automationId": "",
+         "className": "Microsoft.UI.Xaml.Controls.DropDownButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.11",
+         "rect": [
+          -1146,
+          65,
+          84,
+          48
+         ],
+         "expand": "Collapsed"
+        },
+        {
+         "type": "Button",
+         "name": "Lists",
+         "automationId": "",
+         "className": "Microsoft.UI.Xaml.Controls.DropDownButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.12",
+         "rect": [
+          -1062,
+          65,
+          83,
+          48
+         ],
+         "expand": "Collapsed"
+        },
+        {
+         "type": "Button",
+         "name": "Bold (Ctrl+B)",
+         "automationId": "",
+         "className": "ToggleButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.13",
+         "rect": [
+          -979,
+          65,
+          48,
+          48
+         ],
+         "toggle": "Off"
+        },
+        {
+         "type": "Button",
+         "name": "Italic (Ctrl+I)",
+         "automationId": "",
+         "className": "ToggleButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.14",
+         "rect": [
+          -931,
+          65,
+          48,
+          48
+         ],
+         "toggle": "Off"
+        },
+        {
+         "type": "Button",
+         "name": "Strikethrough (Ctrl+Shift+X)",
+         "automationId": "",
+         "className": "ToggleButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.15",
+         "rect": [
+          -883,
+          65,
+          48,
+          48
+         ],
+         "toggle": "Off"
+        },
+        {
+         "type": "Button",
+         "name": "Link (Ctrl+K)",
+         "automationId": "",
+         "className": "ToggleButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.16",
+         "rect": [
+          -835,
+          65,
+          48,
+          48
+         ],
+         "toggle": "Off"
+        },
+        {
+         "type": "Button",
+         "name": "Table",
+         "automationId": "",
+         "className": "Microsoft.UI.Xaml.Controls.DropDownButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.17",
+         "rect": [
+          -787,
+          65,
+          84,
+          48
+         ],
+         "expand": "Collapsed"
+        },
+        {
+         "type": "Button",
+         "name": "Clear formatting (Ctrl+Space)",
+         "automationId": "",
+         "className": "ToggleButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.18",
+         "rect": [
+          -702,
+          65,
+          48,
+          48
+         ],
+         "toggle": "Off"
+        },
+        {
+         "type": "Button",
+         "name": "Writing tools",
+         "automationId": "RewriteDropDownButton",
+         "className": "Microsoft.UI.Xaml.Controls.DropDownButton",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.19",
+         "rect": [
+          -257,
+          65,
+          83,
+          48
+         ],
+         "expand": "Collapsed"
+        },
+        {
+         "type": "Button",
+         "name": "What's new",
+         "automationId": "FREButton",
+         "className": "Button",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.20",
+         "rect": [
+          -168,
+          67,
+          45,
+          45
+         ]
+        },
+        {
+         "type": "Button",
+         "name": "User avatar",
+         "automationId": "AvatarButton",
+         "className": "Button",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.21",
+         "rect": [
+          -117,
+          65,
+          45,
+          48
+         ]
+        },
+        {
+         "type": "Button",
+         "name": "Settings",
+         "automationId": "SettingsButton",
+         "className": "Button",
+         "localType": "button",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.23",
+         "rect": [
+          -66,
+          65,
+          45,
+          48
+         ]
+        },
+        {
+         "type": "Window",
+         "name": "",
+         "automationId": "PrivacyTeachingTip",
+         "className": "Microsoft.UI.Xaml.Controls.TeachingTip",
+         "localType": "window",
+         "enabled": true,
+         "offscreen": true,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.24"
+        },
+        {
+         "type": "Pane",
+         "name": "",
+         "automationId": "PsDownloadDetailTeachingTip",
+         "className": "Microsoft.UI.Xaml.Controls.TeachingTip",
+         "localType": "pane",
+         "enabled": true,
+         "offscreen": true,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.25"
+        },
+        {
+         "type": "Pane",
+         "name": "Local AI model must complete downloading to use this feature while signed out.",
+         "automationId": "PsDownloadLightTeachingTip",
+         "className": "Microsoft.UI.Xaml.Controls.TeachingTip",
+         "localType": "pane",
+         "enabled": true,
+         "offscreen": true,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.12651000.4.26"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "Pane",
+     "name": "",
+     "automationId": "",
+     "className": "Microsoft.UI.Content.DesktopChildSiteBridge",
+     "localType": "pane",
+     "enabled": false,
+     "offscreen": false,
+     "focused": false,
+     "password": false,
+     "runtimeId": "42.5048290",
+     "rect": [
+      -1792,
+      954,
+      1784,
+      48
+     ],
+     "msaaRole": 10,
+     "children": [
+      {
+       "type": "Pane",
+       "name": "",
+       "automationId": "",
+       "className": "InputSiteWindowClass",
+       "localType": "pane",
+       "enabled": false,
+       "offscreen": false,
+       "focused": true,
+       "password": false,
+       "runtimeId": "42.5506632",
+       "rect": [
+        -1792,
+        954,
+        1784,
+        48
+       ],
+       "msaaRole": 10,
+       "children": [
+        {
+         "type": "Text",
+         "name": "Line 1,\nColumn 1",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.27",
+         "rect": [
+          -1768,
+          966,
+          88,
+          24
+         ]
+        },
+        {
+         "type": "Text",
+         "name": "0 characters",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.28",
+         "rect": [
+          -1634,
+          966,
+          98,
+          24
+         ]
+        },
+        {
+         "type": "Text",
+         "name": "Plain text",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.29",
+         "rect": [
+          -1331,
+          954,
+          93,
+          48
+         ]
+        },
+        {
+         "type": "Text",
+         "name": "Zoom",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.30",
+         "rect": [
+          -564,
+          966,
+          47,
+          24
+         ]
+        },
+        {
+         "type": "Text",
+         "name": " Windows (CRLF)",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.31",
+         "rect": [
+          -462,
+          966,
+          136,
+          24
+         ]
+        },
+        {
+         "type": "Text",
+         "name": " UTF-8",
+         "automationId": "ContentTextBlock",
+         "className": "TextBlock",
+         "localType": "text",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "42.5506632.4.32",
+         "rect": [
+          -210,
+          966,
+          54,
+          24
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "TitleBar",
+     "name": "Untitled - Notepad",
+     "automationId": "TitleBar",
+     "className": "",
+     "localType": "title bar",
+     "enabled": true,
+     "offscreen": false,
+     "focused": false,
+     "password": false,
+     "runtimeId": "4.15271326.0",
+     "rect": [
+      -1790,
+      14,
+      1780,
+      34
+     ],
+     "children": [
+      {
+       "type": "MenuBar",
+       "name": "System Menu Bar",
+       "automationId": "SystemMenuBar",
+       "className": "",
+       "localType": "menu bar",
+       "enabled": true,
+       "offscreen": false,
+       "focused": false,
+       "password": false,
+       "runtimeId": "1.15271326.66089",
+       "rect": [
+        -1790,
+        14,
+        33,
+        33
+       ],
+       "children": [
+        {
+         "type": "MenuItem",
+         "name": "System",
+         "automationId": "Item 1",
+         "className": "",
+         "localType": "menu item",
+         "enabled": true,
+         "offscreen": false,
+         "focused": false,
+         "password": false,
+         "runtimeId": "1.15271326.66089.0",
+         "rect": [
+          -1790,
+          14,
+          33,
+          33
+         ],
+         "expand": "Collapsed"
+        }
+       ]
+      },
+      {
+       "type": "Button",
+       "name": "Minimize",
+       "automationId": "Minimize",
+       "className": "",
+       "localType": "button",
+       "enabled": true,
+       "offscreen": false,
+       "focused": false,
+       "password": false,
+       "runtimeId": "4.15271326.0.2",
+       "rect": [
+        -219,
+        4,
+        71,
+        44
+       ]
+      },
+      {
+       "type": "Button",
+       "name": "Maximize",
+       "automationId": "Maximize",
+       "className": "",
+       "localType": "button",
+       "enabled": true,
+       "offscreen": false,
+       "focused": false,
+       "password": false,
+       "runtimeId": "4.15271326.0.3",
+       "rect": [
+        -148,
+        4,
+        70,
+        44
+       ]
+      },
+      {
+       "type": "Button",
+       "name": "Close",
+       "automationId": "Close",
+       "className": "",
+       "localType": "button",
+       "enabled": true,
+       "offscreen": false,
+       "focused": false,
+       "password": false,
+       "runtimeId": "4.15271326.0.5",
+       "rect": [
+        -78,
+        4,
+        71,
+        44
+       ]
+      }
+     ]
+    }
+   ],
+   "bulk": "cache",
+   "providers": "loaded"
+  }
+ ]
+}

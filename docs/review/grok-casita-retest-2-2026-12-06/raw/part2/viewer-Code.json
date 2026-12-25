@@ -1,0 +1,3903 @@
+{
+ "title": "Code: the window at the failure",
+ "stage": {
+  "w": "",
+  "h": ""
+ },
+ "image": {
+  "complete": true,
+  "w": 1216,
+  "h": 808
+ },
+ "boxes": [
+  {
+   "ref": "n0",
+   "role": "window",
+   "name": "Welcome - Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "0px",
+   "top": "0px",
+   "width": "1216px",
+   "height": "808px"
+  },
+  {
+   "ref": "n1",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n2",
+   "role": "group",
+   "name": "Welcome - Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n3",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n4",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n5",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1071px",
+   "top": "1px",
+   "width": "137px",
+   "height": "33px"
+  },
+  {
+   "ref": "n6",
+   "role": "button",
+   "name": "Minimize",
+   "level": "visible",
+   "states": [],
+   "left": "1071px",
+   "top": "1px",
+   "width": "45px",
+   "height": "33px"
+  },
+  {
+   "ref": "n7",
+   "role": "button",
+   "name": "Maximize",
+   "level": "visible",
+   "states": [],
+   "left": "1116px",
+   "top": "1px",
+   "width": "46px",
+   "height": "33px"
+  },
+  {
+   "ref": "n8",
+   "role": "button",
+   "name": "Close",
+   "level": "visible",
+   "states": [],
+   "left": "1162px",
+   "top": "1px",
+   "width": "46px",
+   "height": "33px"
+  },
+  {
+   "ref": "n9",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n10",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n11",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n12",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n13",
+   "role": "document",
+   "name": "Welcome - Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "w0n7",
+   "role": "application",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "w0n23",
+   "role": "menubar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "43px",
+   "top": "0px",
+   "width": "299.6px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n24",
+   "role": "menuitem",
+   "name": "File",
+   "level": "reachable",
+   "states": [],
+   "left": "43px",
+   "top": "0px",
+   "width": "35.5px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n27",
+   "role": "menuitem",
+   "name": "Edit",
+   "level": "reachable",
+   "states": [],
+   "left": "78.5px",
+   "top": "0px",
+   "width": "37.8px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n30",
+   "role": "menuitem",
+   "name": "Selection",
+   "level": "reachable",
+   "states": [],
+   "left": "116.3px",
+   "top": "0px",
+   "width": "68.2px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n33",
+   "role": "menuitem",
+   "name": "View",
+   "level": "reachable",
+   "states": [],
+   "left": "184.5px",
+   "top": "0px",
+   "width": "43.4px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n36",
+   "role": "menuitem",
+   "name": "Go",
+   "level": "reachable",
+   "states": [],
+   "left": "227.9px",
+   "top": "0px",
+   "width": "32.5px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n39",
+   "role": "menuitem",
+   "name": "Run",
+   "level": "reachable",
+   "states": [],
+   "left": "260.4px",
+   "top": "0px",
+   "width": "38.5px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n42",
+   "role": "menuitem",
+   "name": "More",
+   "level": "reachable",
+   "states": [],
+   "left": "298.9px",
+   "top": "0px",
+   "width": "38px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n55",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "352.6px",
+   "top": "5px",
+   "width": "508px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n57",
+   "role": "button",
+   "name": "Go Back (Alt+LeftArrow)",
+   "level": "reachable",
+   "states": [
+    "disabled"
+   ],
+   "left": "352.6px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n59",
+   "role": "button",
+   "name": "Go Forward (Alt+RightArrow)",
+   "level": "reachable",
+   "states": [
+    "disabled"
+   ],
+   "left": "378.6px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n66",
+   "role": "toolbar",
+   "name": "Agent Status",
+   "level": "reachable",
+   "states": [],
+   "left": "404.6px",
+   "top": "5px",
+   "width": "456px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n68",
+   "role": "button",
+   "name": "Open Quick Access",
+   "level": "reachable",
+   "states": [],
+   "left": "405.6px",
+   "top": "6px",
+   "width": "403px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n71",
+   "role": "button",
+   "name": "Toggle Chat",
+   "level": "reachable",
+   "states": [],
+   "left": "808.6px",
+   "top": "6px",
+   "width": "33px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n72",
+   "role": "button",
+   "name": "Toggle Chat",
+   "level": "reachable",
+   "states": [],
+   "left": "814.6px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n76",
+   "role": "button",
+   "name": "More Actions",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "840.1px",
+   "top": "6px",
+   "width": "18px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n81",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "870.6px",
+   "top": "6px",
+   "width": "54.4px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n82",
+   "role": "button",
+   "name": "Sign In",
+   "level": "reachable",
+   "states": [],
+   "left": "870.6px",
+   "top": "6px",
+   "width": "54.4px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n88",
+   "role": "toolbar",
+   "name": "Title actions",
+   "level": "reachable",
+   "states": [],
+   "left": "925px",
+   "top": "0px",
+   "width": "141px",
+   "height": "34px"
+  },
+  {
+   "ref": "w0n89",
+   "role": "button",
+   "name": "Open in Agents Window (Ctrl+Shift+A)",
+   "level": "reachable",
+   "states": [],
+   "left": "925px",
+   "top": "6px",
+   "width": "24px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n95",
+   "role": "button",
+   "name": "Customize Layout...",
+   "level": "reachable",
+   "states": [],
+   "left": "966px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n97",
+   "role": "button",
+   "name": "Toggle Primary Side Bar (Ctrl+B)",
+   "level": "reachable",
+   "states": [
+    "unpressed"
+   ],
+   "left": "992px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n99",
+   "role": "button",
+   "name": "Toggle Panel (Ctrl+J)",
+   "level": "reachable",
+   "states": [
+    "unpressed"
+   ],
+   "left": "1018px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n101",
+   "role": "button",
+   "name": "Toggle Secondary Side Bar (Ctrl+Alt+B)",
+   "level": "reachable",
+   "states": [
+    "pressed"
+   ],
+   "left": "1044px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n119",
+   "role": "tablist",
+   "name": "Active View Switcher",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "35px",
+   "width": "48px",
+   "height": "240px"
+  },
+  {
+   "ref": "w0n120",
+   "role": "tab",
+   "name": "Explorer (Ctrl+Shift+E)",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "35px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n125",
+   "role": "tab",
+   "name": "Search (Ctrl+Shift+F)",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "83px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n130",
+   "role": "tab",
+   "name": "Source Control (Ctrl+Shift+G)",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "131px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n135",
+   "role": "tab",
+   "name": "Run and Debug (Ctrl+Shift+D)",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "179px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n140",
+   "role": "tab",
+   "name": "Extensions (Ctrl+Shift+X)",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "227px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n147",
+   "role": "toolbar",
+   "name": "Manage",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "682px",
+   "width": "48px",
+   "height": "96px"
+  },
+  {
+   "ref": "w0n148",
+   "role": "button",
+   "name": "Accounts",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "682px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n153",
+   "role": "button",
+   "name": "Manage",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "730px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "w0n188",
+   "role": "main",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "56px",
+   "top": "35px",
+   "width": "852px",
+   "height": "743px"
+  },
+  {
+   "ref": "w0n260",
+   "role": "tablist",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "56px",
+   "top": "35px",
+   "width": "788px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n261",
+   "role": "tab",
+   "name": "Welcome, preview",
+   "level": "reachable",
+   "states": [
+    "selected"
+   ],
+   "left": "56px",
+   "top": "35px",
+   "width": "120px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n269",
+   "role": "toolbar",
+   "name": "Tab actions",
+   "level": "reachable",
+   "states": [],
+   "left": "147px",
+   "top": "42.5px",
+   "width": "28px",
+   "height": "20px"
+  },
+  {
+   "ref": "w0n271",
+   "role": "button",
+   "name": "Close (Ctrl+F4)",
+   "level": "reachable",
+   "states": [],
+   "left": "151px",
+   "top": "42.5px",
+   "width": "20px",
+   "height": "20px"
+  },
+  {
+   "ref": "w0n285",
+   "role": "toolbar",
+   "name": "Editor actions",
+   "level": "reachable",
+   "states": [],
+   "left": "848px",
+   "top": "35px",
+   "width": "52px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n287",
+   "role": "button",
+   "name": "Split Editor Right (Ctrl+\\) [Alt] Split Editor Down",
+   "level": "reachable",
+   "states": [],
+   "left": "848px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n291",
+   "role": "button",
+   "name": "More Actions...",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "874px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n307",
+   "role": "document",
+   "name": "Overview of how to get up to speed with your editor.",
+   "level": "reachable",
+   "states": [],
+   "left": "56px",
+   "top": "70px",
+   "width": "852px",
+   "height": "708px"
+  },
+  {
+   "ref": "w0n313",
+   "role": "heading",
+   "name": "Visual Studio Code",
+   "level": "reachable",
+   "states": [],
+   "left": "133.6px",
+   "top": "177.4px",
+   "width": "696.8px",
+   "height": "21px"
+  },
+  {
+   "ref": "w0n317",
+   "role": "heading",
+   "name": "Start",
+   "level": "reachable",
+   "states": [],
+   "left": "133.6px",
+   "top": "253px",
+   "width": "321.6px",
+   "height": "26px"
+  },
+  {
+   "ref": "w0n319",
+   "role": "list",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "284px",
+   "width": "321.6px",
+   "height": "186px"
+  },
+  {
+   "ref": "w0n320",
+   "role": "listitem",
+   "name": "New File...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "284px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n321",
+   "role": "button",
+   "name": "New File...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "286px",
+   "width": "85.4px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n324",
+   "role": "listitem",
+   "name": "Open File...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "315px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n325",
+   "role": "button",
+   "name": "Open File...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "317px",
+   "width": "91.1px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n328",
+   "role": "listitem",
+   "name": "Open Folder...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "346px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n329",
+   "role": "button",
+   "name": "Open Folder...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "348px",
+   "width": "107.7px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n332",
+   "role": "listitem",
+   "name": "Clone Git Repository...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "377px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n333",
+   "role": "button",
+   "name": "Clone Git Repository...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "379px",
+   "width": "154px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n336",
+   "role": "listitem",
+   "name": "Connect to...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "408px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n337",
+   "role": "button",
+   "name": "Connect to...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "410px",
+   "width": "99.6px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n340",
+   "role": "listitem",
+   "name": "Generate New Workspace...",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "439px",
+   "width": "321.6px",
+   "height": "31px"
+  },
+  {
+   "ref": "w0n341",
+   "role": "button",
+   "name": "Generate New Workspace...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "441px",
+   "width": "184.5px",
+   "height": "27px"
+  },
+  {
+   "ref": "w0n352",
+   "role": "heading",
+   "name": "Recent",
+   "level": "reachable",
+   "states": [],
+   "left": "133.6px",
+   "top": "486px",
+   "width": "321.6px",
+   "height": "26px"
+  },
+  {
+   "ref": "w0n354",
+   "role": "list",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "517px",
+   "width": "321.6px",
+   "height": "144px"
+  },
+  {
+   "ref": "w0n355",
+   "role": "listitem",
+   "name": "kiwi-cliC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "517px",
+   "width": "321.6px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n356",
+   "role": "button",
+   "name": "Open folder kiwi-cli with path C:\\knode",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "520.5px",
+   "width": "39.7px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n359",
+   "role": "listitem",
+   "name": "testingC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "541px",
+   "width": "321.6px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n360",
+   "role": "button",
+   "name": "Open folder testing with path C:\\knode",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "544.5px",
+   "width": "39.3px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n363",
+   "role": "listitem",
+   "name": "knodeC:\\",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "565px",
+   "width": "321.6px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n364",
+   "role": "button",
+   "name": "Open folder knode with path C:\\",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "568.5px",
+   "width": "35.9px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n367",
+   "role": "listitem",
+   "name": "kaspa-block-streamC:\\projects",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "589px",
+   "width": "321.6px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n368",
+   "role": "button",
+   "name": "Open folder kaspa-block-stream with path C:\\projects",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "592.5px",
+   "width": "113.2px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n371",
+   "role": "listitem",
+   "name": "kcodeC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133.6px",
+   "top": "613px",
+   "width": "321.6px",
+   "height": "24px"
+  },
+  {
+   "ref": "w0n372",
+   "role": "button",
+   "name": "Open folder kcode with path C:\\knode",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "616.5px",
+   "width": "34.5px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n376",
+   "role": "button",
+   "name": "More...",
+   "level": "reachable",
+   "states": [],
+   "left": "135.6px",
+   "top": "640px",
+   "width": "39.1px",
+   "height": "17px"
+  },
+  {
+   "ref": "w0n386",
+   "role": "heading",
+   "name": "Walkthroughs",
+   "level": "reachable",
+   "states": [],
+   "left": "508.8px",
+   "top": "253px",
+   "width": "321.6px",
+   "height": "26px"
+  },
+  {
+   "ref": "w0n388",
+   "role": "list",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "508.8px",
+   "top": "284px",
+   "width": "321.6px",
+   "height": "140px"
+  },
+  {
+   "ref": "w0n389",
+   "role": "button",
+   "name": "Get started with VS Code Customize your editor, learn the basics, and start coding",
+   "level": "reachable",
+   "states": [],
+   "left": "509.8px",
+   "top": "292px",
+   "width": "305.6px",
+   "height": "75px"
+  },
+  {
+   "ref": "w0n395",
+   "role": "heading",
+   "name": "Get started with VS Code",
+   "level": "reachable",
+   "states": [],
+   "left": "543.8px",
+   "top": "299px",
+   "width": "159.3px",
+   "height": "19px"
+  },
+  {
+   "ref": "w0n402",
+   "role": "button",
+   "name": "Learn the Fundamentals",
+   "level": "reachable",
+   "states": [],
+   "left": "509.8px",
+   "top": "383px",
+   "width": "305.6px",
+   "height": "33px"
+  },
+  {
+   "ref": "w0n406",
+   "role": "heading",
+   "name": "Learn the Fundamentals",
+   "level": "reachable",
+   "states": [],
+   "left": "543.8px",
+   "top": "390px",
+   "width": "152.5px",
+   "height": "19px"
+  },
+  {
+   "ref": "w0n423",
+   "role": "checkbox",
+   "name": "When checked, this page will be shown on startup.",
+   "level": "reachable",
+   "states": [
+    "checked"
+   ],
+   "left": "377.7px",
+   "top": "748px",
+   "width": "18px",
+   "height": "18px"
+  },
+  {
+   "ref": "w0n492",
+   "role": "tablist",
+   "name": "Active View Switcher",
+   "level": "reachable",
+   "states": [],
+   "left": "917px",
+   "top": "35px",
+   "width": "50.7px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n493",
+   "role": "tab",
+   "name": "Chat",
+   "level": "reachable",
+   "states": [
+    "selected",
+    "expanded"
+   ],
+   "left": "917px",
+   "top": "35px",
+   "width": "50.7px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n503",
+   "role": "toolbar",
+   "name": "Chat actions",
+   "level": "reachable",
+   "states": [],
+   "left": "1044px",
+   "top": "35px",
+   "width": "104px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n506",
+   "role": "button",
+   "name": "New Chat (Ctrl+N)",
+   "level": "reachable",
+   "states": [],
+   "left": "1044px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n510",
+   "role": "button",
+   "name": "New Chat",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "1063px",
+   "top": "41.5px",
+   "width": "16px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n512",
+   "role": "button",
+   "name": "Open Customizations",
+   "level": "reachable",
+   "states": [],
+   "left": "1083px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n516",
+   "role": "button",
+   "name": "Views and More Actions...",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "1109px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n522",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "1148px",
+   "top": "35px",
+   "width": "52px",
+   "height": "35px"
+  },
+  {
+   "ref": "w0n524",
+   "role": "button",
+   "name": "Maximize Secondary Side Bar",
+   "level": "reachable",
+   "states": [
+    "unpressed"
+   ],
+   "left": "1148px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n526",
+   "role": "button",
+   "name": "Hide Secondary Side Bar (Ctrl+Alt+B)",
+   "level": "reachable",
+   "states": [],
+   "left": "1174px",
+   "top": "41.5px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n630",
+   "role": "link",
+   "name": "Generate Agent Instructions",
+   "level": "reachable",
+   "states": [],
+   "left": "945.8px",
+   "top": "404.9px",
+   "width": "148.3px",
+   "height": "16px"
+  },
+  {
+   "ref": "w0n677",
+   "role": "code",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "932px",
+   "top": "671px",
+   "width": "263px",
+   "height": "44px"
+  },
+  {
+   "ref": "w0n679",
+   "role": "textbox",
+   "name": "The editor is not accessible at this time. To enable screen reader optimized mode, use Shift+Alt+F1",
+   "level": "reachable",
+   "states": [],
+   "left": "932px",
+   "top": "683px",
+   "width": "250px",
+   "height": "20px"
+  },
+  {
+   "ref": "w0n680",
+   "role": "textbox",
+   "name": "",
+   "level": "reachable",
+   "states": [
+    "readonly"
+   ],
+   "left": "932px",
+   "top": "671px",
+   "width": "147px",
+   "height": "30px"
+  },
+  {
+   "ref": "w0n720",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "928px",
+   "top": "719px",
+   "width": "233px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n722",
+   "role": "button",
+   "name": "Add Context... (Ctrl+/)",
+   "level": "reachable",
+   "states": [],
+   "left": "928px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n726",
+   "role": "button",
+   "name": "Set Agent (Ctrl+.) - Open Agent Picker",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "954px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n729",
+   "role": "group",
+   "name": "Models, sign in to use Copilot",
+   "level": "reachable",
+   "states": [],
+   "left": "980px",
+   "top": "719px",
+   "width": "57.9px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n730",
+   "role": "button",
+   "name": "Models",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "986px",
+   "top": "719px",
+   "width": "45.9px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n735",
+   "role": "button",
+   "name": "Configure Tools...",
+   "level": "reachable",
+   "states": [],
+   "left": "1041.9px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n738",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "1167px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n740",
+   "role": "button",
+   "name": "Send [Alt] Send to New Chat (Ctrl+Shift+Enter)",
+   "level": "reachable",
+   "states": [
+    "disabled"
+   ],
+   "left": "1167px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n764",
+   "role": "toolbar",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "925px",
+   "top": "752px",
+   "width": "255px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n768",
+   "role": "button",
+   "name": "Set Session Target - Local",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "925px",
+   "top": "752px",
+   "width": "59px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n774",
+   "role": "button",
+   "name": "Permission picker, Default Approvals",
+   "level": "reachable",
+   "states": [
+    "collapsed"
+   ],
+   "left": "994px",
+   "top": "752px",
+   "width": "120.6px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n796",
+   "role": "status",
+   "name": "0 0",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "778px",
+   "width": "1200px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n799",
+   "role": "button",
+   "name": "remote",
+   "level": "reachable",
+   "states": [],
+   "left": "10px",
+   "top": "778px",
+   "width": "32px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n803",
+   "role": "button",
+   "name": "No Problems",
+   "level": "reachable",
+   "states": [],
+   "left": "45px",
+   "top": "778px",
+   "width": "64.8px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n809",
+   "role": "button",
+   "name": "Notifications",
+   "level": "reachable",
+   "states": [],
+   "left": "1174px",
+   "top": "778px",
+   "width": "32px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n813",
+   "role": "button",
+   "name": "Copilot status",
+   "level": "reachable",
+   "states": [],
+   "left": "1145px",
+   "top": "778px",
+   "width": "26px",
+   "height": "22px"
+  },
+  {
+   "ref": "w0n833",
+   "role": "dialog",
+   "name": "Welcome to Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "w0n835",
+   "role": "button",
+   "name": "Close",
+   "level": "visible",
+   "states": [],
+   "left": "1044px",
+   "top": "131px",
+   "width": "28px",
+   "height": "28px"
+  },
+  {
+   "ref": "w0n849",
+   "role": "img",
+   "name": "Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "344.1px",
+   "top": "277px",
+   "width": "152px",
+   "height": "152px"
+  },
+  {
+   "ref": "w0n852",
+   "role": "heading",
+   "name": "Welcome to VS Code",
+   "level": "visible",
+   "states": [],
+   "left": "530.1px",
+   "top": "298.2px",
+   "width": "341.7px",
+   "height": "25.3px"
+  },
+  {
+   "ref": "w0n855",
+   "role": "button",
+   "name": "Continue with GitHub",
+   "level": "visible",
+   "states": [],
+   "left": "530.1px",
+   "top": "367.8px",
+   "width": "190.4px",
+   "height": "40px"
+  },
+  {
+   "ref": "w0n859",
+   "role": "button",
+   "name": "Continue with Google",
+   "level": "visible",
+   "states": [],
+   "left": "728.5px",
+   "top": "367.8px",
+   "width": "40px",
+   "height": "40px"
+  },
+  {
+   "ref": "w0n861",
+   "role": "button",
+   "name": "Continue with Apple",
+   "level": "visible",
+   "states": [],
+   "left": "776.5px",
+   "top": "367.8px",
+   "width": "40px",
+   "height": "40px"
+  },
+  {
+   "ref": "w0n863",
+   "role": "button",
+   "name": "Continue with GitHub Enterprise",
+   "level": "visible",
+   "states": [],
+   "left": "824.5px",
+   "top": "367.8px",
+   "width": "47.4px",
+   "height": "40px"
+  },
+  {
+   "ref": "w0n868",
+   "role": "link",
+   "name": "Terms",
+   "level": "visible",
+   "states": [],
+   "left": "332.6px",
+   "top": "568.2px",
+   "width": "28.4px",
+   "height": "15px"
+  },
+  {
+   "ref": "w0n869",
+   "role": "link",
+   "name": "Privacy Statement",
+   "level": "visible",
+   "states": [],
+   "left": "385.4px",
+   "top": "568.2px",
+   "width": "86.4px",
+   "height": "15px"
+  },
+  {
+   "ref": "w0n870",
+   "role": "link",
+   "name": "public code",
+   "level": "visible",
+   "states": [],
+   "left": "604.6px",
+   "top": "568.2px",
+   "width": "56.3px",
+   "height": "15px"
+  },
+  {
+   "ref": "w0n871",
+   "role": "link",
+   "name": "settings",
+   "level": "visible",
+   "states": [],
+   "left": "156px",
+   "top": "583.6px",
+   "width": "37.9px",
+   "height": "15px"
+  },
+  {
+   "ref": "w0n876",
+   "role": "button",
+   "name": "Continue without Signing In",
+   "level": "visible",
+   "states": [],
+   "left": "865.5px",
+   "top": "634px",
+   "width": "194.5px",
+   "height": "31px"
+  },
+  {
+   "ref": "n14",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n15",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n16",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "33px",
+   "width": "1200px",
+   "height": "4px"
+  },
+  {
+   "ref": "n17",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "33px",
+   "width": "1200px",
+   "height": "4px"
+  },
+  {
+   "ref": "n18",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "776px",
+   "width": "1200px",
+   "height": "4px"
+  },
+  {
+   "ref": "n19",
+   "role": "menubar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "43px",
+   "top": "0px",
+   "width": "300px",
+   "height": "34px"
+  },
+  {
+   "ref": "n20",
+   "role": "menuitem",
+   "name": "File",
+   "level": "visible",
+   "states": [],
+   "left": "43px",
+   "top": "0px",
+   "width": "36px",
+   "height": "34px"
+  },
+  {
+   "ref": "n21",
+   "role": "menuitem",
+   "name": "Edit",
+   "level": "visible",
+   "states": [],
+   "left": "78px",
+   "top": "0px",
+   "width": "39px",
+   "height": "34px"
+  },
+  {
+   "ref": "n22",
+   "role": "menuitem",
+   "name": "Selection",
+   "level": "visible",
+   "states": [],
+   "left": "116px",
+   "top": "0px",
+   "width": "69px",
+   "height": "34px"
+  },
+  {
+   "ref": "n23",
+   "role": "menuitem",
+   "name": "View",
+   "level": "visible",
+   "states": [],
+   "left": "184px",
+   "top": "0px",
+   "width": "44px",
+   "height": "34px"
+  },
+  {
+   "ref": "n24",
+   "role": "menuitem",
+   "name": "Go",
+   "level": "visible",
+   "states": [],
+   "left": "227px",
+   "top": "0px",
+   "width": "34px",
+   "height": "34px"
+  },
+  {
+   "ref": "n25",
+   "role": "menuitem",
+   "name": "Run",
+   "level": "visible",
+   "states": [],
+   "left": "260px",
+   "top": "0px",
+   "width": "39px",
+   "height": "34px"
+  },
+  {
+   "ref": "n26",
+   "role": "menuitem",
+   "name": "More",
+   "level": "visible",
+   "states": [],
+   "left": "298px",
+   "top": "0px",
+   "width": "39px",
+   "height": "34px"
+  },
+  {
+   "ref": "n27",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "352px",
+   "top": "5px",
+   "width": "509px",
+   "height": "24px"
+  },
+  {
+   "ref": "n28",
+   "role": "button",
+   "name": "Go Back (Alt+LeftArrow)",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "352px",
+   "top": "6px",
+   "width": "23px",
+   "height": "22px"
+  },
+  {
+   "ref": "n29",
+   "role": "button",
+   "name": "Go Forward (Alt+RightArrow)",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "378px",
+   "top": "6px",
+   "width": "23px",
+   "height": "22px"
+  },
+  {
+   "ref": "n30",
+   "role": "toolbar",
+   "name": "Agent Status",
+   "level": "visible",
+   "states": [],
+   "left": "404px",
+   "top": "5px",
+   "width": "457px",
+   "height": "24px"
+  },
+  {
+   "ref": "n31",
+   "role": "button",
+   "name": "Open Quick Access",
+   "level": "visible",
+   "states": [],
+   "left": "405px",
+   "top": "6px",
+   "width": "404px",
+   "height": "22px"
+  },
+  {
+   "ref": "n32",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "808px",
+   "top": "6px",
+   "width": "52px",
+   "height": "22px"
+  },
+  {
+   "ref": "n33",
+   "role": "button",
+   "name": "Toggle Chat",
+   "level": "visible",
+   "states": [],
+   "left": "808px",
+   "top": "6px",
+   "width": "34px",
+   "height": "22px"
+  },
+  {
+   "ref": "n34",
+   "role": "button",
+   "name": "Toggle Chat",
+   "level": "visible",
+   "states": [],
+   "left": "814px",
+   "top": "6px",
+   "width": "23px",
+   "height": "22px"
+  },
+  {
+   "ref": "n35",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "843px",
+   "top": "6px",
+   "width": "16px",
+   "height": "22px"
+  },
+  {
+   "ref": "n36",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "843px",
+   "top": "6px",
+   "width": "16px",
+   "height": "22px"
+  },
+  {
+   "ref": "n37",
+   "role": "button",
+   "name": "More Actions",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "840px",
+   "top": "6px",
+   "width": "19px",
+   "height": "24px"
+  },
+  {
+   "ref": "n38",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "870px",
+   "top": "6px",
+   "width": "55px",
+   "height": "22px"
+  },
+  {
+   "ref": "n39",
+   "role": "button",
+   "name": "Sign In",
+   "level": "visible",
+   "states": [],
+   "left": "870px",
+   "top": "6px",
+   "width": "55px",
+   "height": "22px"
+  },
+  {
+   "ref": "n40",
+   "role": "toolbar",
+   "name": "Title actions",
+   "level": "visible",
+   "states": [],
+   "left": "925px",
+   "top": "0px",
+   "width": "141px",
+   "height": "34px"
+  },
+  {
+   "ref": "n41",
+   "role": "button",
+   "name": "Open in Agents Window (Ctrl+Shift+A)",
+   "level": "visible",
+   "states": [],
+   "left": "925px",
+   "top": "6px",
+   "width": "24px",
+   "height": "22px"
+  },
+  {
+   "ref": "n42",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "957px",
+   "top": "9px",
+   "width": "1px",
+   "height": "16px"
+  },
+  {
+   "ref": "n43",
+   "role": "button",
+   "name": "Customize Layout...",
+   "level": "visible",
+   "states": [],
+   "left": "966px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n44",
+   "role": "button",
+   "name": "Toggle Primary Side Bar (Ctrl+B)",
+   "level": "visible",
+   "states": [],
+   "left": "992px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n45",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "995px",
+   "top": "9px",
+   "width": "16px",
+   "height": "16px"
+  },
+  {
+   "ref": "n46",
+   "role": "button",
+   "name": "Toggle Panel (Ctrl+J)",
+   "level": "visible",
+   "states": [],
+   "left": "1018px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n47",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1021px",
+   "top": "9px",
+   "width": "16px",
+   "height": "16px"
+  },
+  {
+   "ref": "n48",
+   "role": "button",
+   "name": "Toggle Secondary Side Bar (Ctrl+Alt+B)",
+   "level": "visible",
+   "states": [
+    "checked"
+   ],
+   "left": "1044px",
+   "top": "6px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n49",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1047px",
+   "top": "9px",
+   "width": "16px",
+   "height": "16px"
+  },
+  {
+   "ref": "n50",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "54px",
+   "top": "35px",
+   "width": "4px",
+   "height": "743px"
+  },
+  {
+   "ref": "n51",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "54px",
+   "top": "35px",
+   "width": "4px",
+   "height": "743px"
+  },
+  {
+   "ref": "n52",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "906px",
+   "top": "35px",
+   "width": "4px",
+   "height": "743px"
+  },
+  {
+   "ref": "n53",
+   "role": "tablist",
+   "name": "Active View Switcher",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "35px",
+   "width": "48px",
+   "height": "240px"
+  },
+  {
+   "ref": "n54",
+   "role": "tab",
+   "name": "Explorer (Ctrl+Shift+E)",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "35px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n55",
+   "role": "group",
+   "name": "Explorer (Ctrl+Shift+E)",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "35px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n56",
+   "role": "tab",
+   "name": "Search (Ctrl+Shift+F)",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "83px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n57",
+   "role": "group",
+   "name": "Search (Ctrl+Shift+F)",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "83px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n58",
+   "role": "tab",
+   "name": "Source Control (Ctrl+Shift+G)",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "131px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n59",
+   "role": "group",
+   "name": "Source Control (Ctrl+Shift+G)",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "131px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n60",
+   "role": "tab",
+   "name": "Run and Debug (Ctrl+Shift+D)",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "179px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n61",
+   "role": "group",
+   "name": "Run and Debug (Ctrl+Shift+D)",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "179px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n62",
+   "role": "tab",
+   "name": "Extensions (Ctrl+Shift+X)",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "227px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n63",
+   "role": "group",
+   "name": "Extensions (Ctrl+Shift+X)",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "227px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n64",
+   "role": "toolbar",
+   "name": "Manage",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "682px",
+   "width": "48px",
+   "height": "96px"
+  },
+  {
+   "ref": "n65",
+   "role": "button",
+   "name": "Accounts",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "682px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n66",
+   "role": "group",
+   "name": "Accounts",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "682px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n67",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "20px",
+   "top": "694px",
+   "width": "24px",
+   "height": "24px"
+  },
+  {
+   "ref": "n68",
+   "role": "button",
+   "name": "Manage",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "8px",
+   "top": "730px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n69",
+   "role": "group",
+   "name": "Manage",
+   "level": "reachable",
+   "states": [],
+   "left": "8px",
+   "top": "730px",
+   "width": "48px",
+   "height": "48px"
+  },
+  {
+   "ref": "n70",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "20px",
+   "top": "742px",
+   "width": "24px",
+   "height": "24px"
+  },
+  {
+   "ref": "n71",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "56px",
+   "top": "776px",
+   "width": "852px",
+   "height": "4px"
+  },
+  {
+   "ref": "n72",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "56px",
+   "top": "35px",
+   "width": "852px",
+   "height": "743px"
+  },
+  {
+   "ref": "n73",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "56px",
+   "top": "35px",
+   "width": "852px",
+   "height": "35px"
+  },
+  {
+   "ref": "n74",
+   "role": "tablist",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "56px",
+   "top": "35px",
+   "width": "788px",
+   "height": "35px"
+  },
+  {
+   "ref": "n75",
+   "role": "tab",
+   "name": "Welcome, preview",
+   "level": "visible",
+   "states": [
+    "selected"
+   ],
+   "left": "56px",
+   "top": "35px",
+   "width": "120px",
+   "height": "35px"
+  },
+  {
+   "ref": "n76",
+   "role": "group",
+   "name": "Welcome",
+   "level": "visible",
+   "states": [],
+   "left": "66px",
+   "top": "35px",
+   "width": "81px",
+   "height": "35px"
+  },
+  {
+   "ref": "n77",
+   "role": "toolbar",
+   "name": "Tab actions",
+   "level": "visible",
+   "states": [],
+   "left": "147px",
+   "top": "42px",
+   "width": "28px",
+   "height": "21px"
+  },
+  {
+   "ref": "n78",
+   "role": "button",
+   "name": "Close (Ctrl+F4)",
+   "level": "visible",
+   "states": [],
+   "left": "151px",
+   "top": "42px",
+   "width": "20px",
+   "height": "21px"
+  },
+  {
+   "ref": "n79",
+   "role": "toolbar",
+   "name": "Editor actions",
+   "level": "visible",
+   "states": [],
+   "left": "848px",
+   "top": "35px",
+   "width": "52px",
+   "height": "35px"
+  },
+  {
+   "ref": "n80",
+   "role": "button",
+   "name": "Split Editor Right (Ctrl+\\) [Alt] Split Editor Down",
+   "level": "visible",
+   "states": [],
+   "left": "848px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n81",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "874px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n82",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "874px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n83",
+   "role": "button",
+   "name": "More Actions...",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "874px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n84",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "877px",
+   "top": "44px",
+   "width": "16px",
+   "height": "17px"
+  },
+  {
+   "ref": "n85",
+   "role": "textbox",
+   "name": "Overview of how to get up to speed with your editor.",
+   "level": "visible",
+   "states": [],
+   "left": "56px",
+   "top": "70px",
+   "width": "852px",
+   "height": "708px"
+  },
+  {
+   "ref": "n86",
+   "role": "text",
+   "name": "Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "177px",
+   "width": "698px",
+   "height": "22px"
+  },
+  {
+   "ref": "n87",
+   "role": "text",
+   "name": "Editing evolved",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "209px",
+   "width": "124px",
+   "height": "26px"
+  },
+  {
+   "ref": "n88",
+   "role": "text",
+   "name": "Start",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "253px",
+   "width": "323px",
+   "height": "26px"
+  },
+  {
+   "ref": "n89",
+   "role": "listbox",
+   "name": "Start",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "284px",
+   "width": "323px",
+   "height": "186px"
+  },
+  {
+   "ref": "n90",
+   "role": "option",
+   "name": "New File...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "284px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n91",
+   "role": "button",
+   "name": " New File...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "286px",
+   "width": "86px",
+   "height": "27px"
+  },
+  {
+   "ref": "n92",
+   "role": "option",
+   "name": "Open File...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "315px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n93",
+   "role": "button",
+   "name": " Open File...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "317px",
+   "width": "92px",
+   "height": "27px"
+  },
+  {
+   "ref": "n94",
+   "role": "option",
+   "name": "Open Folder...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "346px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n95",
+   "role": "button",
+   "name": " Open Folder...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "348px",
+   "width": "109px",
+   "height": "27px"
+  },
+  {
+   "ref": "n96",
+   "role": "option",
+   "name": "Clone Git Repository...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "377px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n97",
+   "role": "button",
+   "name": " Clone Git Repository...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "379px",
+   "width": "155px",
+   "height": "27px"
+  },
+  {
+   "ref": "n98",
+   "role": "option",
+   "name": "Connect to...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "408px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n99",
+   "role": "button",
+   "name": " Connect to...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "410px",
+   "width": "101px",
+   "height": "27px"
+  },
+  {
+   "ref": "n100",
+   "role": "option",
+   "name": "Generate New Workspace...",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "439px",
+   "width": "323px",
+   "height": "31px"
+  },
+  {
+   "ref": "n101",
+   "role": "button",
+   "name": " Generate New Workspace...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "441px",
+   "width": "186px",
+   "height": "27px"
+  },
+  {
+   "ref": "n102",
+   "role": "text",
+   "name": "Recent",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "486px",
+   "width": "323px",
+   "height": "26px"
+  },
+  {
+   "ref": "n103",
+   "role": "listbox",
+   "name": "Recent",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "517px",
+   "width": "323px",
+   "height": "144px"
+  },
+  {
+   "ref": "n104",
+   "role": "option",
+   "name": "kiwi-cliC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "517px",
+   "width": "323px",
+   "height": "24px"
+  },
+  {
+   "ref": "n105",
+   "role": "button",
+   "name": "Open folder kiwi-cli with path C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "520px",
+   "width": "41px",
+   "height": "18px"
+  },
+  {
+   "ref": "n106",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "177px",
+   "top": "517px",
+   "width": "255px",
+   "height": "24px"
+  },
+  {
+   "ref": "n107",
+   "role": "text",
+   "name": "C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "190px",
+   "top": "520px",
+   "width": "52px",
+   "height": "17px"
+  },
+  {
+   "ref": "n108",
+   "role": "option",
+   "name": "testingC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "541px",
+   "width": "323px",
+   "height": "24px"
+  },
+  {
+   "ref": "n109",
+   "role": "button",
+   "name": "Open folder testing with path C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "544px",
+   "width": "40px",
+   "height": "18px"
+  },
+  {
+   "ref": "n110",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "176px",
+   "top": "541px",
+   "width": "256px",
+   "height": "24px"
+  },
+  {
+   "ref": "n111",
+   "role": "text",
+   "name": "C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "189px",
+   "top": "544px",
+   "width": "53px",
+   "height": "17px"
+  },
+  {
+   "ref": "n112",
+   "role": "option",
+   "name": "knodeC:\\",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "565px",
+   "width": "323px",
+   "height": "24px"
+  },
+  {
+   "ref": "n113",
+   "role": "button",
+   "name": "Open folder knode with path C:\\",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "568px",
+   "width": "37px",
+   "height": "18px"
+  },
+  {
+   "ref": "n114",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "173px",
+   "top": "565px",
+   "width": "259px",
+   "height": "24px"
+  },
+  {
+   "ref": "n115",
+   "role": "text",
+   "name": "C:\\",
+   "level": "visible",
+   "states": [],
+   "left": "186px",
+   "top": "568px",
+   "width": "17px",
+   "height": "17px"
+  },
+  {
+   "ref": "n116",
+   "role": "option",
+   "name": "kaspa-block-streamC:\\projects",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "589px",
+   "width": "323px",
+   "height": "24px"
+  },
+  {
+   "ref": "n117",
+   "role": "button",
+   "name": "Open folder kaspa-block-stream with path C:\\projects",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "592px",
+   "width": "114px",
+   "height": "18px"
+  },
+  {
+   "ref": "n118",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "250px",
+   "top": "589px",
+   "width": "182px",
+   "height": "24px"
+  },
+  {
+   "ref": "n119",
+   "role": "text",
+   "name": "C:\\projects",
+   "level": "visible",
+   "states": [],
+   "left": "263px",
+   "top": "592px",
+   "width": "63px",
+   "height": "17px"
+  },
+  {
+   "ref": "n120",
+   "role": "option",
+   "name": "kcodeC:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "133px",
+   "top": "613px",
+   "width": "323px",
+   "height": "24px"
+  },
+  {
+   "ref": "n121",
+   "role": "button",
+   "name": "Open folder kcode with path C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "616px",
+   "width": "36px",
+   "height": "18px"
+  },
+  {
+   "ref": "n122",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "172px",
+   "top": "613px",
+   "width": "260px",
+   "height": "24px"
+  },
+  {
+   "ref": "n123",
+   "role": "text",
+   "name": "C:\\knode",
+   "level": "visible",
+   "states": [],
+   "left": "185px",
+   "top": "616px",
+   "width": "52px",
+   "height": "17px"
+  },
+  {
+   "ref": "n124",
+   "role": "button",
+   "name": "More...",
+   "level": "visible",
+   "states": [],
+   "left": "135px",
+   "top": "640px",
+   "width": "40px",
+   "height": "17px"
+  },
+  {
+   "ref": "n125",
+   "role": "text",
+   "name": "Walkthroughs",
+   "level": "visible",
+   "states": [],
+   "left": "508px",
+   "top": "253px",
+   "width": "323px",
+   "height": "26px"
+  },
+  {
+   "ref": "n126",
+   "role": "listbox",
+   "name": "Walkthroughs",
+   "level": "visible",
+   "states": [],
+   "left": "508px",
+   "top": "284px",
+   "width": "323px",
+   "height": "140px"
+  },
+  {
+   "ref": "n127",
+   "role": "button",
+   "name": " Get started with VS Code Customize your editor, learn the basics, and start coding",
+   "level": "visible",
+   "states": [],
+   "left": "509px",
+   "top": "292px",
+   "width": "307px",
+   "height": "75px"
+  },
+  {
+   "ref": "n128",
+   "role": "text",
+   "name": "Get started with VS Code",
+   "level": "visible",
+   "states": [],
+   "left": "543px",
+   "top": "299px",
+   "width": "161px",
+   "height": "19px"
+  },
+  {
+   "ref": "n129",
+   "role": "button",
+   "name": " Learn the Fundamentals",
+   "level": "visible",
+   "states": [],
+   "left": "509px",
+   "top": "383px",
+   "width": "307px",
+   "height": "33px"
+  },
+  {
+   "ref": "n130",
+   "role": "text",
+   "name": "Learn the Fundamentals",
+   "level": "visible",
+   "states": [],
+   "left": "543px",
+   "top": "390px",
+   "width": "154px",
+   "height": "19px"
+  },
+  {
+   "ref": "n131",
+   "role": "checkbox",
+   "name": "When checked, this page will be shown on startup.",
+   "level": "visible",
+   "states": [
+    "checked"
+   ],
+   "left": "377px",
+   "top": "748px",
+   "width": "19px",
+   "height": "18px"
+  },
+  {
+   "ref": "n132",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "405px",
+   "top": "749px",
+   "width": "182px",
+   "height": "16px"
+  },
+  {
+   "ref": "n133",
+   "role": "text",
+   "name": "Show welcome page on startup",
+   "level": "visible",
+   "states": [],
+   "left": "405px",
+   "top": "748px",
+   "width": "182px",
+   "height": "17px"
+  },
+  {
+   "ref": "n134",
+   "role": "tablist",
+   "name": "Active View Switcher",
+   "level": "visible",
+   "states": [],
+   "left": "917px",
+   "top": "35px",
+   "width": "51px",
+   "height": "35px"
+  },
+  {
+   "ref": "n135",
+   "role": "tab",
+   "name": "Chat (Ctrl+Alt+I)",
+   "level": "visible",
+   "states": [
+    "selected",
+    "expanded"
+   ],
+   "left": "917px",
+   "top": "35px",
+   "width": "51px",
+   "height": "35px"
+  },
+  {
+   "ref": "n136",
+   "role": "group",
+   "name": "Chat (Ctrl+Alt+I)",
+   "level": "visible",
+   "states": [],
+   "left": "927px",
+   "top": "37px",
+   "width": "31px",
+   "height": "31px"
+  },
+  {
+   "ref": "n137",
+   "role": "toolbar",
+   "name": "Chat actions",
+   "level": "visible",
+   "states": [],
+   "left": "1044px",
+   "top": "35px",
+   "width": "104px",
+   "height": "35px"
+  },
+  {
+   "ref": "n138",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1044px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n139",
+   "role": "button",
+   "name": "New Chat (Ctrl+N)",
+   "level": "visible",
+   "states": [],
+   "left": "1044px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n140",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1066px",
+   "top": "41px",
+   "width": "13px",
+   "height": "23px"
+  },
+  {
+   "ref": "n141",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1066px",
+   "top": "41px",
+   "width": "13px",
+   "height": "23px"
+  },
+  {
+   "ref": "n142",
+   "role": "button",
+   "name": "New Chat",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "1063px",
+   "top": "41px",
+   "width": "16px",
+   "height": "23px"
+  },
+  {
+   "ref": "n143",
+   "role": "button",
+   "name": "Open Customizations",
+   "level": "visible",
+   "states": [],
+   "left": "1083px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n144",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1109px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n145",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1109px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n146",
+   "role": "button",
+   "name": "Views and More Actions...",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "1109px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n147",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "1139px",
+   "top": "44px",
+   "width": "1px",
+   "height": "17px"
+  },
+  {
+   "ref": "n148",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1148px",
+   "top": "35px",
+   "width": "52px",
+   "height": "35px"
+  },
+  {
+   "ref": "n149",
+   "role": "button",
+   "name": "Maximize Secondary Side Bar",
+   "level": "visible",
+   "states": [],
+   "left": "1148px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n150",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1151px",
+   "top": "44px",
+   "width": "16px",
+   "height": "17px"
+  },
+  {
+   "ref": "n151",
+   "role": "button",
+   "name": "Hide Secondary Side Bar (Ctrl+Alt+B)",
+   "level": "visible",
+   "states": [],
+   "left": "1174px",
+   "top": "41px",
+   "width": "22px",
+   "height": "23px"
+  },
+  {
+   "ref": "n152",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "909px",
+   "top": "70px",
+   "width": "299px",
+   "height": "592px"
+  },
+  {
+   "ref": "n153",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1038px",
+   "top": "291px",
+   "width": "41px",
+   "height": "41px"
+  },
+  {
+   "ref": "n154",
+   "role": "text",
+   "name": "Build with Agent",
+   "level": "visible",
+   "states": [],
+   "left": "1009px",
+   "top": "360px",
+   "width": "99px",
+   "height": "18px"
+  },
+  {
+   "ref": "n155",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "975px",
+   "top": "385px",
+   "width": "167px",
+   "height": "19px"
+  },
+  {
+   "ref": "n156",
+   "role": "text",
+   "name": "AI responses may be inaccurate",
+   "level": "visible",
+   "states": [],
+   "left": "975px",
+   "top": "386px",
+   "width": "167px",
+   "height": "17px"
+  },
+  {
+   "ref": "n157",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "933px",
+   "top": "403px",
+   "width": "251px",
+   "height": "38px"
+  },
+  {
+   "ref": "n158",
+   "role": "link",
+   "name": "Generate Agent Instructions",
+   "level": "visible",
+   "states": [],
+   "left": "945px",
+   "top": "404px",
+   "width": "150px",
+   "height": "17px"
+  },
+  {
+   "ref": "n159",
+   "role": "text",
+   "name": "to onboard AI onto your codebase.",
+   "level": "visible",
+   "states": [],
+   "left": "1004px",
+   "top": "404px",
+   "width": "168px",
+   "height": "36px"
+  },
+  {
+   "ref": "n160",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "932px",
+   "top": "671px",
+   "width": "263px",
+   "height": "44px"
+  },
+  {
+   "ref": "n161",
+   "role": "textbox",
+   "name": "The editor is not accessible at this time. To enable screen reader optimized mode, use Shift+Alt+F1",
+   "level": "visible",
+   "states": [],
+   "left": "932px",
+   "top": "683px",
+   "width": "250px",
+   "height": "20px"
+  },
+  {
+   "ref": "n162",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "928px",
+   "top": "719px",
+   "width": "261px",
+   "height": "22px"
+  },
+  {
+   "ref": "n163",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "928px",
+   "top": "719px",
+   "width": "233px",
+   "height": "22px"
+  },
+  {
+   "ref": "n164",
+   "role": "button",
+   "name": "Add Context... (Ctrl+/)",
+   "level": "visible",
+   "states": [],
+   "left": "928px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n165",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "954px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n166",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "954px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n167",
+   "role": "button",
+   "name": "Set Agent (Ctrl+.) - Open Agent Picker",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "954px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n168",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "959px",
+   "top": "724px",
+   "width": "12px",
+   "height": "12px"
+  },
+  {
+   "ref": "n169",
+   "role": "group",
+   "name": "Models, sign in to use Copilot",
+   "level": "visible",
+   "states": [],
+   "left": "980px",
+   "top": "719px",
+   "width": "58px",
+   "height": "22px"
+  },
+  {
+   "ref": "n170",
+   "role": "button",
+   "name": "Models",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "986px",
+   "top": "719px",
+   "width": "46px",
+   "height": "22px"
+  },
+  {
+   "ref": "n171",
+   "role": "button",
+   "name": "Configure Tools...",
+   "level": "visible",
+   "states": [],
+   "left": "1041px",
+   "top": "719px",
+   "width": "23px",
+   "height": "22px"
+  },
+  {
+   "ref": "n172",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "1167px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n173",
+   "role": "button",
+   "name": "Send [Alt] Send to New Chat (Ctrl+Shift+Enter)",
+   "level": "visible",
+   "states": [
+    "disabled"
+   ],
+   "left": "1167px",
+   "top": "719px",
+   "width": "22px",
+   "height": "22px"
+  },
+  {
+   "ref": "n174",
+   "role": "toolbar",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "925px",
+   "top": "752px",
+   "width": "255px",
+   "height": "22px"
+  },
+  {
+   "ref": "n175",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "925px",
+   "top": "752px",
+   "width": "59px",
+   "height": "22px"
+  },
+  {
+   "ref": "n176",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "925px",
+   "top": "752px",
+   "width": "59px",
+   "height": "22px"
+  },
+  {
+   "ref": "n177",
+   "role": "button",
+   "name": "Set Session Target - Local",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "925px",
+   "top": "752px",
+   "width": "59px",
+   "height": "22px"
+  },
+  {
+   "ref": "n178",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "933px",
+   "top": "757px",
+   "width": "12px",
+   "height": "12px"
+  },
+  {
+   "ref": "n179",
+   "role": "text",
+   "name": "Local",
+   "level": "reachable",
+   "states": [],
+   "left": "951px",
+   "top": "754px",
+   "width": "25px",
+   "height": "16px"
+  },
+  {
+   "ref": "n180",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "993px",
+   "top": "752px",
+   "width": "122px",
+   "height": "22px"
+  },
+  {
+   "ref": "n181",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "993px",
+   "top": "752px",
+   "width": "122px",
+   "height": "22px"
+  },
+  {
+   "ref": "n182",
+   "role": "button",
+   "name": "Permission picker, Default Approvals",
+   "level": "visible",
+   "states": [
+    "collapsed"
+   ],
+   "left": "993px",
+   "top": "752px",
+   "width": "122px",
+   "height": "22px"
+  },
+  {
+   "ref": "n183",
+   "role": "text",
+   "name": "",
+   "level": "reachable",
+   "states": [],
+   "left": "1001px",
+   "top": "757px",
+   "width": "13px",
+   "height": "12px"
+  },
+  {
+   "ref": "n184",
+   "role": "text",
+   "name": "Default Approvals",
+   "level": "reachable",
+   "states": [],
+   "left": "1019px",
+   "top": "754px",
+   "width": "88px",
+   "height": "16px"
+  },
+  {
+   "ref": "n185",
+   "role": "status",
+   "name": "remote No Problems Notifications Copilot status",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "778px",
+   "width": "1200px",
+   "height": "22px"
+  },
+  {
+   "ref": "n186",
+   "role": "group",
+   "name": "remote",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "778px",
+   "width": "34px",
+   "height": "22px"
+  },
+  {
+   "ref": "n187",
+   "role": "button",
+   "name": "remote",
+   "level": "visible",
+   "states": [],
+   "left": "10px",
+   "top": "778px",
+   "width": "32px",
+   "height": "22px"
+  },
+  {
+   "ref": "n188",
+   "role": "group",
+   "name": "No Problems",
+   "level": "visible",
+   "states": [],
+   "left": "42px",
+   "top": "778px",
+   "width": "71px",
+   "height": "22px"
+  },
+  {
+   "ref": "n189",
+   "role": "button",
+   "name": "No Problems",
+   "level": "visible",
+   "states": [],
+   "left": "45px",
+   "top": "778px",
+   "width": "65px",
+   "height": "22px"
+  },
+  {
+   "ref": "n190",
+   "role": "group",
+   "name": "Notifications",
+   "level": "visible",
+   "states": [],
+   "left": "1174px",
+   "top": "778px",
+   "width": "34px",
+   "height": "22px"
+  },
+  {
+   "ref": "n191",
+   "role": "button",
+   "name": "Notifications",
+   "level": "visible",
+   "states": [],
+   "left": "1174px",
+   "top": "778px",
+   "width": "32px",
+   "height": "22px"
+  },
+  {
+   "ref": "n192",
+   "role": "group",
+   "name": "Copilot status",
+   "level": "visible",
+   "states": [],
+   "left": "1142px",
+   "top": "778px",
+   "width": "32px",
+   "height": "22px"
+  },
+  {
+   "ref": "n193",
+   "role": "button",
+   "name": "Copilot status",
+   "level": "visible",
+   "states": [],
+   "left": "1145px",
+   "top": "778px",
+   "width": "26px",
+   "height": "22px"
+  },
+  {
+   "ref": "n194",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n195",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n196",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n197",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n198",
+   "role": "window",
+   "name": "Welcome to Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  },
+  {
+   "ref": "n199",
+   "role": "button",
+   "name": "Close",
+   "level": "visible",
+   "states": [],
+   "left": "1044px",
+   "top": "131px",
+   "width": "28px",
+   "height": "28px"
+  },
+  {
+   "ref": "n200",
+   "role": "text",
+   "name": "1 of 3",
+   "level": "visible",
+   "states": [],
+   "left": "155px",
+   "top": "138px",
+   "width": "33px",
+   "height": "18px"
+  },
+  {
+   "ref": "n201",
+   "role": "group",
+   "name": "Step 1 of 3: Sign In",
+   "level": "visible",
+   "states": [],
+   "left": "128px",
+   "top": "143px",
+   "width": "960px",
+   "height": "474px"
+  },
+  {
+   "ref": "n202",
+   "role": "img",
+   "name": "Visual Studio Code",
+   "level": "visible",
+   "states": [],
+   "left": "344px",
+   "top": "277px",
+   "width": "153px",
+   "height": "152px"
+  },
+  {
+   "ref": "n203",
+   "role": "text",
+   "name": "Welcome to VS Code",
+   "level": "visible",
+   "states": [],
+   "left": "530px",
+   "top": "298px",
+   "width": "342px",
+   "height": "26px"
+  },
+  {
+   "ref": "n204",
+   "role": "text",
+   "name": "Sign in to use GitHub Copilot.",
+   "level": "visible",
+   "states": [],
+   "left": "530px",
+   "top": "333px",
+   "width": "184px",
+   "height": "20px"
+  },
+  {
+   "ref": "n205",
+   "role": "button",
+   "name": "Continue with GitHub",
+   "level": "visible",
+   "states": [],
+   "left": "530px",
+   "top": "367px",
+   "width": "191px",
+   "height": "41px"
+  },
+  {
+   "ref": "n206",
+   "role": "button",
+   "name": "Continue with Google",
+   "level": "visible",
+   "states": [],
+   "left": "728px",
+   "top": "367px",
+   "width": "41px",
+   "height": "41px"
+  },
+  {
+   "ref": "n207",
+   "role": "button",
+   "name": "Continue with Apple",
+   "level": "visible",
+   "states": [],
+   "left": "776px",
+   "top": "367px",
+   "width": "41px",
+   "height": "41px"
+  },
+  {
+   "ref": "n208",
+   "role": "button",
+   "name": "Continue with GitHub Enterprise",
+   "level": "visible",
+   "states": [],
+   "left": "824px",
+   "top": "367px",
+   "width": "48px",
+   "height": "41px"
+  },
+  {
+   "ref": "n209",
+   "role": "text",
+   "name": "By signing in, you agree to GitHub's",
+   "level": "visible",
+   "states": [],
+   "left": "156px",
+   "top": "568px",
+   "width": "177px",
+   "height": "16px"
+  },
+  {
+   "ref": "n210",
+   "role": "link",
+   "name": "Terms",
+   "level": "visible",
+   "states": [],
+   "left": "332px",
+   "top": "568px",
+   "width": "30px",
+   "height": "16px"
+  },
+  {
+   "ref": "n211",
+   "role": "text",
+   "name": "and",
+   "level": "visible",
+   "states": [],
+   "left": "361px",
+   "top": "568px",
+   "width": "25px",
+   "height": "16px"
+  },
+  {
+   "ref": "n212",
+   "role": "link",
+   "name": "Privacy Statement",
+   "level": "visible",
+   "states": [],
+   "left": "385px",
+   "top": "568px",
+   "width": "87px",
+   "height": "16px"
+  },
+  {
+   "ref": "n213",
+   "role": "text",
+   "name": ". GitHub Copilot may show",
+   "level": "visible",
+   "states": [],
+   "left": "471px",
+   "top": "568px",
+   "width": "134px",
+   "height": "16px"
+  },
+  {
+   "ref": "n214",
+   "role": "link",
+   "name": "public code",
+   "level": "visible",
+   "states": [],
+   "left": "604px",
+   "top": "568px",
+   "width": "57px",
+   "height": "16px"
+  },
+  {
+   "ref": "n215",
+   "role": "text",
+   "name": "suggestions and use your data to improve the product.",
+   "level": "visible",
+   "states": [],
+   "left": "660px",
+   "top": "568px",
+   "width": "271px",
+   "height": "16px"
+  },
+  {
+   "ref": "n216",
+   "role": "text",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "930px",
+   "top": "568px",
+   "width": "4px",
+   "height": "16px"
+  },
+  {
+   "ref": "n217",
+   "role": "text",
+   "name": "You can change these",
+   "level": "visible",
+   "states": [],
+   "left": "933px",
+   "top": "568px",
+   "width": "106px",
+   "height": "16px"
+  },
+  {
+   "ref": "n218",
+   "role": "link",
+   "name": "settings",
+   "level": "visible",
+   "states": [],
+   "left": "156px",
+   "top": "583px",
+   "width": "38px",
+   "height": "16px"
+  },
+  {
+   "ref": "n219",
+   "role": "text",
+   "name": "anytime.",
+   "level": "visible",
+   "states": [],
+   "left": "193px",
+   "top": "583px",
+   "width": "46px",
+   "height": "16px"
+  },
+  {
+   "ref": "n220",
+   "role": "button",
+   "name": "Continue without Signing In",
+   "level": "visible",
+   "states": [],
+   "left": "865px",
+   "top": "634px",
+   "width": "195px",
+   "height": "31px"
+  },
+  {
+   "ref": "n221",
+   "role": "group",
+   "name": "",
+   "level": "visible",
+   "states": [],
+   "left": "8px",
+   "top": "0px",
+   "width": "1200px",
+   "height": "800px"
+  }
+ ],
+ "boxCount": 343,
+ "graftedCount": 121,
+ "negativeCount": 0,
+ "negative": [],
+ "fileBox": {
+  "ref": "w0n24",
+  "role": "menuitem",
+  "name": "File",
+  "level": "reachable",
+  "states": [],
+  "left": "43px",
+  "top": "0px",
+  "width": "35.5px",
+  "height": "34px"
+ },
+ "panel": "w0n24  menuitem \"File\"\nlevel: reachable\nstates: none"
+}

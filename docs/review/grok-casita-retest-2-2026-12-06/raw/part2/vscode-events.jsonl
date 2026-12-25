@@ -1,0 +1,14 @@
+{"type":"network","proxy":"system (no proxy set)","certificates":"system (the machine's trusted certificates)","at":1796578264952,"step":""}
+{"type":"plan","sentence":"open the \"Code\" App","plan":[{"verb":"open","kind":"app","value":"Code"}],"actor":"me","at":1796578265186,"step":"open the \"Code\" App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578265188,"step":"open the \"Code\" App"}
+{"type":"resolve","ref":"data:apps","layers":["data"],"value":{"code":{"program":"C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"}},"inputs":[{"name":"apps","layer":"data","value":{"code":{"program":"C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"}}}],"at":1796578265245,"step":"open the \"Code\" App"}
+{"type":"appOpened","app":"C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe","found":"its main window","ms":1798,"at":1796578267653,"step":"open the \"Code\" App"}
+{"type":"phrase","phrase":"open the \"Code\" App","status":"passed","ms":5864,"at":1796578271052,"step":"open the \"Code\" App"}
+{"type":"plan","sentence":"click the \"Nope\" Button in the \"Code\" App","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"text":"Nope","category":"Button"},"inApp":{"name":"Code"}}],"actor":"me","at":1796578271058,"step":"click the \"Nope\" Button in the \"Code\" App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578271058,"step":"click the \"Nope\" Button in the \"Code\" App"}
+{"type":"phrase","phrase":"click the \"Nope\" Button in the \"Code\" App","status":"failed","ms":2827,"at":1796578273885,"step":"click the \"Nope\" Button in the \"Code\" App"}
+{"type":"plan","sentence":"close the App","plan":[{"verb":"close","kind":"app"}],"actor":"me","at":1796578273893,"step":"close the App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578273894,"step":"close the App"}
+{"type":"lock","key":"desktop:DESKTOP-TUUEDJG","status":"held","waitedMs":2,"at":1796578273897,"step":"close the App"}
+{"type":"phrase","phrase":"close the App","status":"passed","ms":42,"at":1796578273936,"step":"close the App"}
+{"type":"lock","key":"desktop:DESKTOP-TUUEDJG","status":"released","at":1796578273941,"step":""}

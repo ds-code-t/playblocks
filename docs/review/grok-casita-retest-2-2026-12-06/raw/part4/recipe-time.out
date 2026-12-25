@@ -1,0 +1,14 @@
+(node:21020) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+light #1 979 ms html 7421372 picture false
+agent #1 1568 ms html 7421372 picture true
+step #1 1339 ms html 7421372 picture false
+step #2 1327 ms html 7421372 picture false
+step #3 1278 ms html 7421372 picture false
+big-page #1 1316 ms html 7421372 picture false
+big-page #2 1304 ms html 7421372 picture false
+big-page #3 1324 ms html 7421372 picture false
+failure #1 1410 ms html 7421372 picture true
+failure #2 1443 ms html 7421372 picture true
+failure #3 1423 ms html 7421372 picture true
+C:\pb\gcc\retest2\repo\docs\review\grok-casita-retest-2-2026-12-06\raw\recipe-time.json

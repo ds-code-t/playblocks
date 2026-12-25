@@ -1,0 +1,11 @@
+node.exe : (node:51844) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At C:\pb\gcc\scratch\run-notepad.ps1:22 char:1
++ & node C:\pb\gcc\retest2\repo\dist\cli\bin.js test notepad-nope.spec. ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:51844) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ok":false,"op":"test","ms":11123,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: notepad-nope.spec.ts:9 click the Nope button in Notepad: PbError: nothing matches the \"Nope\" Button; in \"click the \"Nope\" Button in the \"Notepad\" App\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}
+WALL_MS=11537
+EXIT=1
