@@ -94,10 +94,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `the 4th checked Checkbox`: the checked ones, then the 4th of those; it may be the 6th on the page.
   - `the checked 4th Checkbox`: the 4th on the page, and only if it is checked.
   - `the 3rd 2 Checkboxes`: groups of two, then the 3rd group.
-- **What Dan asks of it:** source first and elegant, and intuitive to build in the Blockly editor, above all for close pairs such as the first two. How the editor shows it is open.
+- **What Dan asks of it:** source first and elegant, and intuitive to build in the Blockly editor, above all for close pairs such as the first two.
+- **In the editor** (Dan, by voice):
+  - Right-click a piece and choose a state, and the word goes directly in front of that piece: on `Checkbox` it gives `4th checked Checkbox`, on `4th` it gives `checked 4th Checkbox`.
+  - Dragging a piece into its place works as well.
+  - Both edit the same thing and are always in step: the menu shows as ticked what is there, whichever way it came.
+  - The grammar comes first: the stored text is the state, and the editor shows what it says.
 - **Not covered yet:** what stands after the noun (`the 4th Checkbox that is checked`, `the 4th Checkbox in the "A" Section`). As built, all of it narrows before the place word picks.
-- **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor, generated docs, tests and examples.
-- **Principle wording:** none changed.
+- **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor: each word in front of the noun a piece of its own (a state shares the type's menu as built), the right-click menu on each, generated docs, tests and examples.
+- **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25.
 
 **Part 6, what a missing thing means: decided** (Dan, 2026-12-25)
 
