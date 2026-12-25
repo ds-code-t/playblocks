@@ -74,6 +74,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, the grammar's place words (`to` as a range, `through`), the editor's menus, generated docs, tests and examples.
 - **Principle wording:** none changed.
 
-**Part 4, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
+**Part 4, one selection logic: decided** (Dan, 2026-12-25)
 
-**Still to ask:** a plural with no how-many word (`click the Checkboxes`; L1488, L1923, L1929), and where there are none; whether a selection never holds a thing twice as a general rule, and in what order it goes; whether a line that did fewer than it says fails (L284).
+- **A selection is a set:** each thing is in it once, however many ways the wording reaches it.
+  - Things are compared by themselves, not by their text: two Checkboxes both called "Yes" are two.
+  - It holds for one selection, not for repeated steps or the rounds of a loop: `click the "Add" Button, then click the "Add" Button` clicks twice, and `for every Row:` does its steps for each Row, even where two rounds reach the same Button.
+- **A list acts in the order it is written:** `click the 4th and 2nd Checkboxes` clicks 4, then 2. A repeat is skipped.
+- **The same logic everywhere the context reaches:** frames, frames of another site, closed shadow roots, and what is selected in an app, on a desktop or on any other platform, not only a page.
+- **One part of its own:** the rules for place words, numbers and ranges (part 3) are one encapsulated selection logic, the same in an action, a check, a condition and a context, whatever how-many word stands round it.
+- **Settles:** the general form of "acted on once" in part 3.
+- **Open:** how that part is split inside (filter, group, pick), who fills in the default first place, and who decides what a missing thing means. The lead's proposal is with Dan.
+- **Follow-up work:** code: one selection part that every surface and every kind of phrase uses, with tests on plain inputs.
+- **Principle wording:** none changed. It follows `AGENTS.md` 21 (a core takes generic inputs) and 25 (one master).
+
+**Part 5, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
+
+**Still to ask:** a plural with no how-many word (`click the Checkboxes`; L1488, L1923, L1929), and where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
