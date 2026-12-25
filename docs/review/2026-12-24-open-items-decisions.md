@@ -32,7 +32,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 1, the words an action takes: decided** (Dan, by voice, 2026-12-25)
 
-- **Ruling:** there are four: `the`, `the only`, `every` and `any`. Only `the only` takes a number (`the only 2`).
+- **Ruling:** there are four: `the`, `the only`, `every` and `any`. Of these words only `the only` takes a number of its own (`the only 2`); a number elsewhere makes groups (part 3).
   - `the only`: exactly that many, or the step stops.
   - `every`: all of them, and it needs at least one (the setting `emptyEvery` changes that).
   - `any`: all there are, and none is fine.
