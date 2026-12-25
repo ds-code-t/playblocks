@@ -1,0 +1,298 @@
+[
+ {
+  "id": "cover",
+  "named": "Covered",
+  "hit": {
+   "ref": "n0",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "claims": {
+    "role": [
+     {
+      "s": "dom",
+      "v": "generic"
+     }
+    ]
+   },
+   "facts": [
+    {
+     "fact": "box",
+     "value": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 37
+     },
+     "s": "dom"
+    }
+   ],
+   "unknown": [
+    "whether something covers it: no hit test here"
+   ]
+  },
+  "cli": {
+   "code": 0,
+   "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":109,\"items\":[{\"ref\":\"n0\",\"role\":\"generic\",\"name\":\"\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"generic\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":0,\"y\":0,\"w\":1280,\"h\":37},\"s\":\"dom\"}],\"unknown\":[\"whether something covers it: no hit test here\"]}]}\n",
+   "stderr": "(node:61340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  "nodes": [
+   {
+    "ref": "n0",
+    "role": "generic",
+    "name": "",
+    "text": "Covered",
+    "level": "visible"
+   },
+   {
+    "ref": "n2",
+    "role": "generic",
+    "name": "",
+    "text": "Covered",
+    "level": "visible"
+   },
+   {
+    "ref": "n3",
+    "role": "button",
+    "name": "Covered",
+    "text": "Covered",
+    "level": "reachable"
+   }
+  ]
+ },
+ {
+  "id": "tab",
+  "named": "Inside tab",
+  "hit": {
+   "ref": "n8",
+   "role": "tabpanel",
+   "name": "",
+   "level": "reachable",
+   "reveal": [
+    {
+     "action": "select",
+     "target": "n5"
+    }
+   ],
+   "claims": {
+    "role": [
+     {
+      "s": "dom",
+      "v": "tabpanel"
+     }
+    ]
+   },
+   "facts": [
+    {
+     "fact": "display",
+     "value": "none",
+     "s": "dom"
+    }
+   ],
+   "unknown": []
+  },
+  "cli": {
+   "code": 0,
+   "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":112,\"items\":[{\"ref\":\"n8\",\"role\":\"tabpanel\",\"name\":\"\",\"level\":\"reachable\",\"reveal\":[{\"action\":\"select\",\"target\":\"n5\"}],\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"tabpanel\"}]},\"facts\":[{\"fact\":\"display\",\"value\":\"none\",\"s\":\"dom\"}],\"unknown\":[]}]}\n",
+   "stderr": "(node:52920) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  "nodes": [
+   {
+    "ref": "n0",
+    "role": "generic",
+    "name": "",
+    "text": "One Two Shown Inside tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n2",
+    "role": "generic",
+    "name": "",
+    "text": "One Two Shown Inside tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n3",
+    "role": "tablist",
+    "name": "",
+    "text": "One Two",
+    "level": "visible"
+   },
+   {
+    "ref": "n4",
+    "role": "tab",
+    "name": "One",
+    "text": "One",
+    "level": "visible"
+   },
+   {
+    "ref": "n5",
+    "role": "tab",
+    "name": "Two",
+    "text": "Two",
+    "level": "visible"
+   },
+   {
+    "ref": "n6",
+    "role": "tabpanel",
+    "name": "",
+    "text": "Shown",
+    "level": "visible"
+   },
+   {
+    "ref": "n7",
+    "role": "button",
+    "name": "Shown",
+    "text": "Shown",
+    "level": "visible"
+   },
+   {
+    "ref": "n8",
+    "role": "tabpanel",
+    "name": "",
+    "text": "Inside tab",
+    "level": "reachable"
+   },
+   {
+    "ref": "n9",
+    "role": "button",
+    "name": "Inside tab",
+    "text": "Inside tab",
+    "level": "reachable"
+   }
+  ]
+ },
+ {
+  "id": "faint",
+  "named": "Faint",
+  "hit": {
+   "ref": "n0",
+   "role": "generic",
+   "name": "",
+   "level": "visible",
+   "claims": {
+    "role": [
+     {
+      "s": "dom",
+      "v": "generic"
+     }
+    ]
+   },
+   "facts": [
+    {
+     "fact": "box",
+     "value": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 37
+     },
+     "s": "dom"
+    }
+   ],
+   "unknown": [
+    "whether something covers it: no hit test here"
+   ]
+  },
+  "cli": {
+   "code": 0,
+   "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":109,\"items\":[{\"ref\":\"n0\",\"role\":\"generic\",\"name\":\"\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"generic\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":0,\"y\":0,\"w\":1280,\"h\":37},\"s\":\"dom\"}],\"unknown\":[\"whether something covers it: no hit test here\"]}]}\n",
+   "stderr": "(node:8000) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  "nodes": [
+   {
+    "ref": "n0",
+    "role": "generic",
+    "name": "",
+    "text": "Faint",
+    "level": "visible"
+   },
+   {
+    "ref": "n2",
+    "role": "generic",
+    "name": "",
+    "text": "Faint",
+    "level": "visible"
+   },
+   {
+    "ref": "n3",
+    "role": "button",
+    "name": "Faint",
+    "text": "Faint",
+    "level": "hidden",
+    "why": "transparent"
+   }
+  ]
+ },
+ {
+  "id": "typo",
+  "named": "Savee",
+  "hit": null,
+  "cli": null,
+  "nodes": [
+   {
+    "ref": "n3",
+    "role": "button",
+    "name": "Save",
+    "text": "Save",
+    "level": "visible"
+   }
+  ]
+ },
+ {
+  "id": "iframe",
+  "named": "Not there",
+  "hit": null,
+  "cli": null,
+  "nodes": [
+   {
+    "ref": "n5",
+    "role": "textbox",
+    "name": "Name",
+    "text": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n7",
+    "role": "textbox",
+    "name": "Password",
+    "text": "",
+    "level": "visible"
+   },
+   {
+    "ref": "f1n5",
+    "role": "textbox",
+    "name": "Note",
+    "text": "",
+    "level": "visible"
+   },
+   {
+    "ref": "f1n7",
+    "role": "textbox",
+    "name": "Secret",
+    "text": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n9",
+    "role": "button",
+    "name": "Go",
+    "text": "Go",
+    "level": "visible"
+   }
+  ]
+ },
+ {
+  "offline": {
+   "browser": "launched",
+   "scripts": 0,
+   "bodyText": "Name Password Go",
+   "nameValue": "Ada on the page",
+   "parentPassword": "******",
+   "frameNote": "Ada typed in the frame",
+   "framePassword": "******",
+   "hunter": false,
+   "parentSecret": false
+  }
+ }
+]

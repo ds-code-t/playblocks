@@ -1,0 +1,302 @@
+{
+ "meta": {
+  "engine": "chromium",
+  "viewport": {
+   "width": 1280,
+   "height": 720
+  },
+  "deviceScaleFactor": null,
+  "scaleNote": "no deviceScaleFactor; OS display scaling was not changed",
+  "fixture": "C:\\pb\\gcc\\repo\\docs\\review\\grok-composite-check-2026-12\\extra",
+  "fw": "C:\\pb\\gcc\\scratch\\fw\\node_modules",
+  "ms": 28,
+  "ng": "extra",
+  "errors": [],
+  "port": 54545
+ },
+ "tally": {
+  "exact": 18,
+  "level": 0,
+  "WRONG": 9
+ },
+ "rows": [
+  {
+   "id": "W01",
+   "name": "W01 mix-blend screen vanishes",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n9",
+   "role": "button"
+  },
+  {
+   "id": "W02",
+   "name": "W02 filter opacity 0",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n11",
+   "role": "button"
+  },
+  {
+   "id": "W03",
+   "name": "W03 in SVG foreignObject",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n15",
+   "role": "button"
+  },
+  {
+   "id": "W04",
+   "name": "W04 foreignObject outside SVG",
+   "expect": "hidden",
+   "got": "hidden",
+   "level": "exact",
+   "why": "outside the clipping box n17",
+   "ref": "n19",
+   "role": "button"
+  },
+  {
+   "id": "W05",
+   "name": "W05 under sticky header",
+   "expect": "dismiss",
+   "got": "dismiss",
+   "level": "exact",
+   "why": "[{\"action\":\"dismiss\",\"target\":\"n22\"}]",
+   "ref": "n24",
+   "role": "button",
+   "rounds": 4,
+   "revealed": "n/a (a plain cover: Escape cannot remove it, the step fails with that fix)"
+  },
+  {
+   "id": "W06",
+   "name": "W06 fixed inside off-page transform",
+   "expect": "hidden",
+   "got": "hidden",
+   "level": "exact",
+   "why": "off the page",
+   "ref": "n27",
+   "role": "button"
+  },
+  {
+   "id": "W07",
+   "name": "W07 fixed in on-screen transform",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n30",
+   "role": "button"
+  },
+  {
+   "id": "W08",
+   "name": "W08 in dialog shown with show()",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n33",
+   "role": "button"
+  },
+  {
+   "id": "W09",
+   "name": "W09 in dialog never opened",
+   "expect": "hidden",
+   "got": "hidden",
+   "level": "exact",
+   "why": "display none",
+   "ref": "n36",
+   "role": "button"
+  },
+  {
+   "id": "W10",
+   "name": "W10 in closed popover",
+   "expect": "open",
+   "got": "hidden",
+   "level": "WRONG",
+   "why": "display none",
+   "ref": "n40",
+   "role": "button"
+  },
+  {
+   "id": "W11",
+   "name": "W11 in open popover",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n43",
+   "role": "button"
+  },
+  {
+   "id": "W12",
+   "name": "W12 outside contain paint",
+   "expect": "hidden",
+   "got": "dismiss",
+   "level": "WRONG",
+   "why": "[{\"action\":\"dismiss\",\"target\":\"n7\"}]",
+   "ref": "n46",
+   "role": "button",
+   "rounds": 4,
+   "revealed": "reachable"
+  },
+  {
+   "id": "W13",
+   "name": "W13 inside contain paint",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n49",
+   "role": "button"
+  },
+  {
+   "id": "W14",
+   "name": "W14 zoom 0",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n51",
+   "role": "button"
+  },
+  {
+   "id": "W15",
+   "name": "W15 zoom 2",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n53",
+   "role": "button"
+  },
+  {
+   "id": "W16",
+   "name": "W16 RTL off the inline end",
+   "expect": "hidden",
+   "got": "hidden",
+   "level": "exact",
+   "why": "off the page",
+   "ref": "n56",
+   "role": "button"
+  },
+  {
+   "id": "W17",
+   "name": "W17 RTL visible",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n58",
+   "role": "button"
+  },
+  {
+   "id": "W18",
+   "name": "W18 Bootstrap dropdown item",
+   "expect": "expand",
+   "got": "expand",
+   "level": "exact",
+   "why": "[{\"action\":\"expand\",\"target\":\"n61\"}]",
+   "ref": "n64",
+   "role": "button",
+   "rounds": 1,
+   "revealed": "visible"
+  },
+  {
+   "id": "W19",
+   "name": "W19 Bootstrap tab",
+   "expect": "tab",
+   "got": "tab",
+   "level": "exact",
+   "why": "[{\"action\":\"select\",\"target\":\"n70\"}]",
+   "ref": "n74",
+   "role": "button",
+   "rounds": 1,
+   "revealed": "visible"
+  },
+  {
+   "id": "W20",
+   "name": "W20 virtual row in view",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n78",
+   "role": "button"
+  },
+  {
+   "id": "W21",
+   "name": "W21 virtual row 500 not drawn",
+   "expect": "absent",
+   "got": "absent",
+   "level": "exact",
+   "why": "",
+   "ref": "",
+   "role": ""
+  },
+  {
+   "id": "W22",
+   "name": "W22 same colour as image",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n83",
+   "role": "button"
+  },
+  {
+   "id": "W23",
+   "name": "W23 mix-blend multiply still seen",
+   "expect": "visible",
+   "got": "visible",
+   "level": "exact",
+   "why": "",
+   "ref": "n85",
+   "role": "button"
+  },
+  {
+   "id": "W24",
+   "name": "W24 parent filter opacity 0",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n88",
+   "role": "button"
+  },
+  {
+   "id": "W25",
+   "name": "W25 zoom 0.01",
+   "expect": "hidden",
+   "got": "visible",
+   "level": "WRONG",
+   "why": "",
+   "ref": "n90",
+   "role": "button"
+  },
+  {
+   "id": "W26",
+   "name": "W26 same colour as its background",
+   "expect": "hidden",
+   "got": "hidden",
+   "level": "exact",
+   "why": "no ink",
+   "ref": "n93",
+   "role": "button"
+  },
+  {
+   "id": "W27",
+   "name": "W27 tab panel no aria-controls",
+   "expect": "tab",
+   "got": "hidden",
+   "level": "WRONG",
+   "why": "display none",
+   "ref": "n101",
+   "role": "button"
+  }
+ ]
+}

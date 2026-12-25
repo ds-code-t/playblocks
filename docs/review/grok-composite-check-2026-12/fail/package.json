@@ -1,0 +1,14 @@
+{
+  "name": "pb-composite-fail-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playblocks test"
+  },
+  "dependencies": {
+    "playblocks": "file:C:/pb/gcc/repo"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

@@ -1,0 +1,504 @@
+{
+ "started": "2026-12-06T05:36:27.648Z",
+ "closed": [
+  {
+   "image": "notepad.exe",
+   "pid": 12248,
+   "how": "driver.close"
+  },
+  {
+   "image": "Code.exe",
+   "pid": 50452,
+   "how": "driver.close"
+  }
+ ],
+ "dump": {
+  "code": 0,
+  "pid": 65276,
+  "stdout": "C:\\pb\\gcc\\scratch\\desktop\\desktop-notepad.uia.json 534 ms (cache), providers loaded, OCR failed: Cannot read properties of null (reading 'length')\n",
+  "stderr": "(node:65276) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+  "bytes": 20560,
+  "topKeys": [
+   "meta",
+   "states"
+  ],
+  "snapshot": "E_INPUT snapshot needs html"
+ },
+ "notepad": {
+  "pid": 12248,
+  "sources": [
+   {
+    "name": "uia",
+    "ms": 310,
+    "nodes": 46,
+    "note": "fetched by cache"
+   }
+  ],
+  "counts": {
+   "visible": 45,
+   "reachable": 0,
+   "hidden": 3
+  },
+  "nodes": [
+   {
+    "ref": "n46",
+    "role": "generic",
+    "name": "Untitled. Unmodified. Untitled Close Tab Add New Tab File Edit View HeadingsList",
+    "level": "visible"
+   },
+   {
+    "ref": "n47",
+    "role": "generic",
+    "name": "Untitled. Unmodified. Untitled Close Tab Add New Tab File Edit View HeadingsList",
+    "level": "visible"
+   },
+   {
+    "ref": "n0",
+    "role": "window",
+    "name": "Untitled - Notepad",
+    "level": "visible"
+   },
+   {
+    "ref": "n1",
+    "role": "group",
+    "name": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n2",
+    "role": "textbox",
+    "name": "Text editor",
+    "level": "visible"
+   },
+   {
+    "ref": "n3",
+    "role": "group",
+    "name": "Untitled. Unmodified. Untitled Close Tab Add New Tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n4",
+    "role": "group",
+    "name": "Untitled. Unmodified. Untitled Close Tab Add New Tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n5",
+    "role": "tablist",
+    "name": "Untitled. Unmodified. Untitled Close Tab Add New Tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n6",
+    "role": "listbox",
+    "name": "System",
+    "level": "visible"
+   },
+   {
+    "ref": "n7",
+    "role": "tab",
+    "name": "Untitled. Unmodified.",
+    "level": "visible"
+   },
+   {
+    "ref": "n8",
+    "role": "text",
+    "name": "Untitled",
+    "level": "visible"
+   },
+   {
+    "ref": "n9",
+    "role": "button",
+    "name": "Close Tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n10",
+    "role": "button",
+    "name": "Add New Tab",
+    "level": "visible"
+   },
+   {
+    "ref": "n11",
+    "role": "group",
+    "name": "File Edit View HeadingsListsBold (Ctrl+B)Italic (Ctrl+I)Strikethrough (Ctrl+Shif",
+    "level": "visible"
+   },
+   {
+    "ref": "n12",
+    "role": "group",
+    "name": "File Edit View HeadingsListsBold (Ctrl+B)Italic (Ctrl+I)Strikethrough (Ctrl+Shif",
+    "level": "visible"
+   },
+   {
+    "ref": "n13",
+    "role": "menubar",
+    "name": "File Edit View",
+    "level": "visible"
+   },
+   {
+    "ref": "n14",
+    "role": "menuitem",
+    "name": "File",
+    "level": "visible"
+   },
+   {
+    "ref": "n15",
+    "role": "menuitem",
+    "name": "Edit",
+    "level": "visible"
+   },
+   {
+    "ref": "n16",
+    "role": "menuitem",
+    "name": "View",
+    "level": "visible"
+   },
+   {
+    "ref": "n17",
+    "role": "button",
+    "name": "Headings",
+    "level": "visible"
+   },
+   {
+    "ref": "n18",
+    "role": "button",
+    "name": "Lists",
+    "level": "visible"
+   },
+   {
+    "ref": "n19",
+    "role": "button",
+    "name": "Bold (Ctrl+B)",
+    "level": "visible"
+   },
+   {
+    "ref": "n20",
+    "role": "button",
+    "name": "Italic (Ctrl+I)",
+    "level": "visible"
+   },
+   {
+    "ref": "n21",
+    "role": "button",
+    "name": "Strikethrough (Ctrl+Shift+X)",
+    "level": "visible"
+   },
+   {
+    "ref": "n22",
+    "role": "button",
+    "name": "Link (Ctrl+K)",
+    "level": "visible"
+   },
+   {
+    "ref": "n23",
+    "role": "button",
+    "name": "Table",
+    "level": "visible"
+   },
+   {
+    "ref": "n24",
+    "role": "button",
+    "name": "Clear formatting (Ctrl+Space)",
+    "level": "visible"
+   },
+   {
+    "ref": "n25",
+    "role": "button",
+    "name": "Writing tools",
+    "level": "visible"
+   },
+   {
+    "ref": "n26",
+    "role": "button",
+    "name": "What's new",
+    "level": "visible"
+   },
+   {
+    "ref": "n27",
+    "role": "button",
+    "name": "User avatar",
+    "level": "visible"
+   },
+   {
+    "ref": "n28",
+    "role": "button",
+    "name": "Settings",
+    "level": "visible"
+   },
+   {
+    "ref": "n29",
+    "role": "window",
+    "name": "",
+    "level": "hidden",
+    "why": "no size"
+   },
+   {
+    "ref": "n30",
+    "role": "group",
+    "name": "",
+    "level": "hidden",
+    "why": "no size"
+   },
+   {
+    "ref": "n31",
+    "role": "group",
+    "name": "Local AI model must complete downloading to use this feature while signed out.",
+    "level": "hidden",
+    "why": "no size"
+   },
+   {
+    "ref": "n32",
+    "role": "group",
+    "name": "Line 1, Column 1 0 characters Plain text Zoom Windows (CRLF) UTF-8",
+    "level": "visible"
+   },
+   {
+    "ref": "n33",
+    "role": "group",
+    "name": "Line 1, Column 1 0 characters Plain text Zoom Windows (CRLF) UTF-8",
+    "level": "visible"
+   },
+   {
+    "ref": "n34",
+    "role": "text",
+    "name": "Line 1, Column 1",
+    "level": "visible"
+   },
+   {
+    "ref": "n35",
+    "role": "text",
+    "name": "0 characters",
+    "level": "visible"
+   },
+   {
+    "ref": "n36",
+    "role": "text",
+    "name": "Plain text",
+    "level": "visible"
+   },
+   {
+    "ref": "n37",
+    "role": "text",
+    "name": "Zoom",
+    "level": "visible"
+   },
+   {
+    "ref": "n38",
+    "role": "text",
+    "name": "Windows (CRLF)",
+    "level": "visible"
+   },
+   {
+    "ref": "n39",
+    "role": "text",
+    "name": "UTF-8",
+    "level": "visible"
+   },
+   {
+    "ref": "n40",
+    "role": "banner",
+    "name": "Untitled - Notepad",
+    "level": "visible"
+   },
+   {
+    "ref": "n41",
+    "role": "menubar",
+    "name": "System Menu Bar",
+    "level": "visible"
+   },
+   {
+    "ref": "n42",
+    "role": "menuitem",
+    "name": "System",
+    "level": "visible"
+   },
+   {
+    "ref": "n43",
+    "role": "button",
+    "name": "Minimize",
+    "level": "visible"
+   },
+   {
+    "ref": "n44",
+    "role": "button",
+    "name": "Maximize",
+    "level": "visible"
+   },
+   {
+    "ref": "n45",
+    "role": "button",
+    "name": "Close",
+    "level": "visible"
+   }
+  ],
+  "editor": {
+   "ref": "n2",
+   "role": "textbox",
+   "name": "Text editor",
+   "level": "visible",
+   "claims": {
+    "role": [
+     {
+      "s": "uia",
+      "v": "textbox"
+     }
+    ],
+    "name": [
+     {
+      "s": "uia",
+      "v": "Text editor"
+     }
+    ]
+   },
+   "facts": [
+    {
+     "fact": "box",
+     "value": {
+      "x": 6,
+      "y": 75,
+      "w": 1189,
+      "h": 607
+     },
+     "s": "uia"
+    }
+   ],
+   "unknown": [
+    "whether something covers it: no hit test here",
+    "whether it is drawn: no screenshot in this capture (the pixels source can tell)"
+   ]
+  },
+  "menu": {
+   "ref": "n14",
+   "role": "menuitem",
+   "name": "File",
+   "level": "visible",
+   "claims": {
+    "role": [
+     {
+      "s": "uia",
+      "v": "menuitem"
+     }
+    ],
+    "name": [
+     {
+      "s": "uia",
+      "v": "File"
+     }
+    ]
+   },
+   "facts": [
+    {
+     "fact": "box",
+     "value": {
+      "x": 10,
+      "y": 42,
+      "w": 41,
+      "h": 32
+     },
+     "s": "uia"
+    }
+   ],
+   "unknown": [
+    "whether something covers it: no hit test here",
+    "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+    "whether its text has ink: no colours from this source"
+   ]
+  },
+  "cantTellYet": [
+   "whether something covers it: no hit test here",
+   "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+   "whether its text has ink: no colours from this source"
+  ]
+ },
+ "vscode": {
+  "exe": "C:\\Users\\Admin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+  "pid": 50452,
+  "port": 55420,
+  "userData": "C:\\pb\\gcc\\scratch\\desktop\\vscode-user",
+  "extensions": "C:\\pb\\gcc\\scratch\\desktop\\vscode-ext",
+  "portAnswered": true,
+  "spaces": [
+   {
+    "id": "screen",
+    "kind": "screen",
+    "toParent": {
+     "s": 1,
+     "dx": 0,
+     "dy": 0
+    }
+   },
+   {
+    "id": "root",
+    "kind": "window",
+    "toParent": {
+     "s": 1,
+     "dx": 352,
+     "dy": 140
+    },
+    "parent": "screen"
+   },
+   {
+    "id": "w0",
+    "kind": "web",
+    "parent": "root",
+    "prefix": "w0",
+    "host": "n2",
+    "toParent": {
+     "s": 1,
+     "dx": 8,
+     "dy": 0
+    }
+   }
+  ],
+  "sources": [
+   {
+    "name": "uia",
+    "ms": 73,
+    "nodes": 14,
+    "note": "fetched by cache"
+   },
+   {
+    "name": "cdp",
+    "ms": 18,
+    "nodes": 6,
+    "note": "graft w0 vscode-file://vscode-app/c:/Users/Admin/AppData/Local/Programs/Microsoft%20VS%20Code/5264f2156c/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
+   }
+  ],
+  "frameCount": 1,
+  "mapped": "no grafted node with a box",
+  "nodeSample": [
+   {
+    "ref": "n3",
+    "role": "generic",
+    "name": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n4",
+    "role": "generic",
+    "name": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n0",
+    "role": "window",
+    "name": "Visual Studio Code",
+    "level": "visible"
+   },
+   {
+    "ref": "n1",
+    "role": "group",
+    "name": "",
+    "level": "visible"
+   },
+   {
+    "ref": "n2",
+    "role": "document",
+    "name": "",
+    "level": "visible"
+   }
+  ]
+ },
+ "finished": "2026-12-06T05:36:40.962Z"
+}

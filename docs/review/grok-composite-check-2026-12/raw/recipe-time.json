@@ -1,0 +1,36 @@
+[
+ {
+  "recipe": "light",
+  "ms": 796,
+  "hits": 300,
+  "picture": false,
+  "sources": [
+   {
+    "name": "dom",
+    "ms": 795,
+    "nodes": 80006
+   }
+  ],
+  "htmlChars": 7212266
+ },
+ {
+  "recipe": "agent",
+  "ms": 1512,
+  "hits": 4000,
+  "picture": true,
+  "sources": [
+   {
+    "name": "dom",
+    "ms": 1132,
+    "nodes": 80006
+   },
+   {
+    "name": "pixels",
+    "ms": 358,
+    "nodes": 0,
+    "note": "recipe agent"
+   }
+  ],
+  "htmlChars": 7212266
+ }
+]
