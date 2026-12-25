@@ -1,0 +1,11 @@
+﻿viewport 1503x840
+image 1503x840
+top y=0..7 avg=216.9 min=216.9 max=216.9 lumaUnder40=0
+bottom y=832..839 avg=216.8 min=216.8 max=216.8 lumaUnder40=0
+File label=File box=13,52,52x40 pixels=2080 avgLuma=233.2 dark=94 dark20pxDown=65 inkInBox=14,15,24x13 inset=L=14 T=15 R=14 B=12 fill=0.301 lumaBuckets=17 outside12=29 peakSlide=0,0 peakDark=94 rows=10,5,3,3,8,8,12,7,12,5,6,7,8
+Edit label=Edit box=75,52,55x40 pixels=2200 avgLuma=232.1 dark=95 dark20pxDown=66 inkInBox=15,15,27x13 inset=L=15 T=15 R=13 B=12 fill=0.271 lumaBuckets=16 outside12=0 peakSlide=0,0 peakDark=95 rows=8,3,3,3,12,9,12,5,5,6,6,8,15
+View label=View box=140,52,62x40 pixels=2480 avgLuma=232.2 dark=133 dark20pxDown=104 inkInBox=12,15,37x13 inset=L=12 T=15 R=13 B=12 fill=0.277 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=133 rows=6,4,3,4,12,14,14,12,18,10,12,13,11
+TabTitle label=Untitled box=79,22,56x19 pixels=1064 avgLuma=198.6 dark=208 dark20pxDown=0 inkInBox=0,5,54x11 inset=L=0 T=5 R=2 B=3 fill=0.35 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=208 rows=9,9,9,30,25,19,21,17,18,25,26
+Text label=Text editor box=8,93,1487x699 pixels=1039413 avgLuma=249 dark=0 dark20pxDown=327 inkInBox=none inset=n/a fill=n/a lumaBuckets=1 outside12=0 peakSlide=0,0 peakDark=0 rows=none
+Status label=Line 1, Column 1 box=28,802,74x20 pixels=1480 avgLuma=229 dark=107 dark20pxDown=0 inkInBox=10,5,62x11 inset=L=10 T=5 R=2 B=4 fill=0.157 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=107 rows=7,9,5,12,10,9,9,9,9,10,18
+Icon label=System box=9,9,28x28 pixels=784 avgLuma=209.8 dark=28 dark20pxDown=25 inkInBox=23,13,5x14 inset=L=23 T=13 R=0 B=1 fill=0.4 lumaBuckets=9 outside12=63 peakSlide=8,5 peakDark=91 rows=4,4,0,0,0,4,4,0,0,4,0,0,4,4

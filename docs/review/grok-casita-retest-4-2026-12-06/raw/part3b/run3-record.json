@@ -1,0 +1,295 @@
+{
+ "v": 1,
+ "id": "20261206-170034-dd84/hover-text-editor-in-double-quotes-3-d7fb90cb-r0",
+ "launch": "20261206-170034-dd84",
+ "test": {
+  "id": "d7fb90cb60edbe5989f8-b9f0e8d7ff0a0cfe4a29",
+  "title": "hover Text Editor in double quotes (3)",
+  "titlePath": [
+   "hover-case-5.spec.ts",
+   "hover Text Editor in double quotes (3)"
+  ],
+  "file": "tests/hover-case-5.spec.ts",
+  "line": 5,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-07T00:00:55.160Z",
+ "ms": 10099,
+ "steps": [
+  {
+   "id": "tests/hover-case-5.spec.ts:6:f1a17d234dec",
+   "file": "tests/hover-case-5.spec.ts",
+   "line": 6,
+   "hash": "f1a17d234dec",
+   "path": "open the \"Notepad\" App",
+   "title": "open the \"Notepad\" App",
+   "cat": "test.step",
+   "start": 1796601655427,
+   "ms": 4834,
+   "ok": true
+  },
+  {
+   "id": "tests/hover-case-5.spec.ts:8:7adca6477e9c",
+   "file": "tests/hover-case-5.spec.ts",
+   "line": 8,
+   "hash": "7adca6477e9c",
+   "path": "hover over the \"Text Editor\" Textbox",
+   "title": "hover over the \"Text Editor\" Textbox",
+   "cat": "test.step",
+   "start": 1796601660268,
+   "ms": 5060,
+   "ok": false,
+   "err": "PbError: nothing matches the \"Text Editor\" Textbox"
+  },
+  {
+   "id": "tests/hover-case-5.spec.ts:10:98adefa54e12",
+   "file": "tests/hover-case-5.spec.ts",
+   "line": 10,
+   "hash": "98adefa54e12",
+   "path": "close the App",
+   "title": "close the App",
+   "cat": "test.step",
+   "start": 1796601665332,
+   "ms": 57,
+   "ok": true
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: nothing matches the \"Text Editor\" Textbox\nFix: \"Text editor\" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [
+  {
+   "at": 1796601659667,
+   "msg": "the window was replaced: reading the program's main window again",
+   "level": "info",
+   "step": "open the \"Notepad\" App"
+  }
+ ],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796601655394,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "open the \"Notepad\" App",
+   "plan": [
+    {
+     "verb": "open",
+     "kind": "app",
+     "value": "Notepad"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601655435,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601655440,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "resolve",
+   "ref": "data:apps",
+   "layers": [],
+   "value": null,
+   "at": 1796601655455,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "graft",
+   "app": "notepad.exe",
+   "port": 57561,
+   "args": false,
+   "at": 1796601655650,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "appOpened",
+   "app": "notepad.exe",
+   "found": "a new window of notepad",
+   "ms": 3247,
+   "at": 1796601659582,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "open the \"Notepad\" App",
+   "status": "passed",
+   "ms": 4816,
+   "at": 1796601660257,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "hover over the \"Text Editor\" Textbox",
+   "plan": [
+    {
+     "verb": "hover",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Text Editor",
+      "category": "Textbox"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601660272,
+   "step": "hover over the \"Text Editor\" Textbox"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601660275,
+   "step": "hover over the \"Text Editor\" Textbox"
+  },
+  {
+   "type": "phrase",
+   "phrase": "hover over the \"Text Editor\" Textbox",
+   "status": "failed",
+   "ms": 5041,
+   "at": 1796601665317,
+   "step": "hover over the \"Text Editor\" Textbox"
+  },
+  {
+   "type": "plan",
+   "sentence": "close the App",
+   "plan": [
+    {
+     "verb": "close",
+     "kind": "app"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601665336,
+   "step": "close the App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601665339,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "held",
+   "waitedMs": 4,
+   "at": 1796601665348,
+   "step": "close the App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "close the App",
+   "status": "passed",
+   "ms": 47,
+   "at": 1796601665386,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "released",
+   "at": 1796601665402,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "app: Notepad (outline)",
+   "file": "attachments/0-app-notepad-outline.txt",
+   "type": "text/plain"
+  },
+  {
+   "name": "app: Notepad",
+   "file": "attachments/1-app-notepad.bin",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: viewer (Notepad)",
+   "file": "attachments/2-diagnosis-viewer-Notepad--017f4d71e531c097e840aac30806dd04bf888361.html",
+   "type": "text/html"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/3-needs-investigation-eb9813003ca8f106ee4b734ea2599c1a4b07c35f.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/4-diagnosis-md-8b658646c0a12d42a48ac3448295c0405662c35e.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/5-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/hover-case-5-hover-Text-Editor-in-double-quotes-3-/trace.zip",
+ "tags": [],
+ "launchName": "proj3b",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 2/3 (e17): hover over the \"Text Editor\" Textbox: PbError: nothing matches the \"Text Editor\" Textbox",
+  "group": "same failure in 2 other tests (sig:66f4c270)",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get rd7fb/e17 around=3"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 17,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

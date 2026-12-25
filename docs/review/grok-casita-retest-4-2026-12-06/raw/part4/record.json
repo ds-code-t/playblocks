@@ -1,0 +1,872 @@
+{
+ "v": 1,
+ "id": "20261206-164932-8f6a/ten-clicks-on-a-page-of-20-000-rows-364a970a-r0",
+ "launch": "20261206-164932-8f6a",
+ "test": {
+  "id": "364a970a30c78b5af855-2600e4a87c72328db7bd",
+  "title": "ten clicks on a page of 20,000 rows",
+  "titlePath": [
+   "big-page.spec.ts",
+   "ten clicks on a page of 20,000 rows"
+  ],
+  "file": "tests/big-page.spec.ts",
+  "line": 18,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "passed",
+ "expected": "passed",
+ "ok": true,
+ "startedAt": "2026-12-06T23:49:33.577Z",
+ "ms": 32580,
+ "steps": [
+  {
+   "id": "tests/big-page.spec.ts:24:688b375b0836",
+   "file": "tests/big-page.spec.ts",
+   "line": 24,
+   "hash": "688b375b0836",
+   "path": "go to \"http://127.0.0.1:61317/\"",
+   "title": "go to \"http://127.0.0.1:61317/\"",
+   "cat": "test.step",
+   "start": 1796600974012,
+   "ms": 1095,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:51847f7581bc",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "51847f7581bc",
+   "path": "click the 100th \"Go\" Button",
+   "title": "click the 100th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600975115,
+   "ms": 2903,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:1688bc05f379",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "1688bc05f379",
+   "path": "click the 200th \"Go\" Button",
+   "title": "click the 200th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600978183,
+   "ms": 2934,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:9ecc1987e5d9",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "9ecc1987e5d9",
+   "path": "click the 300th \"Go\" Button",
+   "title": "click the 300th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600981305,
+   "ms": 2944,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:96af54c2c151",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "96af54c2c151",
+   "path": "click the 400th \"Go\" Button",
+   "title": "click the 400th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600984406,
+   "ms": 2933,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:cc4f8f809519",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "cc4f8f809519",
+   "path": "click the 500th \"Go\" Button",
+   "title": "click the 500th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600987524,
+   "ms": 2978,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:fbe200427ba1",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "fbe200427ba1",
+   "path": "click the 600th \"Go\" Button",
+   "title": "click the 600th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600990694,
+   "ms": 2969,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:f4c873043342",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "f4c873043342",
+   "path": "click the 700th \"Go\" Button",
+   "title": "click the 700th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600993833,
+   "ms": 2964,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:65e2bf88891c",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "65e2bf88891c",
+   "path": "click the 800th \"Go\" Button",
+   "title": "click the 800th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796600996955,
+   "ms": 2926,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:874e92a32757",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "874e92a32757",
+   "path": "click the 900th \"Go\" Button",
+   "title": "click the 900th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796601000037,
+   "ms": 2927,
+   "ok": true
+  },
+  {
+   "id": "tests/big-page.spec.ts:26:1dc08429b833",
+   "file": "tests/big-page.spec.ts",
+   "line": 26,
+   "hash": "1dc08429b833",
+   "path": "click the 1000th \"Go\" Button",
+   "title": "click the 1000th \"Go\" Button",
+   "cat": "test.step",
+   "start": 1796601003161,
+   "ms": 2933,
+   "ok": true
+  }
+ ],
+ "errors": [],
+ "entities": [],
+ "logs": [
+  {
+   "at": 1796600977226,
+   "msg": "finding an element on this page took 758 ms: each element found is held for the rest of its step",
+   "level": "info",
+   "step": "click the 100th \"Go\" Button"
+  }
+ ],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796600973821,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "go to \"http://127.0.0.1:61317/\"",
+   "plan": [
+    {
+     "verb": "navigate",
+     "value": "http://127.0.0.1:61317/"
+    }
+   ],
+   "actor": "me",
+   "at": 1796600974035,
+   "step": "go to \"http://127.0.0.1:61317/\""
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600974041,
+   "step": "go to \"http://127.0.0.1:61317/\""
+  },
+  {
+   "type": "shot",
+   "name": "after: navigate to \"http://127.0.0.1:61317/\"",
+   "img": "cec4235117cd",
+   "at": 1796600975100,
+   "step": "go to \"http://127.0.0.1:61317/\""
+  },
+  {
+   "type": "phrase",
+   "phrase": "navigate to \"http://127.0.0.1:61317/\"",
+   "status": "passed",
+   "ms": 1063,
+   "at": 1796600975105,
+   "step": "go to \"http://127.0.0.1:61317/\""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 100th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 100,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600975121,
+   "step": "click the 100th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600975124,
+   "step": "click the 100th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 100th \"Go\" Button",
+   "img": "d1f411478069",
+   "at": 1796600978009,
+   "step": "click the 100th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 100th \"Go\" Button",
+   "status": "passed",
+   "ms": 2890,
+   "value": {
+    "element": "the 100th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p1\"}')"
+   },
+   "at": 1796600978014,
+   "step": "click the 100th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 200th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 200,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600978190,
+   "step": "click the 200th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600978193,
+   "step": "click the 200th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 200th \"Go\" Button",
+   "img": "60201b19de63",
+   "at": 1796600981108,
+   "step": "click the 200th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 200th \"Go\" Button",
+   "status": "passed",
+   "ms": 2921,
+   "value": {
+    "element": "the 200th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p2\"}')"
+   },
+   "at": 1796600981114,
+   "step": "click the 200th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 300th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 300,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600981311,
+   "step": "click the 300th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600981314,
+   "step": "click the 300th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 300th \"Go\" Button",
+   "img": "1c607d9a4be3",
+   "at": 1796600984242,
+   "step": "click the 300th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 300th \"Go\" Button",
+   "status": "passed",
+   "ms": 2930,
+   "value": {
+    "element": "the 300th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p3\"}')"
+   },
+   "at": 1796600984245,
+   "step": "click the 300th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 400th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 400,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600984412,
+   "step": "click the 400th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600984415,
+   "step": "click the 400th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 400th \"Go\" Button",
+   "img": "6ec5b05b8ca9",
+   "at": 1796600987332,
+   "step": "click the 400th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 400th \"Go\" Button",
+   "status": "passed",
+   "ms": 2920,
+   "value": {
+    "element": "the 400th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p4\"}')"
+   },
+   "at": 1796600987335,
+   "step": "click the 400th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 500th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 500,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600987531,
+   "step": "click the 500th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600987534,
+   "step": "click the 500th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 500th \"Go\" Button",
+   "img": "af2b9326adc9",
+   "at": 1796600990491,
+   "step": "click the 500th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 500th \"Go\" Button",
+   "status": "passed",
+   "ms": 2963,
+   "value": {
+    "element": "the 500th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p5\"}')"
+   },
+   "at": 1796600990498,
+   "step": "click the 500th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 600th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 600,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600990700,
+   "step": "click the 600th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600990703,
+   "step": "click the 600th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 600th \"Go\" Button",
+   "img": "06bf2e25aee7",
+   "at": 1796600993653,
+   "step": "click the 600th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 600th \"Go\" Button",
+   "status": "passed",
+   "ms": 2955,
+   "value": {
+    "element": "the 600th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p6\"}')"
+   },
+   "at": 1796600993658,
+   "step": "click the 600th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 700th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 700,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600993839,
+   "step": "click the 700th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600993842,
+   "step": "click the 700th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 700th \"Go\" Button",
+   "img": "d4bed1ec77b3",
+   "at": 1796600996791,
+   "step": "click the 700th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 700th \"Go\" Button",
+   "status": "passed",
+   "ms": 2952,
+   "value": {
+    "element": "the 700th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p7\"}')"
+   },
+   "at": 1796600996794,
+   "step": "click the 700th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 800th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 800,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600996961,
+   "step": "click the 800th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600996964,
+   "step": "click the 800th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 800th \"Go\" Button",
+   "img": "d39e8722d5e5",
+   "at": 1796600999874,
+   "step": "click the 800th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 800th \"Go\" Button",
+   "status": "passed",
+   "ms": 2913,
+   "value": {
+    "element": "the 800th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p8\"}')"
+   },
+   "at": 1796600999877,
+   "step": "click the 800th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 900th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 900,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601000044,
+   "step": "click the 900th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601000046,
+   "step": "click the 900th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 900th \"Go\" Button",
+   "img": "1f0671d868ef",
+   "at": 1796601002957,
+   "step": "click the 900th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 900th \"Go\" Button",
+   "status": "passed",
+   "ms": 2914,
+   "value": {
+    "element": "the 900th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p9\"}')"
+   },
+   "at": 1796601002960,
+   "step": "click the 900th \"Go\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the 1000th \"Go\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "ordinal": 1000,
+      "text": "Go",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601003167,
+   "step": "click the 1000th \"Go\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601003169,
+   "step": "click the 1000th \"Go\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the 1000th \"Go\" Button",
+   "img": "debf99964f4d",
+   "at": 1796601006088,
+   "step": "click the 1000th \"Go\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the 1000th \"Go\" Button",
+   "status": "passed",
+   "ms": 2921,
+   "value": {
+    "element": "the 1000th \"Go\" Button",
+    "locator": "locator('pb={\"pin\":\"p10\"}')"
+   },
+   "at": 1796601006091,
+   "step": "click the 1000th \"Go\" Button"
+  },
+  {
+   "type": "signals-settings",
+   "signals": {},
+   "signalScan": {},
+   "visual": {},
+   "logDepth": "normal",
+   "keepDeep": "onFailure",
+   "at": 1796601006251,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "after: navigate to \"http://127.0.0.1:61317/\"",
+   "file": "../shots/cec4235117cd.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 100th \"Go\" Button",
+   "file": "attachments/1-frozen-click-the-100th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 100th \"Go\" Button",
+   "file": "../shots/d1f411478069.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 200th \"Go\" Button",
+   "file": "attachments/3-frozen-click-the-200th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 200th \"Go\" Button",
+   "file": "../shots/60201b19de63.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 300th \"Go\" Button",
+   "file": "attachments/5-frozen-click-the-300th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 300th \"Go\" Button",
+   "file": "../shots/1c607d9a4be3.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 400th \"Go\" Button",
+   "file": "attachments/7-frozen-click-the-400th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 400th \"Go\" Button",
+   "file": "../shots/6ec5b05b8ca9.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 500th \"Go\" Button",
+   "file": "attachments/9-frozen-click-the-500th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 500th \"Go\" Button",
+   "file": "../shots/af2b9326adc9.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 600th \"Go\" Button",
+   "file": "attachments/11-frozen-click-the-600th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 600th \"Go\" Button",
+   "file": "../shots/06bf2e25aee7.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 700th \"Go\" Button",
+   "file": "attachments/13-frozen-click-the-700th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 700th \"Go\" Button",
+   "file": "../shots/d4bed1ec77b3.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 800th \"Go\" Button",
+   "file": "attachments/15-frozen-click-the-800th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 800th \"Go\" Button",
+   "file": "../shots/d39e8722d5e5.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 900th \"Go\" Button",
+   "file": "attachments/17-frozen-click-the-900th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 900th \"Go\" Button",
+   "file": "../shots/1f0671d868ef.png",
+   "type": "image/png"
+  },
+  {
+   "name": "frozen: click the 1000th \"Go\" Button",
+   "file": "attachments/19-frozen-click-the-1000th-go-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the 1000th \"Go\" Button",
+   "file": "../shots/debf99964f4d.png",
+   "type": "image/png"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/21-watch-ndjson-e7d7b947fff29505f9508496db086ad61c5f991e.ndjson",
+   "type": "application/x-ndjson"
+  }
+ ],
+ "tags": [],
+ "launchName": "proj4",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "passed",
+  "line": "PASSED 11 steps",
+  "visual": "step 2 changed 0.6%; steps 3 to 11 look the same as step 2",
+  "more": [
+   "shots.timeline r364a"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 82,
+   "offsets": [
+    [
+     1,
+     0
+    ],
+    [
+     75,
+     7045
+    ]
+   ]
+  },
+  "shots": {
+   "count": 11,
+   "distinct": 2,
+   "notes": []
+  },
+  "flip": "flip.json",
+  "analysis": "analysis.json"
+ }
+}

@@ -1,0 +1,2 @@
+before pid=43724 hwnd=7931828 rect=-1868,55,-666,727 size=1202x672
+after ok=True rect=-1868,551,-666,1223 bottom=1223 screenBottom=1083

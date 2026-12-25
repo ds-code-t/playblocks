@@ -1,0 +1,211 @@
+{
+ "v": 1,
+ "id": "20261206-164814-31fb/element-with-opacity-0-01-31ed75df-r0",
+ "launch": "20261206-164814-31fb",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-99abeae664be104766c3",
+  "title": "element with opacity 0.01",
+  "titlePath": [
+   "explain.spec.ts",
+   "element with opacity 0.01"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 60,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:48:21.973Z",
+ "ms": 2835,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:63:d07670eb536a",
+   "file": "tests/explain.spec.ts",
+   "line": 63,
+   "hash": "d07670eb536a",
+   "path": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "title": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "cat": "test.step",
+   "start": 1796600902395,
+   "ms": 2300,
+   "ok": false,
+   "err": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it"
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796600902222,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Faint",
+      "category": "Button"
+     }
+    },
+    {
+     "verb": "assert",
+     "check": "ensure",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Faint",
+      "category": "Button"
+     },
+     "expect": "text",
+     "value": "nope"
+    }
+   ],
+   "actor": "me",
+   "at": 1796600902401,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600902408,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Faint\" Button",
+   "status": "failed",
+   "ms": 2131,
+   "at": 1796600904539,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "shot",
+   "name": "after: click the \"Faint\" Button",
+   "img": "b4e1b7d076cb",
+   "at": 1796600904691,
+   "step": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\""
+  },
+  {
+   "type": "signals-settings",
+   "signals": {},
+   "signalScan": {},
+   "visual": {},
+   "logDepth": "normal",
+   "keepDeep": "onFailure",
+   "at": 1796600904723,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Faint\" Button",
+   "file": "attachments/0-frozen-click-the-faint-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Faint\" Button",
+   "file": "../shots/b4e1b7d076cb.png",
+   "type": "image/png"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-8ae0f5576f71d6b3a65191787f513c2d80fc3aa9.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-3df11934ac7172e560503f6aa77a1635622ab26d.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-fac4664c0d4f8284f88c52e9dc5f2bf9ef7901cf.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-c42928be499ba468022705ffc8be711cbfc6d0df.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-4fcb01ee269ded5f6ac6451e4ba3e7d6569b5bbc.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-with-opacity-0-01/trace.zip",
+ "tags": [],
+ "launchName": "proj1",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 1/1 (e8): click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\": PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get r31ed/e8 around=3",
+   "shots.timeline r31ed"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 8,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "shots": {
+   "count": 1,
+   "distinct": 1,
+   "notes": []
+  },
+  "flip": "flip.json",
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

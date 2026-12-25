@@ -1,0 +1,1 @@
+{"ok":true,"op":"screenshot","ms":32,"items":[{"file":"..\\part5\\window.png","bytes":24964}]}

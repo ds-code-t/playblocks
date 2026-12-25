@@ -1,0 +1,292 @@
+{
+  "viewport": {
+    "width": 1503,
+    "height": 840
+  },
+  "meta": {
+    "title": "Untitled - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-07T00:40:06.805Z",
+    "dpi": 120,
+    "dpiAware": "system"
+  },
+  "frame": {
+    "scroll": {
+      "x": 0,
+      "y": 0
+    },
+    "origin": {
+      "x": -1880,
+      "y": 383
+    },
+    "scale": 1,
+    "screen": {
+      "x": -1920,
+      "y": 3,
+      "w": 1920,
+      "h": 1020
+    },
+    "treeAt": 1796604006776
+  },
+  "hasScreenshot": false,
+  "boxes": [
+    {
+      "id": "n0",
+      "role": "pb-window",
+      "label": "Untitled - Notepad",
+      "box": "0,0,1503,840"
+    },
+    {
+      "id": "n1",
+      "role": "pb-pane",
+      "label": "",
+      "box": "8,93,1487,699"
+    },
+    {
+      "id": "n2",
+      "role": "textarea",
+      "label": "Text editor",
+      "box": "8,93,1487,699"
+    },
+    {
+      "id": "n3",
+      "role": "pb-pane",
+      "label": "",
+      "box": "58,12,359,40"
+    },
+    {
+      "id": "n4",
+      "role": "pb-pane",
+      "label": "",
+      "box": "58,12,359,40"
+    },
+    {
+      "id": "n5",
+      "role": "pb-tablist",
+      "label": "",
+      "box": "58,12,359,40"
+    },
+    {
+      "id": "n6",
+      "role": "pb-pane",
+      "label": "",
+      "box": "60,12,310,40"
+    },
+    {
+      "id": "n7",
+      "role": "pb-tab",
+      "label": "Untitled. Unmodified.",
+      "box": "63,12,307,40"
+    },
+    {
+      "id": "n8",
+      "role": "pb-text",
+      "label": "Untitled",
+      "box": "79,22,56,19"
+    },
+    {
+      "id": "n9",
+      "role": "button",
+      "label": "Close Tab",
+      "box": "319,17,40,30"
+    },
+    {
+      "id": "n10",
+      "role": "button",
+      "label": "Add New Tab",
+      "box": "374,19,40,30"
+    },
+    {
+      "id": "n11",
+      "role": "pb-pane",
+      "label": "",
+      "box": "8,52,1487,41"
+    },
+    {
+      "id": "n12",
+      "role": "pb-pane",
+      "label": "",
+      "box": "8,52,1487,41"
+    },
+    {
+      "id": "n13",
+      "role": "pb-menubar",
+      "label": "",
+      "box": "8,52,199,40"
+    },
+    {
+      "id": "n14",
+      "role": "pb-menuitem",
+      "label": "File",
+      "box": "13,52,52,40"
+    },
+    {
+      "id": "n15",
+      "role": "pb-menuitem",
+      "label": "Edit",
+      "box": "75,52,55,40"
+    },
+    {
+      "id": "n16",
+      "role": "pb-menuitem",
+      "label": "View",
+      "box": "140,52,62,40"
+    },
+    {
+      "id": "n17",
+      "role": "button",
+      "label": "Headings",
+      "box": "545,52,71,40"
+    },
+    {
+      "id": "n18",
+      "role": "button",
+      "label": "Lists",
+      "box": "616,52,71,40"
+    },
+    {
+      "id": "n19",
+      "role": "button",
+      "label": "Bold (Ctrl+B)",
+      "box": "687,52,40,40"
+    },
+    {
+      "id": "n20",
+      "role": "button",
+      "label": "Italic (Ctrl+I)",
+      "box": "727,52,40,40"
+    },
+    {
+      "id": "n21",
+      "role": "button",
+      "label": "Strikethrough (Ctrl+Shift+X)",
+      "box": "767,52,40,40"
+    },
+    {
+      "id": "n22",
+      "role": "button",
+      "label": "Link (Ctrl+K)",
+      "box": "807,52,40,40"
+    },
+    {
+      "id": "n23",
+      "role": "button",
+      "label": "Table",
+      "box": "847,52,71,40"
+    },
+    {
+      "id": "n24",
+      "role": "button",
+      "label": "Clear formatting (Ctrl+Space)",
+      "box": "918,52,40,40"
+    },
+    {
+      "id": "n25",
+      "role": "button",
+      "label": "Writing tools",
+      "box": "1285,52,71,40"
+    },
+    {
+      "id": "n26",
+      "role": "button",
+      "label": "What's new",
+      "box": "1361,53,37,38"
+    },
+    {
+      "id": "n27",
+      "role": "button",
+      "label": "User avatar",
+      "box": "1403,52,38,40"
+    },
+    {
+      "id": "n28",
+      "role": "button",
+      "label": "Settings",
+      "box": "1447,52,38,40"
+    },
+    {
+      "id": "n32",
+      "role": "pb-pane",
+      "label": "",
+      "box": "8,792,1487,40"
+    },
+    {
+      "id": "n33",
+      "role": "pb-pane",
+      "label": "",
+      "box": "8,792,1487,40"
+    },
+    {
+      "id": "n34",
+      "role": "pb-text",
+      "label": "Line 1,\nColumn 1",
+      "box": "28,802,74,20"
+    },
+    {
+      "id": "n35",
+      "role": "pb-text",
+      "label": "0 characters",
+      "box": "139,802,82,20"
+    },
+    {
+      "id": "n36",
+      "role": "pb-text",
+      "label": "Plain text",
+      "box": "392,792,78,40"
+    },
+    {
+      "id": "n37",
+      "role": "pb-text",
+      "label": "Zoom",
+      "box": "1032,802,39,20"
+    },
+    {
+      "id": "n38",
+      "role": "pb-text",
+      "label": " Windows (CRLF)",
+      "box": "1117,802,114,20"
+    },
+    {
+      "id": "n39",
+      "role": "pb-text",
+      "label": " UTF-8",
+      "box": "1327,802,45,20"
+    },
+    {
+      "id": "n40",
+      "role": "pb-titlebar",
+      "label": "Untitled - Notepad",
+      "box": "9,9,1485,29"
+    },
+    {
+      "id": "n41",
+      "role": "pb-menubar",
+      "label": "System Menu Bar",
+      "box": "9,9,28,28"
+    },
+    {
+      "id": "n42",
+      "role": "pb-menuitem",
+      "label": "System",
+      "box": "9,9,28,28"
+    },
+    {
+      "id": "n43",
+      "role": "button",
+      "label": "Minimize",
+      "box": "1317,1,60,37"
+    },
+    {
+      "id": "n44",
+      "role": "button",
+      "label": "Maximize",
+      "box": "1377,1,59,37"
+    },
+    {
+      "id": "n45",
+      "role": "button",
+      "label": "Close",
+      "box": "1436,1,60,37"
+    }
+  ]
+}

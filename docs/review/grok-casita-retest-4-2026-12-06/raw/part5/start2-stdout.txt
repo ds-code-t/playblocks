@@ -1,0 +1,1 @@
+{"ok":true,"op":"session.start","ms":1066,"items":[{"session":"s1","kind":"desktop"}]}

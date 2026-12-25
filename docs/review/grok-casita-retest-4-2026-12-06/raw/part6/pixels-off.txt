@@ -1,0 +1,11 @@
+image 1202x672
+File box=10,42,41,32 pixels=1312 avgLuma=234.2 dark=43 dark20pxDown=8
+Edit box=59,42,44,32 pixels=1408 avgLuma=233.2 dark=54 dark20pxDown=15
+View box=111,42,50,32 pixels=1600 avgLuma=233.5 dark=54 dark20pxDown=13
+Tab box=50,10,246,32 pixels=7872 avgLuma=237.6 dark=115 dark20pxDown=97
+Title box=63,18,44,15 pixels=660 avgLuma=199.7 dark=102 dark20pxDown=0
+Text box=6,75,1190,559 pixels=665210 avgLuma=249 dark=0 dark20pxDown=157
+Status box=22,642,59,16 pixels=944 avgLuma=229.4 dark=22 dark20pxDown=0
+Icon box=8,8,22,22 pixels=484 avgLuma=208.9 dark=16 dark20pxDown=6
+top y=0..7 avg=217.9 min=217.5 max=218.4
+bottom y=664..671 avg=224.4 min=217.5 max=244.3

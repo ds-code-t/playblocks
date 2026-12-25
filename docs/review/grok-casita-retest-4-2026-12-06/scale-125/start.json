@@ -1,0 +1,18 @@
+{
+  "pid": 13964,
+  "exit": 0,
+  "startLocal": "2026-12-06 17:34:03.491",
+  "endLocal": "2026-12-06 17:34:04.758",
+  "startUtc": "2026-12-07T00:34:03.491Z",
+  "endUtc": "2026-12-07T00:34:04.758Z",
+  "wallMs": 1267,
+  "cwd": "C:\\pb\\gcc\\scratch\\desk",
+  "args": [
+    "C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js",
+    "session",
+    "start",
+    "--app",
+    "notepad.exe"
+  ],
+  "dpiAwareEnv": null
+}

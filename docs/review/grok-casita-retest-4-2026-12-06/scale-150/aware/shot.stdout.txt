@@ -1,0 +1,1 @@
+{"ok":true,"op":"screenshot","ms":53,"items":[{"file":"..\\..\\r4\\repo\\docs\\review\\grok-casita-retest-4-2026-12-06\\scale-150\\aware\\window.png","bytes":42168}]}

@@ -1,0 +1,79 @@
+{
+  "dashedClass": true,
+  "boxes": 43,
+  "off": 11,
+  "picked": [
+    {
+      "off": true,
+      "ref": "n0",
+      "role": "window",
+      "name": "Untitled - Notepad",
+      "screen": "off screen",
+      "style": "left:0px;top:0px;width:1503px;height:840px"
+    },
+    {
+      "off": true,
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "screen": "off screen",
+      "style": "left:8px;top:93px;width:1487px;height:699px"
+    },
+    {
+      "off": false,
+      "ref": "n8",
+      "role": "text",
+      "name": "Untitled",
+      "screen": "",
+      "style": "left:79px;top:22px;width:56px;height:19px"
+    },
+    {
+      "off": false,
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "screen": "",
+      "style": "left:13px;top:52px;width:52px;height:40px"
+    },
+    {
+      "off": false,
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "screen": "",
+      "style": "left:75px;top:52px;width:55px;height:40px"
+    },
+    {
+      "off": false,
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "screen": "",
+      "style": "left:140px;top:52px;width:62px;height:40px"
+    },
+    {
+      "off": true,
+      "ref": "n32",
+      "role": "group",
+      "name": "",
+      "screen": "off screen",
+      "style": "left:8px;top:792px;width:1487px;height:40px"
+    },
+    {
+      "off": true,
+      "ref": "n34",
+      "role": "text",
+      "name": "Line 1, Column 1",
+      "screen": "off screen",
+      "style": "left:28px;top:802px;width:74px;height:20px"
+    },
+    {
+      "off": false,
+      "ref": "n42",
+      "role": "menuitem",
+      "name": "System",
+      "screen": "",
+      "style": "left:9px;top:9px;width:28px;height:28px"
+    }
+  ]
+}

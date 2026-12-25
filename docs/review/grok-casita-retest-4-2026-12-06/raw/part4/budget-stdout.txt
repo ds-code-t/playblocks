@@ -1,0 +1,1 @@
+{"ok":true,"op":"test","ms":36937,"items":[{"passed":1,"failed":0,"flaky":0,"skipped":0,"ms":36103,"failures":[],"report":"C:\\pb\\gcc\\scratch\\proj4\\.playblocks\\last-run.json","timing":{"totalMs":36925,"startMs":761,"toFirstTestMs":946,"firstSetupMs":0,"testsMs":30897,"afterMs":4321}}]}

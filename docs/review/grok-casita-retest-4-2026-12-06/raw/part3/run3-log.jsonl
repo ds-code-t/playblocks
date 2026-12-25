@@ -1,0 +1,16 @@
+{"id":1,"t":0,"k":"test","msg":"open Notepad then hover File (3)","ms":1678}
+{"id":2,"t":15,"k":"step","p":1,"st":1,"msg":"open the \"Notepad\" App","ms":1502,"key":"tests/hover-file-20.spec.ts:6:f1a17d234dec"}
+{"id":3,"t":1519,"k":"step","p":1,"st":2,"msg":"hover over the \"File\" Menu item","ms":100,"key":"tests/hover-file-20.spec.ts:8:f6539c4b86ff"}
+{"id":4,"t":1622,"k":"step","p":1,"st":3,"msg":"close the App","ms":56,"key":"tests/hover-file-20.spec.ts:10:98adefa54e12"}
+{"id":5,"t":23,"p":2,"st":1,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":6,"t":27,"p":2,"st":1,"k":"note","msg":"resolve","d":{"type":"resolve"},"tpl":"T2"}
+{"id":7,"t":42,"p":2,"st":1,"k":"note","msg":"graft","d":{"type":"graft"},"tpl":"T3"}
+{"id":8,"t":942,"p":2,"st":1,"k":"note","msg":"appOpened","d":{"type":"appOpened"},"tpl":"T4"}
+{"id":9,"t":1030,"p":2,"st":1,"k":"log","msg":"the window was replaced: reading the program's main window again","tpl":"T9"}
+{"id":10,"t":1514,"p":2,"st":1,"k":"phrase","msg":"open the \"Notepad\" App","ms":1491,"tpl":"T5"}
+{"id":11,"t":1527,"p":3,"st":2,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":12,"t":1598,"p":3,"st":2,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}
+{"id":13,"t":1616,"p":3,"st":2,"k":"phrase","msg":"hover over the \"File\" Menu item","ms":89,"tpl":"T7"}
+{"id":14,"t":1629,"p":4,"st":3,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":15,"t":1674,"p":4,"st":3,"k":"phrase","msg":"close the App","ms":45,"tpl":"T8"}
+{"id":16,"t":1682,"p":1,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}

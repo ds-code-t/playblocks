@@ -1,0 +1,1 @@
+{"ok":true,"op":"snapshot.viewer","ms":127,"items":[{"file":"C:\\pb\\gcc\\r4\\repo\\docs\\review\\grok-casita-retest-4-2026-12-06\\scale-150\\viewer.html","picture":false}]}

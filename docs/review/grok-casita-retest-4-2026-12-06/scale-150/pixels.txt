@@ -1,0 +1,20 @@
+viewport 1803x1008
+boxes:
+Text|n2|9|112|1785|839|Text editor
+TabTitle|n8|94|26|67|23|Untitled
+File|n14|15|62|62|48|File
+Edit|n15|89|62|66|48|Edit
+View|n16|167|62|75|48|View
+Status|n34|33|963|88|24|Line 1, Column 1
+Icon|n42|11|11|33|33|System
+formula luma=(77*R+150*G+29*B)>>8 dark=luma<140 blue=B>90&&B-R>40&&B-G>15
+image 1803x1008
+top y=0..7 avg=217.4 min=217.4 max=217.6 lumaUnder40=0
+bottom y=1000..1007 avg=217.1 min=217.1 max=217.2 lumaUnder40=0
+Text box=9,112,1785x839 pixels=1497615 avgLuma=249.0 dark=0 dark20pxDown=131 inkInBox=none inset=n/a fill=n/a lumaBuckets=1 outside12=0 peakSlide=0,0 peakDark=0 rows=none
+TabTitle box=94,26,67x23 pixels=1541 avgLuma=198.6 dark=289 dark20pxDown=0 inkInBox=1,6,64x13 inset=L=1 T=6 R=2 B=4 fill=0.347 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=289 rows=10,10,10,10,33,35,23,23,27,21,22,34,31
+File box=15,62,62x48 pixels=2976 avgLuma=232.8 dark=140 dark20pxDown=121 inkInBox=17,17,29x16 inset=L=17 T=17 R=16 B=15 fill=0.302 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=140 rows=4,11,4,4,4,10,12,9,13,15,8,7,8,8,12,11
+Edit box=89,62,66x48 pixels=3168 avgLuma=231.6 dark=143 dark20pxDown=126 inkInBox=17,17,32x16 inset=L=17 T=17 R=17 B=15 fill=0.279 lumaBuckets=17 outside12=0 peakSlide=0,0 peakDark=143 rows=4,9,4,5,5,13,12,9,14,7,7,7,9,9,12,17
+View box=167,62,75x48 pixels=3600 avgLuma=233.0 dark=169 dark20pxDown=157 inkInBox=15,17,44x16 inset=L=15 T=17 R=16 B=15 fill=0.240 lumaBuckets=18 outside12=0 peakSlide=0,0 peakDark=169 rows=3,5,4,4,4,15,13,13,13,20,10,12,13,12,15,13
+Status box=33,963,88x24 pixels=2112 avgLuma=228.8 dark=151 dark20pxDown=0 inkInBox=12,6,74x14 inset=L=12 T=6 R=2 B=4 fill=0.146 lumaBuckets=16 outside12=0 peakSlide=0,0 peakDark=151 rows=7,10,10,6,12,14,10,10,11,12,12,16,20,1
+Icon box=11,11,33x33 pixels=1089 avgLuma=208.2 dark=42 dark20pxDown=46 inkInBox=27,15,6x16 inset=L=27 T=15 R=0 B=2 fill=0.438 lumaBuckets=10 outside12=89 peakSlide=10,6 peakDark=131 rows=4,4,4,0,0,0,5,5,0,0,5,5,0,0,5,5

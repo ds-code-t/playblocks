@@ -1,0 +1,289 @@
+{
+ "v": 1,
+ "id": "20261206-165438-647b/click-the-nope-button-in-code-5e04218a-r0",
+ "launch": "20261206-165438-647b",
+ "test": {
+  "id": "5e04218ad84be77b36d7-daabee65f452c20b55af",
+  "title": "click the Nope button in Code",
+  "titlePath": [
+   "vscode-nope.spec.ts",
+   "click the Nope button in Code"
+  ],
+  "file": "tests/vscode-nope.spec.ts",
+  "line": 13,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:54:39.216Z",
+ "ms": 7212,
+ "steps": [
+  {
+   "id": "tests/vscode-nope.spec.ts:38:37ee4d454f5f",
+   "file": "tests/vscode-nope.spec.ts",
+   "line": 38,
+   "hash": "37ee4d454f5f",
+   "path": "open the \"Code\" App",
+   "title": "open the \"Code\" App",
+   "cat": "test.step",
+   "start": 1796601279669,
+   "ms": 4727,
+   "ok": true
+  },
+  {
+   "id": "tests/vscode-nope.spec.ts:40:4e4eddd0f7ca",
+   "file": "tests/vscode-nope.spec.ts",
+   "line": 40,
+   "hash": "4e4eddd0f7ca",
+   "path": "click the \"Nope\" Button in the \"Code\" App",
+   "title": "click the \"Nope\" Button in the \"Code\" App",
+   "cat": "test.step",
+   "start": 1796601284403,
+   "ms": 2089,
+   "ok": false,
+   "err": "PbError: nothing matches the \"Nope\" Button"
+  },
+  {
+   "id": "tests/vscode-nope.spec.ts:42:98adefa54e12",
+   "file": "tests/vscode-nope.spec.ts",
+   "line": 42,
+   "hash": "98adefa54e12",
+   "path": "close the App",
+   "title": "close the App",
+   "cat": "test.step",
+   "start": 1796601286494,
+   "ms": 69,
+   "ok": true
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: nothing matches the \"Nope\" Button\nFix: did you mean \"More\"?",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796601279444,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "open the \"Code\" App",
+   "plan": [
+    {
+     "verb": "open",
+     "kind": "app",
+     "value": "Code"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601279674,
+   "step": "open the \"Code\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601279681,
+   "step": "open the \"Code\" App"
+  },
+  {
+   "type": "resolve",
+   "ref": "data:apps",
+   "layers": [
+    "data"
+   ],
+   "value": {
+    "code": {
+     "program": "C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"
+    }
+   },
+   "inputs": [
+    {
+     "name": "apps",
+     "layer": "data",
+     "value": {
+      "code": {
+       "program": "C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"
+      }
+     }
+    }
+   ],
+   "at": 1796601279790,
+   "step": "open the \"Code\" App"
+  },
+  {
+   "type": "appOpened",
+   "app": "C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe",
+   "found": "its main window",
+   "ms": 481,
+   "at": 1796601280962,
+   "step": "open the \"Code\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "open the \"Code\" App",
+   "status": "passed",
+   "ms": 4711,
+   "at": 1796601284393,
+   "step": "open the \"Code\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Nope\" Button in the \"Code\" App",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Nope",
+      "category": "Button"
+     },
+     "inApp": {
+      "name": "Code"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601284406,
+   "step": "click the \"Nope\" Button in the \"Code\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601284409,
+   "step": "click the \"Nope\" Button in the \"Code\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Nope\" Button in the \"Code\" App",
+   "status": "failed",
+   "ms": 2074,
+   "at": 1796601286483,
+   "step": "click the \"Nope\" Button in the \"Code\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "close the App",
+   "plan": [
+    {
+     "verb": "close",
+     "kind": "app"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601286499,
+   "step": "close the App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601286502,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "held",
+   "waitedMs": 2,
+   "at": 1796601286509,
+   "step": "close the App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "close the App",
+   "status": "passed",
+   "ms": 58,
+   "at": 1796601286560,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "released",
+   "at": 1796601286570,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "app: Code (outline)",
+   "file": "attachments/0-app-code-outline.txt",
+   "type": "text/plain"
+  },
+  {
+   "name": "app: Code",
+   "file": "attachments/1-app-code.bin",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: viewer (Code)",
+   "file": "attachments/2-diagnosis-viewer-Code--a7ee9b14371b5c72215239073e749b784d87a432.html",
+   "type": "text/html"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/3-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/vscode-nope-click-the-Nope-button-in-Code/trace.zip",
+ "tags": [],
+ "launchName": "proj2b",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 2/3 (e15): click the \"Nope\" Button in the \"Code\" App: PbError: nothing matches the \"Nope\" Button",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get r5e04/e15 around=3"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 15,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

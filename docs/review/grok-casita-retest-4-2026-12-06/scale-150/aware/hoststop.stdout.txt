@@ -1,0 +1,1 @@
+{"ok":true,"op":"host.stop","ms":124,"items":[{"stopped":4732,"graceful":true}]}

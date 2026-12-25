@@ -1,0 +1,198 @@
+{
+ "v": 1,
+ "id": "20261206-164814-31fb/typo-in-a-name-31ed75df-r0",
+ "launch": "20261206-164814-31fb",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-04217621d1d8946faad4",
+  "title": "typo in a name",
+  "titlePath": [
+   "explain.spec.ts",
+   "typo in a name"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 68,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:48:25.969Z",
+ "ms": 3372,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:71:50f285715106",
+   "file": "tests/explain.spec.ts",
+   "line": 71,
+   "hash": "50f285715106",
+   "path": "click the \"Savee\" Button",
+   "title": "click the \"Savee\" Button",
+   "cat": "test.step",
+   "start": 1796600906369,
+   "ms": 2975,
+   "ok": false,
+   "err": "TimeoutError: locator.click: Timeout 1500ms exceeded."
+  }
+ ],
+ "errors": [
+  {
+   "msg": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796600906202,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Savee\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Savee",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600906376,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600906381,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Savee\" Button",
+   "status": "failed",
+   "ms": 2629,
+   "at": 1796600909012,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the \"Savee\" Button",
+   "img": "da4fa03d0c2d",
+   "at": 1796600909340,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "signals-settings",
+   "signals": {},
+   "signalScan": {},
+   "visual": {},
+   "logDepth": "normal",
+   "keepDeep": "onFailure",
+   "at": 1796600909372,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Savee\" Button",
+   "file": "attachments/0-frozen-click-the-savee-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Savee\" Button",
+   "file": "../shots/da4fa03d0c2d.png",
+   "type": "image/png"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-e3b07fe313bb8307e6d2d5f77cd8fd66bcb63576.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-e35853a761bf15b31b715498f2e570f7f063d2f5.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-3548ef28f0b800b6d9f755735aaa7f16036876ff.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-e78d29bd1a144ed7d89ddf0bb2befa026d18ae09.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-d421d5c11f27af0e8ebd3d2c67818319316a7748.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-typo-in-a-name/trace.zip",
+ "tags": [],
+ "launchName": "proj1",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 1/1 (e8): click the \"Savee\" Button: TimeoutError: locator.click: Timeout 1500ms exceeded.",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get r31ed/e8 around=3",
+   "shots.timeline r31ed"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 8,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "shots": {
+   "count": 1,
+   "distinct": 1,
+   "notes": []
+  },
+  "flip": "flip.json",
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

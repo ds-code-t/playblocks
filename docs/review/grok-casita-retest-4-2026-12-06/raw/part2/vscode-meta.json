@@ -1,0 +1,1 @@
+{"pid":61220,"exit":1,"start":"2026-12-06T23:54:36.916Z","end":"2026-12-06T23:54:46.828Z","ms":9911,"cwd":"C:\\pb\\gcc\\scratch\\proj2b","args":["C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js","test","tests/vscode-nope.spec.ts"]}

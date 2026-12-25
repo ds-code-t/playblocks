@@ -1,0 +1,66 @@
+{
+  "dashedClass": true,
+  "panelScriptMentionsScreen": false,
+  "boxes": 43,
+  "off": 0,
+  "offWithWords": 0,
+  "offWithoutWords": 0,
+  "picked": [
+    {
+      "off": false,
+      "ref": "n0",
+      "role": "window",
+      "name": "Untitled - Notepad",
+      "screen": "",
+      "style": "left:0px;top:0px;width:1803px;height:1008px"
+    },
+    {
+      "off": false,
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "screen": "",
+      "style": "left:9px;top:112px;width:1785px;height:839px"
+    },
+    {
+      "off": false,
+      "ref": "n8",
+      "role": "text",
+      "name": "Untitled",
+      "screen": "",
+      "style": "left:94px;top:26px;width:67px;height:23px"
+    },
+    {
+      "off": false,
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "screen": "",
+      "style": "left:15px;top:62px;width:62px;height:48px"
+    },
+    {
+      "off": false,
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "screen": "",
+      "style": "left:89px;top:62px;width:66px;height:48px"
+    },
+    {
+      "off": false,
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "screen": "",
+      "style": "left:167px;top:62px;width:75px;height:48px"
+    },
+    {
+      "off": false,
+      "ref": "n6",
+      "role": "listbox",
+      "name": "System",
+      "screen": "",
+      "style": "left:72px;top:14px;width:372px;height:48px"
+    }
+  ]
+}

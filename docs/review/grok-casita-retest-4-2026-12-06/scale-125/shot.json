@@ -1,0 +1,16 @@
+{
+  "pid": 83484,
+  "exit": 0,
+  "startLocal": "2026-12-06 17:34:36.680",
+  "endLocal": "2026-12-06 17:34:36.930",
+  "startUtc": "2026-12-07T00:34:36.680Z",
+  "endUtc": "2026-12-07T00:34:36.930Z",
+  "wallMs": 250,
+  "cwd": "C:\\pb\\gcc\\scratch\\desk",
+  "args": [
+    "C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js",
+    "screenshot",
+    "C:\\pb\\gcc\\r4\\repo\\docs\\review\\grok-casita-retest-4-2026-12-06\\scale-125\\window.png"
+  ],
+  "dpiAwareEnv": null
+}

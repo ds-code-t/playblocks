@@ -1,0 +1,16 @@
+{"id":1,"t":0,"k":"test","msg":"hover Text Editor in double quotes (4)","ms":7143,"ok":false}
+{"id":2,"t":290,"k":"step","p":1,"st":1,"msg":"open the \"Notepad\" App","ms":1889,"key":"tests/hover-case-5.spec.ts:6:f1a17d234dec"}
+{"id":3,"t":2185,"k":"step","p":1,"st":2,"msg":"hover over the \"Text Editor\" Textbox","ms":5035,"ok":false,"d":{"err":"PbError: nothing matches the \"Text Editor\" Textbox"},"key":"tests/hover-case-5.spec.ts:8:7adca6477e9c"}
+{"id":4,"t":7223,"k":"step","p":1,"st":3,"msg":"close the App","ms":57,"key":"tests/hover-case-5.spec.ts:10:98adefa54e12"}
+{"id":5,"t":302,"p":2,"st":1,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":6,"t":317,"p":2,"st":1,"k":"note","msg":"resolve","d":{"type":"resolve"},"tpl":"T2"}
+{"id":7,"t":509,"p":2,"st":1,"k":"note","msg":"graft","d":{"type":"graft"},"tpl":"T3"}
+{"id":8,"t":1469,"p":2,"st":1,"k":"note","msg":"appOpened","d":{"type":"appOpened"},"tpl":"T4"}
+{"id":9,"t":2175,"p":2,"st":1,"k":"phrase","msg":"open the \"Notepad\" App","ms":1872,"tpl":"T5"}
+{"id":10,"t":2193,"p":3,"st":2,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":11,"t":7208,"p":3,"st":2,"k":"phrase","msg":"hover over the \"Text Editor\" Textbox","ms":5015,"ok":false,"tpl":"T6"}
+{"id":12,"t":7230,"p":4,"st":3,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":13,"t":7238,"p":4,"st":3,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T7"}
+{"id":14,"t":7278,"p":4,"st":3,"k":"phrase","msg":"close the App","ms":48,"tpl":"T8"}
+{"id":15,"t":7293,"p":1,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T7"}
+{"id":16,"t":7143,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Text Editor\" Textbox","sig":"66f4c270","tpl":"T9"}
