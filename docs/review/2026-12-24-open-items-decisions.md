@@ -32,17 +32,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 1, the words an action takes: decided** (Dan, by voice, 2026-12-25)
 
-- **Ruling:** there are four, as in held call 49 of 2026-12-18, Dan's own latest word on it, which stands:
-  - `the`: the first that fits, and it needs at least one.
-  - `the only`, `the only 2`: exactly that many, or the step stops. Only `the only` takes a number.
+- **Ruling:** there are four: `the`, `the only`, `every` and `any`. Only `the only` takes a number (`the only 2`).
+  - `the only`: exactly that many, or the step stops.
   - `every`: all of them, and it needs at least one (the setting `emptyEvery` changes that).
   - `any`: all there are, and none is fine.
+  - `the`: see part 2.
 - **Place words are separate:** `the 2nd`, `the last`, `the first 2`, `every 2nd`, `any 2nd`.
-- **Overrides:** L22, the lead's call of 2026-12-21 that `the` takes exactly one, and the triage lean. The sentence in L2522 that call 49's reading of `the` does not hold is itself undone.
-- **Goes:** `a` (call 49).
-- **Read from it by the chat, for Dan to correct:**
-  - A plain number in an action (`click 2 "Save" Buttons`) goes too, being none of the four; `the first 2` and `the only 2` say it.
-  - Held call 50 stands beside it: in a check and a filter `a` and `some` go, and `at least 1` says one or more.
-- **Settles:** the stops where two fit `the` go (L871, L872, L1306, and those in B5, B7 and F1). The open question of L873, `a` in a check, goes with `a`. `the first 2` still wants two (L42, L376).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `the`, `a`, `some`, the plain number.
-- **Principle wording:** none changed. "Never guess" says finding again "never takes the first fit"; that is about a kept thing (0.5), not about `the`.
+- **Goes:** `a`, as in held call 49 of 2026-12-18.
+- **Read from it by the chat, for Dan to correct:** a plain number in an action (`click 2 "Save" Buttons`) goes too, being none of the four; `the first 2` and `the only 2` say it.
+- **Settles:** the half of L22 that kept `a`. `the first 2` still wants two (L42, L376).
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: `a` and the plain number in an action.
+- **Principle wording:** none changed.
+
+**Part 2, what `the` does where two fit: open.** Dan's two answers differ: held call 49 (2026-12-18) takes the first, and on 2026-12-21 Dan took all of the lead's recommendations at once, one of which was exactly one (L22).
