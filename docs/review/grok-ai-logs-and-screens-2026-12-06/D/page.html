@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>checkout fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; font: 16px/1.4 Arial, sans-serif; color: #222; }
+  header { height: 64px; background: #183460; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  #clock { font: 28px/1 Consolas, monospace; }
+  main { padding: 48px 80px; }
+  label { display: block; margin: 18px 0 6px; }
+  input { width: 420px; height: 36px; font: 18px Consolas, monospace; padding: 0 8px; }
+  button { margin-top: 28px; background: #1e6e3c; color: #fff; border: 0; height: 40px; width: 160px; font: 16px Arial, sans-serif; }
+  #banner { display: none; margin-top: 36px; width: 640px; background: #b02020; color: #fff; padding: 22px 18px; font-size: 20px; }
+  body.banner #banner { display: block; }
+  body.dark { background: #14181c; color: #eee; }
+  body.dark main { background: #20242a; min-height: calc(100vh - 64px); }
+</style>
+<header>
+  <div>Shop</div>
+  <div id="clock">10:41:02</div>
+</header>
+<main>
+  <label for="card">Card</label>
+  <input id="card" value="">
+  <button id="pay" type="button">Pay</button>
+  <div id="banner">Something went wrong</div>
+</main>

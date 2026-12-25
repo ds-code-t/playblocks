@@ -1,0 +1,1984 @@
+{
+  "seed": 20261206,
+  "lines": 40000,
+  "truthTemplates": 35,
+  "node": "v22.18.0",
+  "sanity": [
+    {
+      "lines": [
+        "Timeout 10ms exceeded while waiting",
+        "Timeout 20ms exceeded while waiting"
+      ],
+      "drain3clusters": 1,
+      "drain3template": [
+        "Timeout <*> exceeded while waiting"
+      ],
+      "paperClusters": 1,
+      "paperTemplate": [
+        "Timeout <*> exceeded while waiting"
+      ],
+      "linearClusters": 1,
+      "linearTemplate": [
+        "Timeout <*> exceeded while waiting"
+      ]
+    },
+    {
+      "lines": [
+        "user alice logged in",
+        "user bob logged in"
+      ],
+      "drain3clusters": 1,
+      "drain3template": [
+        "user <*> logged in"
+      ],
+      "paperClusters": 2,
+      "paperTemplate": [
+        "user alice logged in",
+        "user bob logged in"
+      ],
+      "linearClusters": 1,
+      "linearTemplate": [
+        "user <*> logged in"
+      ]
+    },
+    {
+      "lines": [
+        "user alice failed login at 100",
+        "user bob failed payment at 200"
+      ],
+      "drain3clusters": 1,
+      "drain3template": [
+        "user <*> failed <*> at <*>"
+      ],
+      "paperClusters": 2,
+      "paperTemplate": [
+        "user alice failed login at 100",
+        "user bob failed payment at 200"
+      ],
+      "linearClusters": 1,
+      "linearTemplate": [
+        "user <*> failed <*> at <*>"
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "method": "exact",
+      "ms": 11.1,
+      "linesPerSec": 3617585,
+      "clusters": 20354,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.1714,
+      "ariTemplates": 0.3704,
+      "causeAri": 0.1962,
+      "causePurity": 1,
+      "causeKeptTogether": 0.1417,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.0723,
+          "clusters": 1140
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.0703,
+          "clusters": 15
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.1063,
+          "clusters": 10
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.0268,
+          "clusters": 2282
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.0004,
+          "clusters": 2284
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.0009,
+          "clusters": 1142
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.4998,
+          "clusters": 1139
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.0009,
+          "clusters": 1142
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.1143,
+          "clusters": 1143
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 1145
+        }
+      }
+    },
+    {
+      "method": "mask-narrow",
+      "ms": 26.1,
+      "linesPerSec": 1535296,
+      "clusters": 844,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.3429,
+      "ariTemplates": 0.6197,
+      "causeAri": 0.314,
+      "causePurity": 1,
+      "causeKeptTogether": 0.2327,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.0889,
+          "clusters": 14
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.0703,
+          "clusters": 15
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.1063,
+          "clusters": 10
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 11
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.0127,
+          "clusters": 744
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 5
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "mask-wide",
+      "ms": 23.4,
+      "linesPerSec": 1709453,
+      "clusters": 338,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.4,
+      "ariTemplates": 0.5572,
+      "causeAri": 0.4369,
+      "causePurity": 0.9231,
+      "causeKeptTogether": 0.3858,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.0889,
+          "clusters": 14
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 11
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 6
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.0398,
+          "clusters": 270
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 5
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        }
+      }
+    },
+    {
+      "method": "signature-first-line",
+      "ms": 19,
+      "linesPerSec": 2109771,
+      "clusters": 101,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.3715,
+      "ariTemplates": 0.6423,
+      "causeAri": 0.3473,
+      "causePurity": 1,
+      "causeKeptTogether": 0.2772,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 11
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.0703,
+          "clusters": 15
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.1063,
+          "clusters": 10
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 11
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.2579,
+          "clusters": 4
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 5
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "drain3-sim0.4",
+      "ms": 16.7,
+      "linesPerSec": 2394521,
+      "clusters": 32,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8572,
+      "ariTemplates": 0.894,
+      "causeAri": 0.5128,
+      "causePurity": 0.9616,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "drain3-sim0.5",
+      "ms": 12.5,
+      "linesPerSec": 3209088,
+      "clusters": 35,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8858,
+      "ariTemplates": 0.9713,
+      "causeAri": 0.5128,
+      "causePurity": 0.9616,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "drain3-mask-sim0.5",
+      "ms": 21.6,
+      "linesPerSec": 1849788,
+      "clusters": 30,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.7715,
+      "ariTemplates": 0.8275,
+      "causeAri": 0.5128,
+      "causePurity": 0.9616,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "drain3-mask-sim0.6",
+      "ms": 142.9,
+      "linesPerSec": 279937,
+      "clusters": 3462,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8571,
+      "ariTemplates": 0.9539,
+      "causeAri": 0.5109,
+      "causePurity": 1,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 1145
+        }
+      }
+    },
+    {
+      "method": "paper-sim0.5",
+      "ms": 17.2,
+      "linesPerSec": 2331954,
+      "clusters": 42,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.9143,
+      "ariTemplates": 0.9577,
+      "causeAri": 0.4859,
+      "causePurity": 0.9634,
+      "causeKeptTogether": 0.359,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 6
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "paper-mask-sim0.5",
+      "ms": 15.5,
+      "linesPerSec": 2577353,
+      "clusters": 40,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8286,
+      "ariTemplates": 0.8774,
+      "causeAri": 0.4859,
+      "causePurity": 0.9634,
+      "causeKeptTogether": 0.359,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 6
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "linear-sim0.5",
+      "ms": 15.8,
+      "linesPerSec": 2537491,
+      "clusters": 35,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8858,
+      "ariTemplates": 0.9713,
+      "causeAri": 0.5128,
+      "causePurity": 0.9616,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "linear-mask-sim0.5",
+      "ms": 16.9,
+      "linesPerSec": 2371607,
+      "clusters": 30,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.7715,
+      "ariTemplates": 0.8275,
+      "causeAri": 0.5128,
+      "causePurity": 0.9616,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        }
+      }
+    },
+    {
+      "method": "linear-mask-sim0.6",
+      "ms": 295.7,
+      "linesPerSec": 135284,
+      "clusters": 3462,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8571,
+      "ariTemplates": 0.9539,
+      "causeAri": 0.5109,
+      "causePurity": 1,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 1145
+        }
+      }
+    },
+    {
+      "method": "drain3-sim0.65",
+      "ms": 84.1,
+      "linesPerSec": 475762,
+      "clusters": 928,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.8857,
+      "ariTemplates": 0.9415,
+      "causeAri": 0.511,
+      "causePurity": 1,
+      "causeKeptTogether": 0.5,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 198
+        }
+      }
+    },
+    {
+      "method": "guarded",
+      "ms": 22.2,
+      "linesPerSec": 1798213,
+      "clusters": 28,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.7714,
+      "ariTemplates": 0.5361,
+      "causeAri": 0.446,
+      "causePurity": 0.8846,
+      "causeKeptTogether": 0.5303,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.5,
+          "clusters": 2
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.5002,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 3
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        }
+      }
+    },
+    {
+      "method": "signals-defaults",
+      "ms": 32.2,
+      "linesPerSec": 1242387,
+      "clusters": 833,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.1429,
+      "ariTemplates": 0.5757,
+      "causeAri": 0.4854,
+      "causePurity": 1,
+      "causeKeptTogether": 0.42,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.0889,
+          "clusters": 14
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.0703,
+          "clusters": 15
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 11
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.0127,
+          "clusters": 744
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.9996,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.3333,
+          "clusters": 5
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        }
+      }
+    },
+    {
+      "method": "signals-practical",
+      "ms": 28.5,
+      "linesPerSec": 1402446,
+      "clusters": 811,
+      "truthTemplates": 35,
+      "groupingAccuracy": 0.0857,
+      "ariTemplates": 0.6175,
+      "causeAri": 0.6607,
+      "causePurity": 1,
+      "causeKeptTogether": 0.5873,
+      "perCause": {
+        "detached": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 6
+        },
+        "notvisible": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 6
+        },
+        "covered": {
+          "lines": 2286,
+          "keptTogether": 1,
+          "clusters": 1
+        },
+        "timeout": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 6
+        },
+        "stack": {
+          "lines": 2284,
+          "keptTogether": 0.0127,
+          "clusters": 744
+        },
+        "payfail": {
+          "lines": 1142,
+          "keptTogether": 0.2154,
+          "clusters": 5
+        },
+        "snag": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        },
+        "cert": {
+          "lines": 2285,
+          "keptTogether": 0.9996,
+          "clusters": 2
+        },
+        "loginfail": {
+          "lines": 1142,
+          "keptTogether": 0.2329,
+          "clusters": 5
+        },
+        "refused": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 4
+        },
+        "denied": {
+          "lines": 3429,
+          "keptTogether": 0.6667,
+          "clusters": 2
+        }
+      }
+    }
+  ],
+  "spell": {
+    "method": "spell-lcs-first8k",
+    "ms": 58.9,
+    "linesPerSec": 135923,
+    "clusters": 34,
+    "truthTemplates": 35,
+    "groupingAccuracy": 0.769,
+    "ariTemplates": 0.9451,
+    "causeAri": 0.5443,
+    "causePurity": 0.9666,
+    "causeKeptTogether": 0.563,
+    "perCause": {
+      "detached": {
+        "lines": 682,
+        "keptTogether": 0.3636,
+        "clusters": 4
+      },
+      "notvisible": {
+        "lines": 664,
+        "keptTogether": 0.3449,
+        "clusters": 3
+      },
+      "covered": {
+        "lines": 449,
+        "keptTogether": 0.5367,
+        "clusters": 2
+      },
+      "timeout": {
+        "lines": 706,
+        "keptTogether": 0.3612,
+        "clusters": 3
+      },
+      "stack": {
+        "lines": 452,
+        "keptTogether": 1,
+        "clusters": 1
+      },
+      "payfail": {
+        "lines": 258,
+        "keptTogether": 1,
+        "clusters": 1
+      },
+      "snag": {
+        "lines": 703,
+        "keptTogether": 0.3613,
+        "clusters": 3
+      },
+      "cert": {
+        "lines": 468,
+        "keptTogether": 0.515,
+        "clusters": 2
+      },
+      "loginfail": {
+        "lines": 196,
+        "keptTogether": 1,
+        "clusters": 1
+      },
+      "refused": {
+        "lines": 646,
+        "keptTogether": 0.356,
+        "clusters": 3
+      },
+      "denied": {
+        "lines": 667,
+        "keptTogether": 0.3538,
+        "clusters": 3
+      }
+    }
+  },
+  "kmeans": {
+    "sample": 5943,
+    "k": 11,
+    "note": "k is the true cause count, so this is an optimistic ceiling for k-means",
+    "ari": 0.2581,
+    "ms": 42.2
+  },
+  "stability": {
+    "runs": 40,
+    "perRun": 40,
+    "truthTemplates": 8,
+    "rows": [
+      {
+        "method": "exact",
+        "clusters": 1394,
+        "truth": 8,
+        "newIdsOnLastRun": 35,
+        "lastRunLines": 40
+      },
+      {
+        "method": "mask-narrow",
+        "clusters": 84,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "mask-wide",
+        "clusters": 31,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "drain3-0.4",
+        "clusters": 8,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "drain3-mask-0.5",
+        "clusters": 8,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "paper-0.5",
+        "clusters": 12,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "linear-0.5",
+        "clusters": 8,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "linear-mask-0.6",
+        "clusters": 207,
+        "truth": 8,
+        "newIdsOnLastRun": 5,
+        "lastRunLines": 40
+      },
+      {
+        "method": "guarded",
+        "clusters": 8,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      },
+      {
+        "method": "signature",
+        "clusters": 27,
+        "truth": 8,
+        "newIdsOnLastRun": 0,
+        "lastRunLines": 40
+      }
+    ]
+  },
+  "spans": {
+    "baseSteps": 12,
+    "cases": {
+      "identical": {
+        "stepKeyDiverged": [],
+        "stepKeySpans": [
+          {
+            "kind": "agree",
+            "from": "s01",
+            "to": "s12",
+            "steps": 12
+          }
+        ],
+        "flatEdit": {
+          "equal": 13,
+          "deleted": 0,
+          "inserted": 0,
+          "spans": [
+            {
+              "kind": "eq",
+              "count": 13
+            }
+          ]
+        },
+        "jaccard": 1
+      },
+      "parameterNoiseSameTemplates": {
+        "stepKeyDiverged": [],
+        "stepKeySpans": [
+          {
+            "kind": "agree",
+            "from": "s01",
+            "to": "s12",
+            "steps": 12
+          }
+        ],
+        "flatEdit": {
+          "equal": 13,
+          "deleted": 0,
+          "inserted": 0,
+          "spans": [
+            {
+              "kind": "eq",
+              "count": 13
+            }
+          ]
+        },
+        "jaccard": 1
+      },
+      "divergeAtS05S06": {
+        "stepKeyDiverged": [
+          "s05",
+          "s06"
+        ],
+        "stepKeySpans": [
+          {
+            "kind": "agree",
+            "from": "s01",
+            "to": "s04",
+            "steps": 4
+          },
+          {
+            "kind": "diverge",
+            "from": "s05",
+            "to": "s06",
+            "steps": 2
+          },
+          {
+            "kind": "agree",
+            "from": "s07",
+            "to": "s12",
+            "steps": 6
+          }
+        ],
+        "flatEdit": {
+          "equal": 11,
+          "deleted": 2,
+          "inserted": 2,
+          "spans": [
+            {
+              "kind": "eq",
+              "count": 4
+            },
+            {
+              "kind": "del",
+              "count": 2
+            },
+            {
+              "kind": "eq",
+              "count": 1
+            },
+            {
+              "kind": "ins",
+              "count": 2
+            },
+            {
+              "kind": "eq",
+              "count": 6
+            }
+          ]
+        },
+        "jaccard": 0.8571
+      },
+      "extraRetryInsideS04": {
+        "stepKeyDiverged": [
+          "s04"
+        ],
+        "stepKeySpans": [
+          {
+            "kind": "agree",
+            "from": "s01",
+            "to": "s03",
+            "steps": 3
+          },
+          {
+            "kind": "diverge",
+            "from": "s04",
+            "to": "s04",
+            "steps": 1
+          },
+          {
+            "kind": "agree",
+            "from": "s05",
+            "to": "s12",
+            "steps": 8
+          }
+        ],
+        "flatEdit": {
+          "equal": 13,
+          "deleted": 0,
+          "inserted": 2,
+          "spans": [
+            {
+              "kind": "eq",
+              "count": 4
+            },
+            {
+              "kind": "ins",
+              "count": 2
+            },
+            {
+              "kind": "eq",
+              "count": 9
+            }
+          ]
+        },
+        "jaccard": 0.8571
+      },
+      "badParserNewIdPerLine": {
+        "stepKeyDiverged": [
+          "s01",
+          "s02",
+          "s03",
+          "s04",
+          "s05",
+          "s06",
+          "s07",
+          "s08",
+          "s09",
+          "s10",
+          "s11",
+          "s12"
+        ],
+        "stepKeySpans": [
+          {
+            "kind": "diverge",
+            "from": "s01",
+            "to": "s12",
+            "steps": 12
+          }
+        ],
+        "flatEdit": {
+          "equal": 0,
+          "deleted": 13,
+          "inserted": 13,
+          "spans": [
+            {
+              "kind": "del",
+              "count": 13
+            },
+            {
+              "kind": "ins",
+              "count": 13
+            }
+          ]
+        },
+        "jaccard": 0
+      }
+    },
+    "crossTest": {
+      "sharedTemplates": [
+        "open",
+        "fill",
+        "shot"
+      ],
+      "onlyInOtherTest": [
+        "timeout"
+      ],
+      "jaccardWithCheckout": 0.4286,
+      "stepKeyDivergedIfForcedOntoCheckoutKeys": 12
+    }
+  },
+  "anomaly": {
+    "baselineRuns": 80,
+    "evalCounts": {
+      "normal": 40,
+      "borderline-extra-debug": 15,
+      "new-template": 15,
+      "surge-debug": 15,
+      "swapped-steps": 15
+    },
+    "cosineCutoff": 0.02166,
+    "baselineMedianDebug": 0,
+    "baselineMax": {
+      "click": 3,
+      "get200": 3,
+      "fill": 1,
+      "expect": 1,
+      "shot": 1,
+      "debug": 1
+    },
+    "rulesSurgePlus5": {
+      "tp": 45,
+      "fp": 2,
+      "fn": 0,
+      "tn": 53,
+      "precision": 0.9574,
+      "recall": 1,
+      "byLabel": {
+        "normal": {
+          "flagged": 0,
+          "n": 40
+        },
+        "borderline-extra-debug": {
+          "flagged": 2,
+          "n": 15
+        },
+        "new-template": {
+          "flagged": 15,
+          "n": 15
+        },
+        "surge-debug": {
+          "flagged": 15,
+          "n": 15
+        },
+        "swapped-steps": {
+          "flagged": 15,
+          "n": 15
+        }
+      }
+    },
+    "rulesAboveMaxNoOrder": {
+      "tp": 30,
+      "fp": 2,
+      "fn": 15,
+      "tn": 53,
+      "precision": 0.9375,
+      "recall": 0.6667,
+      "byLabel": {
+        "normal": {
+          "flagged": 0,
+          "n": 40
+        },
+        "borderline-extra-debug": {
+          "flagged": 2,
+          "n": 15
+        },
+        "new-template": {
+          "flagged": 15,
+          "n": 15
+        },
+        "surge-debug": {
+          "flagged": 15,
+          "n": 15
+        },
+        "swapped-steps": {
+          "flagged": 0,
+          "n": 15
+        }
+      }
+    },
+    "cosineOnly": {
+      "tp": 15,
+      "fp": 5,
+      "fn": 30,
+      "tn": 50,
+      "precision": 0.75,
+      "recall": 0.3333,
+      "byLabel": {
+        "normal": {
+          "flagged": 1,
+          "n": 40
+        },
+        "borderline-extra-debug": {
+          "flagged": 4,
+          "n": 15
+        },
+        "new-template": {
+          "flagged": 0,
+          "n": 15
+        },
+        "surge-debug": {
+          "flagged": 15,
+          "n": 15
+        },
+        "swapped-steps": {
+          "flagged": 0,
+          "n": 15
+        }
+      }
+    },
+    "orderOnly": {
+      "tp": 45,
+      "fp": 2,
+      "fn": 0,
+      "tn": 53,
+      "precision": 0.9574,
+      "recall": 1,
+      "byLabel": {
+        "normal": {
+          "flagged": 0,
+          "n": 40
+        },
+        "borderline-extra-debug": {
+          "flagged": 2,
+          "n": 15
+        },
+        "new-template": {
+          "flagged": 15,
+          "n": 15
+        },
+        "surge-debug": {
+          "flagged": 15,
+          "n": 15
+        },
+        "swapped-steps": {
+          "flagged": 15,
+          "n": 15
+        }
+      }
+    },
+    "visual": {
+      "baselineMax": {
+        "s1": 0.0075,
+        "s2": 0.0199,
+        "s3": 0.7173,
+        "s4": 0.0481,
+        "s5": 0.0447,
+        "s6": 0.6279
+      },
+      "margins": {
+        "0.02": [
+          {
+            "label": "normal",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "clock-jitter",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "banner-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "full-page-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "inserted-step",
+            "anomaly": false,
+            "flags": [
+              "new-step:s3b"
+            ],
+            "indexAlignedFalseSteps": 4
+          }
+        ],
+        "0.05": [
+          {
+            "label": "normal",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "clock-jitter",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "banner-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "full-page-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "inserted-step",
+            "anomaly": false,
+            "flags": [
+              "new-step:s3b"
+            ],
+            "indexAlignedFalseSteps": 4
+          }
+        ],
+        "0.15": [
+          {
+            "label": "normal",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "clock-jitter",
+            "anomaly": false,
+            "flags": []
+          },
+          {
+            "label": "banner-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "full-page-at-s4",
+            "anomaly": true,
+            "flags": [
+              "chg:s4"
+            ]
+          },
+          {
+            "label": "inserted-step",
+            "anomaly": false,
+            "flags": [
+              "new-step:s3b"
+            ],
+            "indexAlignedFalseSteps": 4
+          }
+        ]
+      }
+    }
+  },
+  "visual": {
+    "grid": "64x36",
+    "cellRule": "brightness >= 24 or CbCr euclidean >= 36",
+    "noise": "8-connected components of 1 or 2 cells dropped",
+    "bigChangeThreshold": 0.3,
+    "dHashFlagBits": 10,
+    "pairs": {
+      "identical": {
+        "cells": 2304,
+        "rawCells": 0,
+        "keptCells": 0,
+        "chgRaw": 0,
+        "chg": 0,
+        "componentSizes": [],
+        "dHashHamming": 0
+      },
+      "caret": {
+        "cells": 2304,
+        "rawCells": 0,
+        "keptCells": 0,
+        "chgRaw": 0,
+        "chg": 0,
+        "componentSizes": [],
+        "dHashHamming": 0
+      },
+      "clockScale2": {
+        "cells": 2304,
+        "rawCells": 0,
+        "keptCells": 0,
+        "chgRaw": 0,
+        "chg": 0,
+        "componentSizes": [],
+        "dHashHamming": 0
+      },
+      "clockScale4": {
+        "cells": 2304,
+        "rawCells": 0,
+        "keptCells": 0,
+        "chgRaw": 0,
+        "chg": 0,
+        "componentSizes": [],
+        "dHashHamming": 0
+      },
+      "clockScale8": {
+        "cells": 2304,
+        "rawCells": 0,
+        "keptCells": 0,
+        "chgRaw": 0,
+        "chg": 0,
+        "componentSizes": [],
+        "dHashHamming": 0
+      },
+      "twoDigitsTyped": {
+        "cells": 2304,
+        "rawCells": 1,
+        "keptCells": 0,
+        "chgRaw": 0.0004,
+        "chg": 0,
+        "componentSizes": [
+          1
+        ],
+        "dHashHamming": 0
+      },
+      "redIcon48": {
+        "cells": 2304,
+        "rawCells": 9,
+        "keptCells": 9,
+        "chgRaw": 0.0039,
+        "chg": 0.0039,
+        "componentSizes": [
+          9
+        ],
+        "dHashHamming": 1
+      },
+      "errorBanner": {
+        "cells": 2304,
+        "rawCells": 128,
+        "keptCells": 128,
+        "chgRaw": 0.0556,
+        "chg": 0.0556,
+        "componentSizes": [
+          128
+        ],
+        "dHashHamming": 3
+      },
+      "otherLightPage": {
+        "cells": 2304,
+        "rawCells": 332,
+        "keptCells": 332,
+        "chgRaw": 0.1441,
+        "chg": 0.1441,
+        "componentSizes": [
+          316,
+          16
+        ],
+        "dHashHamming": 16
+      },
+      "darkPage": {
+        "cells": 2304,
+        "rawCells": 2304,
+        "keptCells": 2304,
+        "chgRaw": 1,
+        "chg": 1,
+        "componentSizes": [
+          2304
+        ],
+        "dHashHamming": 21
+      }
+    },
+    "crossRunTodayBannerOnS4": {
+      "s1": {
+        "dHashBits": 0,
+        "chg": 0
+      },
+      "s2": {
+        "dHashBits": 0,
+        "chg": 0
+      },
+      "s3": {
+        "dHashBits": 0,
+        "chg": 0
+      },
+      "s4": {
+        "dHashBits": 3,
+        "chg": 0.0556
+      },
+      "s5": {
+        "dHashBits": 0,
+        "chg": 0
+      },
+      "s6": {
+        "dHashBits": 0,
+        "chg": 0
+      }
+    }
+  }
+}

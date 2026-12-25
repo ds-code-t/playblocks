@@ -1,0 +1,100 @@
+{
+  "nodePid": 70860,
+  "children": [
+    {
+      "pid": 26828,
+      "name": "chrome-headless-shell.exe",
+      "parent": 70860
+    },
+    {
+      "pid": 46516,
+      "name": "powershell.exe",
+      "parent": 70860
+    },
+    {
+      "pid": 31096,
+      "name": "chrome-headless-shell.exe",
+      "parent": 26828
+    },
+    {
+      "pid": 48280,
+      "name": "chrome-headless-shell.exe",
+      "parent": 26828
+    }
+  ],
+  "ms": 943,
+  "viewport": "1280x720",
+  "deviceScaleFactor": 1,
+  "pairs": {
+    "caretShownAgainstIdle": {
+      "changedPixels": 2077,
+      "rawCells": 3,
+      "keptCells": 0,
+      "chg": 0,
+      "componentSizes": [
+        2,
+        1
+      ],
+      "dHashHamming": 0
+    },
+    "caretHiddenAgainstIdle": {
+      "changedPixels": 2055,
+      "rawCells": 2,
+      "keptCells": 0,
+      "chg": 0,
+      "componentSizes": [
+        1,
+        1
+      ],
+      "dHashHamming": 0
+    },
+    "caretShownAgainstHidden": {
+      "changedPixels": 22,
+      "rawCells": 0,
+      "keptCells": 0,
+      "chg": 0,
+      "componentSizes": [],
+      "dHashHamming": 0
+    },
+    "clockTickAgainstIdle": {
+      "changedPixels": 2186,
+      "rawCells": 2,
+      "keptCells": 0,
+      "chg": 0,
+      "componentSizes": [
+        1,
+        1
+      ],
+      "dHashHamming": 0
+    },
+    "clockTickAgainstFocused": {
+      "changedPixels": 131,
+      "rawCells": 0,
+      "keptCells": 0,
+      "chg": 0,
+      "componentSizes": [],
+      "dHashHamming": 0
+    },
+    "errorBanner": {
+      "changedPixels": 48572,
+      "rawCells": 136,
+      "keptCells": 136,
+      "chg": 0.059,
+      "componentSizes": [
+        136
+      ],
+      "dHashHamming": 4
+    },
+    "darkPageAfterBanner": {
+      "changedPixels": 766064,
+      "rawCells": 1984,
+      "keptCells": 1984,
+      "chg": 0.8611,
+      "componentSizes": [
+        1984
+      ],
+      "dHashHamming": 12
+    }
+  },
+  "note": "Playwright 1.65 client Browser has no process(). children are descendants of this node process, stopped by browser.close()."
+}

@@ -1,0 +1,95 @@
+{
+  "node": "v22.18.0",
+  "importKmeansMs": 104.2,
+  "packages": [
+    {
+      "name": "ml-kmeans",
+      "version": "7.0.1",
+      "license": "MIT",
+      "bytes": 66200,
+      "binaries": []
+    },
+    {
+      "name": "brain.js",
+      "version": "2.0.0-beta.24",
+      "license": "MIT",
+      "bytes": 4552787,
+      "binaries": []
+    },
+    {
+      "name": "onnxruntime-web",
+      "version": "1.21.0",
+      "license": "MIT",
+      "bytes": 96395633,
+      "binaries": [
+        {
+          "file": "onnxruntime-web\\dist\\ort-wasm-simd-threaded.jsep.wasm",
+          "bytes": 23914392
+        },
+        {
+          "file": "onnxruntime-web\\dist\\ort-wasm-simd-threaded.wasm",
+          "bytes": 12666427
+        }
+      ]
+    }
+  ],
+  "nativeFilesInScratch": [
+    {
+      "file": "gl\\build\\Release\\d3dcompiler_47.dll",
+      "bytes": 4173928
+    },
+    {
+      "file": "gl\\build\\Release\\libEGL.dll",
+      "bytes": 87552
+    },
+    {
+      "file": "gl\\build\\Release\\libGLESv2.dll",
+      "bytes": 2728448
+    },
+    {
+      "file": "gl\\build\\Release\\webgl.node",
+      "bytes": 1014784
+    },
+    {
+      "file": "gl\\deps\\windows\\dll\\x64\\d3dcompiler_47.dll",
+      "bytes": 4173928
+    },
+    {
+      "file": "gl\\deps\\windows\\dll\\x64\\libEGL.dll",
+      "bytes": 87552
+    },
+    {
+      "file": "gl\\deps\\windows\\dll\\x64\\libGLESv2.dll",
+      "bytes": 2728448
+    },
+    {
+      "file": "webgpu\\dist\\darwin-arm64.dawn.node",
+      "bytes": 8691928
+    },
+    {
+      "file": "webgpu\\dist\\darwin-x64.dawn.node",
+      "bytes": 9162416
+    },
+    {
+      "file": "webgpu\\dist\\linux-x64.dawn.node",
+      "bytes": 17677408
+    },
+    {
+      "file": "webgpu\\dist\\win32-x64.dawn.node",
+      "bytes": 51536384
+    }
+  ],
+  "kmeans": {
+    "ms": 10.8,
+    "k": 11,
+    "ariOnSeparatedBlobs": 1
+  },
+  "lstm": {
+    "trainMs": 16,
+    "error": null,
+    "sampleRun": " expect shot",
+    "iterations": 15,
+    "trainSentences": 40
+  },
+  "bigramPairs": 4
+}

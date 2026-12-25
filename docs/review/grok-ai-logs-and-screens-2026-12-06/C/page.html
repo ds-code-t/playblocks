@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northwind checkout</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 16px/1.4 "Segoe UI", sans-serif; color: #1c2430; background: #f4f6f8; }
+  header { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 20px;
+    background: #12324d; color: #fff; }
+  .brand { font-weight: 700; letter-spacing: 0.02em; }
+  #clock { margin-left: auto; font: 14px/1 ui-monospace, Consolas, monospace; opacity: 0.9; }
+  #q { width: 220px; height: 32px; border: 0; border-radius: 4px; padding: 0 8px; position: relative; }
+  #caret { position: fixed; width: 2px; height: 18px; background: #111; display: none; }
+  #cartlink { color: #fff; }
+  main { padding: 20px 24px 40px; }
+  h1 { margin: 0 0 8px; font-size: 28px; }
+  .grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+  canvas.photo { width: 280px; height: 210px; background: #ddd; border-radius: 6px; }
+  .card { background: #fff; border: 1px solid #d5dbe3; border-radius: 8px; padding: 16px; }
+  button, .btn { background: #0b6b4f; color: #fff; border: 0; border-radius: 4px;
+    height: 36px; padding: 0 14px; font: inherit; cursor: pointer; }
+  button.secondary { background: #e7edf2; color: #12324d; }
+  input { caret-color: transparent; }
+  label { display: block; margin: 10px 0 4px; font-size: 14px; }
+  input.field { width: 320px; height: 36px; border: 1px solid #b7c2ce; border-radius: 4px; padding: 0 8px; font: inherit; }
+  .banner { background: #fde8e8; color: #8a1f1f; border: 1px solid #f0b4b4; padding: 12px 14px;
+    border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
+  .muted { color: #5c6b7a; }
+  #toast { position: fixed; right: 16px; bottom: 16px; background: #12324d; color: #fff;
+    padding: 10px 14px; border-radius: 6px; display: none; }
+  #icon { position: fixed; right: 24px; top: 72px; width: 48px; height: 48px; border-radius: 24px;
+    background: #c42323; color: #fff; font: 700 28px/48px sans-serif; text-align: center; display: none; }
+  #modal { position: fixed; inset: 0; background: rgba(16, 24, 32, 0.45); display: none;
+    align-items: center; justify-content: center; }
+  #modal .card { width: 420px; }
+  .spin { width: 28px; height: 28px; border: 3px solid #c5d0da; border-top-color: #0b6b4f;
+    border-radius: 50%; }
+  .row { display: flex; gap: 12px; align-items: center; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  td, th { border-bottom: 1px solid #e3e8ee; text-align: left; padding: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Northwind</div>
+  <a id="cartlink" href="#cart">Cart (0)</a>
+  <input id="q" aria-label="Search products" placeholder="Search products" readonly>
+  <div id="clock">10:42:00</div>
+</header>
+<div id="caret"></div>
+<main id="main"></main>
+<div id="toast"></div>
+<div id="icon" aria-label="Error">!</div>
+<div id="modal"><div class="card" id="sheet"></div></div>
+<script>
+const photo = document.createElement('canvas');
+photo.className = 'photo';
+photo.width = 560; photo.height = 420;
+const g = photo.getContext('2d');
+let seed = 20261206;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+for (let y = 0; y < 420; y++) {
+  for (let x = 0; x < 560; x++) {
+    const n = rnd();
+    const r = 40 + (n * 80) | 0;
+    const gv = 70 + ((1 - n) * 50) | 0;
+    const b = 50 + (rnd() * 30) | 0;
+    g.fillStyle = 'rgb(' + r + ',' + gv + ',' + b + ')';
+    g.fillRect(x, y, 1, 1);
+  }
+}
+g.fillStyle = 'rgba(255,255,255,.85)';
+g.fillRect(24, 300, 280, 72);
+g.fillStyle = '#12324d';
+g.font = '700 32px Segoe UI, sans-serif';
+g.fillText('Stoneware mug', 36, 348);
+
+const main = document.getElementById('main');
+const q = document.getElementById('q');
+const caret = document.getElementById('caret');
+
+function placeCaret(on) {
+  if (!on) { caret.style.display = 'none'; return; }
+  const r = q.getBoundingClientRect();
+  caret.style.display = 'block';
+  caret.style.left = (r.left + 8) + 'px';
+  caret.style.top = (r.top + 7) + 'px';
+}
+
+window.pbApply = function (s) {
+  document.getElementById('clock').textContent = s.clock || '10:42:00';
+  document.getElementById('cartlink').textContent = 'Cart (' + (s.cart || 0) + ')';
+  q.value = s.query || '';
+  placeCaret(!!s.caret);
+  document.getElementById('toast').style.display = s.toast ? 'block' : 'none';
+  document.getElementById('toast').textContent = s.toast || '';
+  document.getElementById('icon').style.display = s.icon ? 'block' : 'none';
+  const modal = document.getElementById('modal');
+  modal.style.display = s.modal ? 'flex' : 'none';
+  document.getElementById('sheet').innerHTML = s.modal
+    ? '<h2>Receipt</h2><p>Order 1842 is paid.</p><button type="button">Close</button>'
+    : '';
+  const screen = s.screen;
+  if (screen === 'home') {
+    main.innerHTML = '<h1>Kitchen</h1><p class="muted">Four items on the counter.</p><div class="grid"></div>';
+    const grid = main.querySelector('.grid');
+    const copy = document.createElement('div');
+    copy.className = 'card';
+    copy.innerHTML = '<h2>Stoneware mug</h2><p>$18.00</p><button type="button" data-el="view">View</button>';
+    grid.appendChild(photo);
+    grid.appendChild(copy);
+  } else if (screen === 'results') {
+    main.innerHTML = '<h1>Search</h1><p>3 results for "' + (s.query || '') + '".</p>'
+      + '<div class="card"><h2>Stoneware mug</h2><button type="button">View</button></div>';
+  } else if (screen === 'detail') {
+    main.innerHTML = '<h1>Stoneware mug</h1><div class="grid"></div>';
+    const grid = main.querySelector('.grid');
+    const copy = document.createElement('div');
+    copy.className = 'card';
+    copy.innerHTML = '<p>$18.00</p><p>Holds 12 ounces. Dishwasher safe.</p><button type="button">Add to cart</button>';
+    grid.appendChild(photo);
+    grid.appendChild(copy);
+  } else if (screen === 'cart') {
+    main.innerHTML = '<h1>Cart</h1><table><tr><th>Item</th><th>Qty</th><th></th></tr>'
+      + '<tr><td>Stoneware mug</td><td>1</td><td><button type="button">Checkout</button></td></tr></table>';
+  } else if (screen === 'form') {
+    const err = s.error ? '<div class="banner" role="alert">Something went wrong</div>' : '';
+    main.innerHTML = '<h1>Checkout</h1>' + err
+      + '<label for="name">Name</label><input class="field" id="name" aria-label="Name" readonly>'
+      + '<label for="card">Card</label><input class="field" id="card" aria-label="Card" readonly>'
+      + '<p><button type="button">Pay now</button></p>';
+    document.getElementById('name').value = s.name || '';
+    document.getElementById('card').value = s.card || '';
+  } else if (screen === 'spinner') {
+    main.innerHTML = '<h1>Checkout</h1><div class="row"><div class="spin"></div><p>Paying…</p></div>';
+  } else if (screen === 'success') {
+    main.innerHTML = '<h1>Paid</h1><p>Order 1842 is confirmed.</p><button type="button">View receipt</button>';
+  } else {
+    main.innerHTML = '<h1>Empty</h1>';
+  }
+};
+
+window.pbBoxes = function () {
+  const sel = 'a, button, input, h1, h2, label, [role="alert"]';
+  const out = [];
+  for (const el of document.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const name = (el.getAttribute('aria-label') || el.innerText || el.getAttribute('placeholder') || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 80);
+    out.push({
+      tag: el.tagName.toLowerCase(),
+      role: el.getAttribute('role') || el.tagName.toLowerCase(),
+      name,
+      x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+    });
+  }
+  out.sort((a, b) => a.y - b.y || a.x - b.x || a.name.localeCompare(b.name));
+  return out;
+};
+</script>
+</body>
+</html>

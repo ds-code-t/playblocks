@@ -1,0 +1,320 @@
+{
+  "engine": "Grok CLI (Build), model Grok 4.7",
+  "node": "v22.18.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cpus": 32,
+  "hostMemGb": 64,
+  "seed": 20261206,
+  "attempts": 100,
+  "eventsPerAttempt": 600,
+  "note": "Synthetic corpus. Times are one process, median of 5 after one warmup, except builds (one run). chars/4 is a rough token estimate, labelled as such.",
+  "generateMs": 8.109,
+  "events": 60000,
+  "planted": {
+    "uniqueId": 24451,
+    "typeCount": 80,
+    "errCodes": {
+      "ERR_CONNECTION_RESET": 15,
+      "ERR_CERT_AUTHORITY_INVALID": 10,
+      "ERR_NETWORK_CHANGED": 8
+    }
+  },
+  "jsonlBytes": 7202351,
+  "writeMs": 30.1,
+  "queries": {
+    "grepUnique": {
+      "medianMs": 0.607,
+      "minMs": 0.605,
+      "maxMs": 0.64,
+      "n": 5,
+      "result": 1
+    },
+    "grepType": {
+      "medianMs": 0.511,
+      "minMs": 0.501,
+      "maxMs": 0.547,
+      "n": 5,
+      "result": 80
+    },
+    "grepOneTestUnique": {
+      "medianMs": 0.002,
+      "minMs": 0.002,
+      "maxMs": 0.002,
+      "n": 5,
+      "result": 0
+    },
+    "extractTypeLines": {
+      "medianMs": 0.608,
+      "minMs": 0.593,
+      "maxMs": 0.72,
+      "n": 5,
+      "result": 80
+    },
+    "regexErr": {
+      "medianMs": 1.964,
+      "minMs": 1.798,
+      "maxMs": 2.084,
+      "n": 5,
+      "result": 33
+    },
+    "parseAll": {
+      "medianMs": 37.8,
+      "minMs": 34.9,
+      "maxMs": 38,
+      "n": 3,
+      "result": 60000
+    },
+    "parseOneTest": {
+      "medianMs": 0.341,
+      "minMs": 0.339,
+      "maxMs": 0.347,
+      "n": 3,
+      "result": 600
+    },
+    "getByOffset": {
+      "medianMs": 0.001,
+      "minMs": 0.001,
+      "maxMs": 0.002,
+      "n": 5,
+      "result": true
+    },
+    "memFilterStep": {
+      "medianMs": 0.293,
+      "minMs": 0.092,
+      "maxMs": 1.763,
+      "n": 5,
+      "result": 5
+    },
+    "grepUniqueX4": {
+      "medianMs": 3.07,
+      "minMs": 2.9,
+      "maxMs": 4.352,
+      "n": 5,
+      "result": 4
+    },
+    "parseAllX4": {
+      "medianMs": 144,
+      "minMs": 131,
+      "maxMs": 144,
+      "n": 2,
+      "result": 240000
+    },
+    "sqlLikeUnique": {
+      "medianMs": 1.686,
+      "minMs": 1.591,
+      "maxMs": 1.747,
+      "n": 5,
+      "result": {
+        "id": 24451,
+        "run": 40,
+        "step": 9
+      }
+    },
+    "sqlFtsType": {
+      "medianMs": 0.027,
+      "minMs": 0.026,
+      "maxMs": 0.034,
+      "n": 5,
+      "result": {
+        "c": 80
+      }
+    },
+    "sqlTrigram": {
+      "error": "no such column: 408"
+    },
+    "sqlCode": {
+      "medianMs": 0.022,
+      "minMs": 0.022,
+      "maxMs": 0.024,
+      "n": 5,
+      "result": {
+        "id": 24451
+      }
+    },
+    "sqlStep": {
+      "medianMs": 0.03,
+      "minMs": 0.029,
+      "maxMs": 0.032,
+      "n": 5,
+      "result": 5
+    },
+    "sqlTop": {
+      "medianMs": 0.043,
+      "minMs": 0.041,
+      "maxMs": 0.06,
+      "n": 5,
+      "result": [
+        {
+          "m": "TypeError: Cannot read properties of undefined (reading 'tot",
+          "c": 80
+        }
+      ]
+    },
+    "sqlRegexp": {
+      "medianMs": 22.5,
+      "minMs": 21.8,
+      "maxMs": 24.6,
+      "n": 5,
+      "result": {
+        "c": 33
+      }
+    }
+  },
+  "offsetBuildMs": 4.726,
+  "offsetEntries": 60000,
+  "offsetBytes": 240000,
+  "bigBytes": 28809404,
+  "bigWriteMs": 6.469,
+  "compression": {
+    "gzip": {
+      "ms": 35.4,
+      "bytes": 543778,
+      "ratio": 13.2,
+      "decompressMs": 6.211
+    },
+    "brotliQ4": {
+      "ms": 24.5,
+      "bytes": 511227,
+      "ratio": 14.1,
+      "decompressMs": 6.91
+    },
+    "zstd": {
+      "ms": 6.754,
+      "bytes": 500099,
+      "ratio": 14.4,
+      "decompressMs": 6.175
+    }
+  },
+  "sqlite": {
+    "buildMs": 248,
+    "bytes": 15917056,
+    "rssDelta": -15298560,
+    "pageCount": 3886,
+    "pageSize": 4096,
+    "slimBytes": 5959680,
+    "slimBuildMs": 214
+  },
+  "answers": {
+    "rawTypeErrors": {
+      "label": "raw TypeError lines",
+      "chars": 51635,
+      "lines": 80,
+      "tokensEstCharsDiv4": 12909
+    },
+    "foldedType": {
+      "label": "folded TypeError",
+      "chars": 173,
+      "lines": 3,
+      "tokensEstCharsDiv4": 44
+    },
+    "page20clipped": {
+      "label": "page of 20 clipped to 160",
+      "chars": 1711,
+      "lines": 20,
+      "tokensEstCharsDiv4": 428
+    },
+    "summary": {
+      "label": "six-line summary",
+      "chars": 289,
+      "lines": 5,
+      "tokensEstCharsDiv4": 73
+    },
+    "heartbeatRawOneRun": {
+      "label": "heartbeat raw, one run",
+      "chars": 5964,
+      "lines": 60,
+      "tokensEstCharsDiv4": 1491
+    },
+    "heartbeatFolded": {
+      "label": "heartbeat folded",
+      "chars": 45,
+      "lines": 1,
+      "tokensEstCharsDiv4": 12
+    },
+    "stepDump": {
+      "label": "all events of steps 11 and 12",
+      "chars": 11816,
+      "lines": 80,
+      "tokensEstCharsDiv4": 2954
+    },
+    "stepDiff": {
+      "label": "diff of steps 11 and 12",
+      "chars": 239,
+      "lines": 5,
+      "tokensEstCharsDiv4": 60
+    }
+  },
+  "libs": {
+    "minisearch": {
+      "version": "7.1.2",
+      "license": "MIT",
+      "buildMs": 149,
+      "rssDelta": 22065152,
+      "typeHits": 80,
+      "typeMs": 0.053,
+      "uniqueHits": [
+        24451
+      ],
+      "uniqueFound": true,
+      "uniqueMs": 3.079,
+      "exportBytes": 5270083
+    },
+    "flexsearch": {
+      "version": "0.7.43",
+      "license": "Apache-2.0",
+      "buildMs": 201,
+      "rssDelta": 49090560,
+      "typeHits": 80,
+      "typeMs": 0.002,
+      "typeFoundUniqueRow": true,
+      "uniqueHits": [
+        24451
+      ],
+      "uniqueFound": true,
+      "uniqueMs": 0.232
+    },
+    "lunr": {
+      "version": "2.3.9",
+      "license": "MIT",
+      "scope": "ids 20001-40000 only (20,000 docs). Full 60,000 not indexed, to stay inside the memory budget.",
+      "buildMs": 194,
+      "rssDelta": 13676544,
+      "typeHits": 28,
+      "typeMs": 0.069,
+      "chkHits": [
+        24451
+      ],
+      "uniqueFound": true,
+      "chkMs": 0.017
+    },
+    "fuse": {
+      "version": "7.1.0",
+      "license": "Apache-2.0",
+      "scope": "ids 20001-40000 (20,000 docs), threshold 0.3, ignoreLocation true",
+      "buildMs": 11.8,
+      "rssDelta": 2949120,
+      "typeReturned": 28,
+      "typeMs": 35.7,
+      "typeTopId": 21101,
+      "uniqueMs": 100,
+      "uniqueTop": [
+        {
+          "id": 24451,
+          "score": 0.0597035286583837
+        }
+      ],
+      "uniqueFound": true
+    },
+    "sqljs": {
+      "error": "Error: no such module: fts5"
+    }
+  },
+  "errors": [
+    {
+      "name": "sql-tri",
+      "detail": "[]"
+    }
+  ],
+  "finishedAt": "2026-12-06T20:27:35.009Z"
+}
