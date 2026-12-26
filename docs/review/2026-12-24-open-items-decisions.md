@@ -81,10 +81,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - It holds for one selection, not for repeated steps or the rounds of a loop: `click the "Add" Button, then click the "Add" Button` clicks twice, and `for every Row:` does its steps for each Row, even where two rounds reach the same Button.
 - **A list acts in the order it is written:** `click the 4th and 2nd Checkboxes` clicks 4, then 2. A repeat is skipped.
 - **The same logic everywhere the context reaches:** frames, frames of another site, closed shadow roots, and what is selected in an app, on a desktop or on any other platform, not only a page.
-- **One part of its own:** the rules for place words, numbers and ranges (part 3) are one encapsulated selection logic, the same in an action, a check, a condition and a context, whatever how-many word stands round it.
+- **One part of its own:** the rules for place words, numbers and ranges (part 3) are one encapsulated selection logic, the same in an action, a check, a condition and a context. The how-many words belong to it as well (part 9).
 - **Settles:** the general form of "acted on once" in part 3.
 - **How it goes inside:** by the order of the words (part 5), not in a fixed order. It only reports what is missing; the words round it say what that means (part 6).
-- **Open:** where the default first place is filled in (the lead proposed: before the selection, so that it needs no special case).
 - **Follow-up work:** code: one selection part that every surface and every kind of phrase uses, with tests on plain inputs.
 - **Principle wording:** none changed. It follows `AGENTS.md` 21 (a core takes generic inputs) and 25 (one master).
 
@@ -130,5 +129,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Read from it by the chat, for Dan to correct:** it holds for a save, an action, a loop and a context (`for the Rows, …`). In a check or a condition it waits with part 7.
 - **Follow-up work:** code, the override once it is settled, generated docs, tests and examples.
 - **Principle wording:** none changed.
+
+**Part 9, every word in front of the noun is a filter: decided** (Dan, 2026-12-26)
+
+- **Ruling:** each word takes a set and hands back a set. It may also say how many it expects; the expectation goes along with the set, and the word that uses the set (`click`) checks it.
+  - `checked` keeps the checked ones and expects nothing.
+  - `2nd` keeps the 2nd and expects one.
+  - `every 2nd` keeps the 2nd, 4th, 6th and so on, and expects at least one.
+  - `any 2nd` keeps the same and expects nothing.
+- **A how-many word modifies the place word,** and that is `1st` where none is written. So `every Checkbox` is every 1st: all of them.
+- **`every 2nd` is one filter, not two, and not a loop** that finds one at a time (Dan: "very important"). `click every 2nd Checkbox` of 8 clicks 2, 4, 6 and 8: the set is made first, then used.
+- **Why:** elegant and simple under the hood, with no logic apart for the how-many words.
+- **With part 6:** where the expectation is not met, the word that uses the set says what it means: `click` fails, `is displayed` is a no.
+- **Open, with Dan:** whether every how-many word, and none at all, follows this same logic: how `the only 4` is described in it (what it does stays: exactly 4, or it fails), and how a plural with no how-many word fits (part 8). How the expected number is overridden is open too.
+- **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
+- **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
 
 **Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
