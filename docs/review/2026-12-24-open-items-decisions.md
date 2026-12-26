@@ -150,6 +150,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A new how-many word is one more such row, with no code of its own.
 - **A plural that comes with a number does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
 - **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
+  - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
 - **Open:** a plural with neither a how-many word nor a number (part 8); how what has to be true is overridden.
 - **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
