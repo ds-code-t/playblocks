@@ -121,6 +121,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
 - **Ruling:** a plural takes all there are, and needs at least two: `click the Checkboxes` clicks them all, and fails with one or with none. `every` takes one as well, and `any` takes none too.
+- **Only where no number and no place word is written** (Dan agrees). Those already say which ones: `click the 2nd and 4th Checkboxes` clicks 2 and 4, and `click the 2nd through 4th Checkboxes` clicks 2, 3 and 4.
 - **The same for a value found in a text:** `save the emails in "{{note}}" as "x"` takes all there are, and fails with one email or with none.
 - **What the message says when the number is wrong** (Dan): the count the line needed, and which how-many words would let other counts pass. For `click the Checkboxes` with one Checkbox: it needs at least two; `every` passes with one or more, `any` with none too.
 - **Why none fails:** a wrong name would go unseen (`click the "Delete" Buttons` where the Button is called "Remove"). With `any` the writer says that none is fine.
@@ -146,10 +147,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - None written: does not repeat; the result is there.
   - `every`: repeats; at least one is there.
   - `any`: repeats; nothing has to be true.
-  - None written, before a plural with no number: repeats; at least two are there (part 8).
+  - None written, before a plural with no number and no place word: repeats; at least two are there (part 8).
   - `only`: does not repeat; the result is there, and nothing is left over. So `the only 4 Checkboxes` is the 1st group of four with nothing left over: it fails with 3 and with 5.
   - A new how-many word is one more such row, with no code of its own.
-- **A plural that comes with a number does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
+- **A plural that comes with a number or a place word does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
 - **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
   - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
 - **Open:** how what has to be true is overridden.
