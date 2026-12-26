@@ -119,4 +119,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
 
-**Still to ask:** a plural with no how-many word (`click the Checkboxes`; L1488, L1923, L1929), and where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
+**Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
+
+- **Ruling:** `the emails` takes all there are, and one is enough. None fails, unless the line says `any`.
+  - `save the emails in "{{note}}" as "x"`: of 3 emails all 3, of 1 that one, of none the step fails.
+- **Why none fails:** a wrong name would go unseen (`click the "Delete" Buttons` where the Button is called "Remove"). With `any` the writer says that none is fine.
+- **Beside part 2:** the singular takes the first, the plural takes all; `the` adds nothing in either.
+- **The failure is a default, not a fixed rule:** Dan holds that everything can be overridden but for some core grammar logic (`AGENTS.md` 22). How this one is overridden is open; only `every` has a setting for none today (`emptyEvery`).
+- **Rewrites:** L1488 and L1923 (a plural wanted two) and L1929 (an action took no plural alone).
+- **Read from it by the chat, for Dan to correct:** it holds for a save, an action, a loop and a context (`for the Rows, …`). In a check or a condition it waits with part 7.
+- **Follow-up work:** code, the override once it is settled, generated docs, tests and examples.
+- **Principle wording:** none changed.
+
+**Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
