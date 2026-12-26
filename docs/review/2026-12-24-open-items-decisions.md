@@ -118,14 +118,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
 
-**Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
+**Part 8, a plural with no how-many word: decided, but for how many it needs** (Dan, 2026-12-26)
 
-- **Ruling:** `the emails` takes all there are, and one is enough. None fails, unless the line says `any`.
-  - `save the emails in "{{note}}" as "x"`: of 3 emails all 3, of 1 that one, of none the step fails.
+- **Ruling:** `the emails` takes all there are. None fails, unless the line says `any`.
+  - `save the emails in "{{note}}" as "x"`: of 3 emails all 3, of none the step fails.
+- **Reopened by Dan:** whether one is enough. Dan said so first, and now leans to a plural needing two or more (`click the Checkboxes` with one Checkbox fails). Not to be built either way until it is settled.
 - **Why none fails:** a wrong name would go unseen (`click the "Delete" Buttons` where the Button is called "Remove"). With `any` the writer says that none is fine.
 - **Beside part 2:** the singular takes the first, the plural takes all; `the` adds nothing in either.
 - **The failure is a default, not a fixed rule:** Dan holds that everything can be overridden but for some core grammar logic (`AGENTS.md` 22). How this one is overridden is open; only `every` has a setting for none today (`emptyEvery`).
-- **Rewrites:** L1488 and L1923 (a plural wanted two) and L1929 (an action took no plural alone).
+- **Rewrites:** L1929 (an action took no plural alone). L1488 and L1923, by which a plural wants two, wait on the reopened point.
 - **Read from it by the chat, for Dan to correct:** it holds for a save, an action, a loop and a context (`for the Rows, …`). In a check or a condition it waits with part 7.
 - **Follow-up work:** code, the override once it is settled, generated docs, tests and examples.
 - **Principle wording:** none changed.
@@ -141,8 +142,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`every 2nd` is one filter, not two, and not a loop** that finds one at a time (Dan: "very important"). `click every 2nd Checkbox` of 8 clicks 2, 4, 6 and 8: the set is made first, then used.
 - **Why:** elegant and simple under the hood, with no logic apart for the how-many words.
 - **With part 6:** where the expectation is not met, the word that uses the set says what it means: `click` fails, `is displayed` is a no.
-- **Open, with Dan:** whether every how-many word, and none at all, follows this same logic: how `the only 4` is described in it (what it does stays: exactly 4, or it fails), and how a plural with no how-many word fits (part 8). How the expected number is overridden is open too.
+- **One rule for every how-many word, and for none** (Dan agrees): it says two things of its place word, whether it repeats and what has to be true of the result.
+  - None written: does not repeat; the result is there.
+  - `every`: repeats; at least one is there.
+  - `any`: repeats; nothing has to be true.
+  - `only`: does not repeat; the result is there, and nothing is left over. So `the only 4 Checkboxes` is the 1st group of four with nothing left over: it fails with 3 and with 5.
+  - A new how-many word is one more such row, with no code of its own.
+- **A plural that comes with a number does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
+- **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
+- **Open:** a plural with neither a how-many word nor a number (part 8); how what has to be true is overridden.
 - **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
 
-**Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
+**Still to ask:** whether a plural with no how-many word needs two (part 8); how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
