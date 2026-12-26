@@ -118,15 +118,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
 
-**Part 8, a plural with no how-many word: decided, but for how many it needs** (Dan, 2026-12-26)
+**Part 8, a plural with no how-many word: decided, but for one point** (Dan, 2026-12-26)
 
-- **Ruling:** `the emails` takes all there are. None fails, unless the line says `any`.
-  - `save the emails in "{{note}}" as "x"`: of 3 emails all 3, of none the step fails.
-- **Reopened by Dan:** whether one is enough. Dan said so first, and now leans to a plural needing two or more (`click the Checkboxes` with one Checkbox fails). Not to be built either way until it is settled.
+- **Ruling:** a plural takes all there are, and needs at least two: `click the Checkboxes` clicks them all, and fails with one or with none. `every` takes one as well, and `any` takes none too.
+- **Open, with Dan:** whether a value found in a text follows the same rule. `save the emails in "{{note}}" as "x"` takes all there are and fails on none; whether one email is enough is not settled (Dan first said that it is).
 - **Why none fails:** a wrong name would go unseen (`click the "Delete" Buttons` where the Button is called "Remove"). With `any` the writer says that none is fine.
 - **Beside part 2:** the singular takes the first, the plural takes all; `the` adds nothing in either.
 - **The failure is a default, not a fixed rule:** Dan holds that everything can be overridden but for some core grammar logic (`AGENTS.md` 22). How this one is overridden is open; only `every` has a setting for none today (`emptyEvery`).
-- **Rewrites:** L1929 (an action took no plural alone). L1488 and L1923, by which a plural wants two, wait on the reopened point.
+- **Rewrites:** L1929 (an action took no plural alone). **Confirms** L1923, by which a plural wants two, and L1488 but for values found in a text.
 - **Read from it by the chat, for Dan to correct:** it holds for a save, an action, a loop and a context (`for the Rows, …`). In a check or a condition it waits with part 7.
 - **Follow-up work:** code, the override once it is settled, generated docs, tests and examples.
 - **Principle wording:** none changed.
@@ -146,13 +145,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - None written: does not repeat; the result is there.
   - `every`: repeats; at least one is there.
   - `any`: repeats; nothing has to be true.
+  - None written, before a plural with no number: repeats; at least two are there (part 8).
   - `only`: does not repeat; the result is there, and nothing is left over. So `the only 4 Checkboxes` is the 1st group of four with nothing left over: it fails with 3 and with 5.
   - A new how-many word is one more such row, with no code of its own.
 - **A plural that comes with a number does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
 - **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
   - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
-- **Open:** a plural with neither a how-many word nor a number (part 8); how what has to be true is overridden.
+- **Open:** how what has to be true is overridden.
 - **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
 
-**Still to ask:** whether a plural with no how-many word needs two (part 8); how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
+**Still to ask:** whether a plural value found in a text needs two, as a plural thing does (part 8); how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
