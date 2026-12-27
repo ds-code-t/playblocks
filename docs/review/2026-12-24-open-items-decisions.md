@@ -265,6 +265,21 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, with the one picker of part 9; tests. Whether it holds as built was not checked.
 - **Principle wording:** none changed.
 
+**Part 16, a review of unnecessary forms, at the end: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** once the grammar is settled, and beside the editor investigation of part 12, the whole grammar is gone through for unnecessary forms: wordings that do the same thing in the same place and are somehow available. They are a gap that causes confusion.
+- **What is not one:** two forms for two uses, such as `with` as a filter and `has` as an assertion (`click any Row with at least 3 Cells`, `ensure the Row has at least 3 Cells`). A state before the noun and after `that is` both stay (part 5).
+- **First on the list, `that has`:** Dan holds that `has` is the assertion and `with` its filter form, and that `that has` is no form of its own and no option. The editor never writes it. `click any Row that has at least 3 Cells` still reads when typed, the same as with `with`. Whether the grammar refuses it is for the review, since `that` turns any check into a filter.
+- **Others found so far, for the review** (each pair reads the same as built, but where said):
+  - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other comparing words (`equaling` and `that equals`). Part 13 leaves open which one the editor writes.
+  - `the Checkbox in the "Contact" Section` and `the Checkbox that is in the "Contact" Section`. Not a pair if the two come to mean different things, which is open.
+  - `every Checkbox` and `all of the Checkboxes`.
+  - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
+  - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
+- **For the review to weigh:** `that … and that …` is what keeps two different checks on a nested thing (part 13), so a form that looks unnecessary by itself can be needed there: `the Row with a Cell that contains "A" and that is enabled`.
+- **Follow-up work:** the review, then code, generated docs, examples, guide and tests for each form that goes.
+- **Principle wording:** none changed. It applies "There is one way to write each thing".
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
