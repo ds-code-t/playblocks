@@ -185,7 +185,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The phrase after it holds in each of them:** `in every 3rd "Contact" Section, click at least 3 Checkboxes`
   - The first phrase fails where there is no 3rd "Contact" Section.
   - The second fails where even one of the Sections found has fewer than 3 Checkboxes.
-- **With `any`** (Dan, by voice, 2026-12-27): `in any 3rd "Contact" Section, click at least 3 Checkboxes`
+- **With `any`: parked by Dan** (2026-12-27), to come back to soon, once the forms of the how-many words are settled. Not binding until then. What Dan had said yes to: `in any 3rd "Contact" Section, click at least 3 Checkboxes`
   - Where there is no 3rd Section, the first phrase accepts that: the step passes and clicks nothing.
   - Each Section it does find still needs its own 3, or the step fails.
 - **Open, with Dan:** whether all the Sections are counted before anything is clicked (as built, the Sections before the short one are already clicked); one phrase with no comma, and whether it counts over all the Sections together.
@@ -241,9 +241,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click the 2nd through 4th to last Checkboxes` | 8 | clicks 7, 6, 5 |
 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails.
-- **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`, and the same with `any`
+- **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
-| "Contact" Sections | Checkboxes in them | With `every` | With `any` |
+| "Contact" Sections | Checkboxes in them | With `every` | With `any` (parked) |
 |---|---|---|---|
 | 6 | 4 in each | clicks all 4 in the 3rd and all 4 in the 6th | the same |
 | 6 | 4 in each, but 1 in the 1st | the same: the 1st is not one of those found | the same |
