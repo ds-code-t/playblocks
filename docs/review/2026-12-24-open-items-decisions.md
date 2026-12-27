@@ -294,6 +294,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing.
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
   - `click the Row with a Cell that is enabled with a Link`: both are said of the Cell.
+  - Three ways to write two filters after an inner thing, side by side: part 21.
 - **`or` does the same as `and`** (Dan, by voice, 2026-12-27): it goes back up in the same way, and only its meaning differs, either one in place of both.
   - `click every Section with a Button containing "A" or containing "B"`: a Button with "A", or "B" anywhere in the Section.
   - `click every Section with (a Button containing "A" or containing "B")`: both are said of the Button.
@@ -352,9 +353,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Three values: `ensure the Cell contains ("A", "B", and "C")`
   - Checks: `ensure the Cell (is displayed, and is enabled)`
   - Filters: `click every Row (with a Cell containing "A", starting with "B", and with a Link)`. All three are said of the Row: the comma ends the item, so "B" is not said of the Cell.
-- **Parentheses around one described thing are no list,** and take no comma: `click the Row with (a Cell containing "A" and containing "B")`.
+- **Parentheses around one described thing are no list,** and take no comma. Dan settled it with these three (by voice, 2026-12-27), which all stay:
+  - `click every Row with a Cell containing "A" and containing "B"`: "A" in a Cell, "B" anywhere in the Row (part 17).
+  - `click every Row with (a Cell containing "A" and containing "B")`: both in the same Cell. The parentheses hold one thing, a Cell.
+  - `click every Row with a Cell (containing "A", and containing "B")`: both in the same Cell. The parentheses hold a list of two items, so it has the comma.
+  - The last two mean the same and are two ways of building it, so neither is a duplicate (part 19), and the list is not forced. The words inside the second are legal by themselves, `click every Cell containing "A" and containing "B"`, so refusing them in parentheses would be an exception.
 - **A comma after the `)`** starts the next phrase, as before: `if the Cell (is displayed, and is enabled), click the "Go" Button`.
-- **As built:** a comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
+- **As built:** the first two of the three read and run as said; the third is refused at the `(`. A comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
 - **Open:** a list with no parentheses at the end of a check, `ensure the Cell contains "A" and "B"` (part 14).
 - **Follow-up work:** code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
@@ -446,8 +451,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the 1st Cell contains ("A", and "B")` passes, and `ensure the 2nd Cell contains ("A", and "B")` fails.
   - `ensure the 1st Cell contains ("A", "B", and "C")` fails.
   - `if the 1st Cell (is displayed, and is enabled), click the 1st Row` clicks Row 1.
-  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
   - `ensure the 1st Cell contains ("A" and "B")` is refused, and the message offers the line with the comma.
+- **The three side by side** (parts 17 and 21), on a page where Row 1 has one Cell "A B", and Row 2 has the Cells "A" and "B":
+  - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
+  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
+  - `click every Row with a Cell (containing "A", and containing "B")` clicks Row 1 only.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
