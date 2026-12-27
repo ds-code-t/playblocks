@@ -222,17 +222,17 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`that` is never picked by a person.** They pick the check, and the grammar gives its form for the place it is put in, in the same way that `contains` becomes `containing`.
   - In a filter, `that` is written: `click the Checkbox that is checked`, `click the Cell that contains "A"`
   - At the end, as an assertion, it is not: `ensure the Checkbox is checked`, `ensure the Cell contains "A"`
-- **Nesting blocks sets the grouping,** and the text must mean what the blocks show. Parentheses are written only where the text would otherwise be ambiguous, and `that … and that …` cannot settle it; a list always has them (part 14). The grammar tells whether it is, never the editor.
+- **Nesting blocks sets the grouping,** and the text must mean what the blocks show. The line is written as plain text and read back; where it means something else than the blocks show, parentheses are written (part 17). A list always has them (part 14). The grammar tells whether it is, never the editor.
 - **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
   - Written as a list, since both are values of one check (part 14): `click the Row with a Cell that contains ("A" and "B")`
-  - Also right, and allowed: `click the Row with a Cell that contains "A" and that contains "B"`. Both are said of the Cell. This is the form where the checks differ: `a Cell that contains "A" and that is enabled`
-  - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row.
-- **It agrees with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
+  - Where the checks differ, parentheses go around the Cell and all that belongs to it: `click the Row with (a Cell that contains "A" and that is enabled)`
+  - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row. `… that contains "A" and that contains "B"` is wrong here for the same reason (part 17).
+- **It agrees, but for `and that`** (part 17), **with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
 - **Second major violation, as built** (`src/workbench/site/sentence.js`, lines at `ccff8bccf`):
   - The texts of the blocks are joined end to end (147-173), and no parentheses or `that` are ever added. The example above, made in the editor, gives the wrong line. It gives no warning, and the blocks go on showing "B" on the Cell.
   - The line is sent to the grammar only to ask whether it reads (1695-1723), not whether it means what the blocks show.
   - Read in the code, not clicked: what is added to a thing goes at the end of its text (1872). `containing …` added to the Button of `the Button in the "Main" Section` gives `the Button in the "Main" Section containing the "…" Text`, where it is said of the Section.
-- **What is there to build on:** the grammar's own writer (`src/backbone/write.ts` 742) writes a reading as text, reads it back and refuses a line that means something else. It does not then try `that` or parentheses, and the editor does not use it.
+- **What is there to build on:** the grammar's own writer (`src/backbone/write.ts` 742) writes a reading as text, reads it back and refuses a line that means something else. It does not then try parentheses, and the editor does not use it.
 - **Open:** which form a single filter takes after the noun, `the Cell containing "A"` or `the Cell that contains "A"`. Both read and mean the same, and the editor may not choose by itself.
 - **Follow-up work:** with the editor work of part 12, later: code, tests and generated docs.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
@@ -274,14 +274,30 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - To be refused: `click any Row that has at least 3 Cells`, which reads as built; `click any Row has at least 3 Cells`, which is refused as built, but the message offers the line with `that has`.
   - A state has no form of its own after the noun, so `the Checkbox that is checked` stays (part 5).
 - **Found so far, for the review** (each pair reads the same as built, but where said):
-  - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open, and with it what becomes of `that contains … and that contains …` (part 13).
+  - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
   - `the Checkbox in the "Contact" Section` and `the Checkbox that is in the "Contact" Section`. Not a pair if the two come to mean different things, which is open.
   - `every Checkbox` and `all of the Checkboxes`.
   - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
   - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
-- **For the review to weigh:** `that … and that …` is what keeps two different checks on a nested thing (part 13), so a form that looks unnecessary by itself can be needed there: `the Row with a Cell that contains "A" and that is enabled`.
 - **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
 - **Principle wording:** none changed. It applies "There is one way to write each thing".
+
+**Part 17, `that` only marks a filter, and `and` sets the level: decided** (Dan, by voice, 2026-12-27)
+
+- **`that` has one purpose:** what follows it is part of the filter group. It never says which thing the filter belongs to.
+- **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing.
+  - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
+  - `click the Row with a Cell that is enabled with a Link`: both are said of the Cell.
+- **To keep both on the inner thing, parentheses go around it:** `click the Row with (a Cell that is enabled and that is displayed)`. More parentheses are fine with Dan, and the editor writes them (part 13).
+- **With one thing there is nothing to go up to,** so `click the Checkbox that is checked and that is enabled` keeps its meaning.
+- **It replaces** the point held on 2026-12-11 that `and that` stays on the inner thing, and the use of `that … and that …` to do without parentheses.
+- **As built:** `and that` stays on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`). The line with parentheses already reads as ruled.
+- **Open:**
+  - How far `and` goes back with three things in a row.
+  - `and` before a state alone, `the Row with a Cell that is enabled and displayed`: a list of two states under one `that is`, or back up to the Row. Part 14 leaves lists of states open.
+  - Leaving out `and` also keeps both on the inner thing, `a Cell that is enabled that is displayed`. It reads as built and means the same as the line with parentheses, so it goes to the review of part 16.
+- **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing.
+- **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -334,11 +350,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails. `click the 4th Checkbox that is checked` clicks 6, as the first does.
 - **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
 - **Nested blocks** (part 13), on a page where Row 1 has the Cells "A" and "B", and Row 2 has one Cell "A B":
-  - `click every Row with a Cell that contains "A" and that contains "B"` clicks Row 2 only.
+  - `click every Row with (a Cell that contains "A" and that contains "B")` clicks Row 2 only.
+  - `click every Row with a Cell that contains "A" and that contains "B"` clicks Rows 1 and 2: `and` goes back up to the Row (part 17).
   - `click every Row with a Cell that contains ("A" and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
   - `click every Row with a Cell that contains ("A" or "B")` clicks both.
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
-  - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line. Each time the blocks and the grammar's reading agree.
+  - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line, with its parentheses. Each time the blocks and the grammar's reading agree.
   - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
   - In the editor: `checked` picked for a Checkbox after its noun writes `that is checked`; picked as the check of an `ensure`, it writes `is checked`.
 - **The first how-many word** (part 15), on a page with two Rows of two Cells each:
@@ -346,6 +363,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with at least 3 Cells` fails.
   - `click at least 3 Rows` fails.
   - `click any every 2nd Checkbox` with one Checkbox passes and clicks nothing.
+- **`that` and the level** (part 17), on a page where Row 1 is displayed and has one Cell, enabled but hidden, and Row 2 is displayed and has one Cell, enabled and displayed:
+  - `click every Row with a Cell that is enabled and that is displayed` clicks Rows 1 and 2.
+  - `click every Row with (a Cell that is enabled and that is displayed)` clicks Row 2 only.
+  - With one thing: of 4 Checkboxes where 2, 3 and 4 are checked and 3 is disabled, `click every Checkbox that is checked and that is enabled` clicks 2 and 4.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
