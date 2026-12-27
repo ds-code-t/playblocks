@@ -140,7 +140,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 9, every word in front of the noun is a filter: decided** (Dan, 2026-12-26)
 
-- **Ruling:** each word takes a set and hands back a set. It may also say how many it expects; the expectation goes along with the set, and the word that uses the set (`click`) checks it.
+- **Ruling:** each word takes a set and hands back a set. It may also say how many it expects. Only what the first how-many word of the phrase expects goes along with the set, for the word that uses it (`click`) to check; the others only filter (part 15).
   - `checked` keeps the checked ones and expects nothing.
   - `2nd` keeps the 2nd and expects one.
   - `every 2nd` keeps the 2nd, 4th, 6th and so on, and expects at least one.
@@ -162,6 +162,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
   - **`click the only 3 2nd Checkboxes`** (Dan agrees, 2026-12-27): `only 3` is said of the 2nd ones, as any how-many word is of its place word. With 6 or 7 Checkboxes it clicks 2, 4 and 6; with 8 it fails, since there is a fourth.
   - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
+  - **`click any every 2nd Checkbox`** with one Checkbox passes and clicks nothing: `any` is first and none is fine, and `every` behind it only filters (part 15).
 - **How it picks: one picker, by position** (Dan agrees, 2026-12-27):
   - The things found are a list in order, and the picker keeps places of it; no pairs are made. For a place n: the one at n, or, where the how-many word repeats, each whose place n divides. `last` and `to last` count backwards from the last one.
   - A range asks for the places between its two ends. A bare number numbers the groups in place of the things.
@@ -179,7 +180,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - for `more than 3`: `at least 4 Checkboxes`
   - for `fewer than 3`: `at most 2 Checkboxes`
 - **Read from it by the chat, for Dan to correct:** only the count of things goes. Comparing a value (`is more than 3`, `is less than 3`) stays.
-- **Open, with Dan:** the full list of how-many words, `a` as one of them, the forms each takes in the middle of a longer line (`all`, `exactly 3`), and whether a count in the middle only filters.
+- **Open, with Dan:** the full list of how-many words, `a` as one of them, and the forms each takes in the middle of a longer line (`all`, `exactly 3`). A count in the middle only filters (part 15).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
@@ -250,6 +251,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the grammar as ruled, once the open points are settled. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the examples, guide and tests that write a list without parentheses.
 - **Principle wording:** none changed.
 
+**Part 15, only the first how-many word can fail a phrase: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** the first how-many word of a phrase does two things the later ones do not.
+  - It can carry an assertion that is not written: `every` needs at least one; `any` has none by default.
+  - It wraps the filters that follow, but not an assertion at the end of the phrase. In `ensure every checked Checkbox is displayed`, `every` wraps `checked Checkbox`, and `is displayed` is then asked of each.
+- **A later one, inside what the first wraps, only filters:** where no Row has 3 Cells,
+  - `click any Row with at least 3 Cells` passes and clicks nothing
+  - `click every Row with at least 3 Cells` fails, by its `every`
+- **The same word, first:** `click at least 3 Rows` fails with two Rows.
+- **Each phrase has a first one of its own:** in `in every 3rd "Contact" Section, click at least 3 Checkboxes` either can fail (part 11).
+- **Open, with Dan:** `click any Checkbox in the "Contact" Section` where there is no such Section. By this part it passes, if `in …` is a filter like the others; whether a plain `in` is a filter or the place to look is not settled.
+- **Follow-up work:** code, with the one picker of part 9; tests. Whether it holds as built was not checked.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -308,6 +323,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line. Each time the blocks and the grammar's reading agree.
   - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
   - In the editor: `checked` picked for a Checkbox after its noun writes `that is checked`; picked as the check of an `ensure`, it writes `is checked`.
+- **The first how-many word** (part 15), on a page with two Rows of two Cells each:
+  - `click any Row with at least 3 Cells` passes and clicks nothing.
+  - `click every Row with at least 3 Cells` fails.
+  - `click at least 3 Rows` fails.
+  - `click any every 2nd Checkbox` with one Checkbox passes and clicks nothing.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
 | "Contact" Sections | Checkboxes in them | With `every` | With `any` (parked) |
