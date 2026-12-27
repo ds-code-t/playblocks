@@ -305,6 +305,18 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing.
 - **Principle wording:** none changed.
 
+**Part 18, `not` and lists: decided** (Dan, by voice, 2026-12-27)
+
+- **In front of a list in parentheses, `not` negates the whole list:**
+  - `ensure the Cell is not (displayed and checked)`: not both.
+  - `ensure the Cell is not (displayed or checked)`: neither.
+- **Inside the list, `not` negates only its own item:**
+  - `ensure the Cell (is displayed and is not checked)`: displayed, but not checked.
+- **It agrees with** what Dan held on 2026-12-09 (commit `fb3a688eb`): `not (containing "A" and "B")` is missing at least one of them. The line without parentheses held with it, `not containing "A" or "B"` (has none of them), is written `not containing ("A" or "B")`, since a list has parentheses (part 14). That follows from part 14; Dan was not asked about it by itself.
+- **As built:** all of the lines above read and mean this, but for `not (containing "A" and "B")`, with `not` in front of a whole filter: the grammar reads `not containing ("A" and "B")`, which means the same.
+- **Follow-up work:** none in the code for `not` itself; tests for the cases below.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -374,6 +386,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with a Cell that is enabled and that is displayed` clicks Rows 1 and 2.
   - `click every Row with (a Cell that is enabled and that is displayed)` clicks Row 2 only.
   - With one thing: of 4 Checkboxes where 2, 3 and 4 are checked and 3 is disabled, `click every Checkbox that is checked and that is enabled` clicks 2 and 4.
+- **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
+  - `ensure the Cell is not (displayed and checked)` passes.
+  - `ensure the Cell is not (displayed or checked)` fails.
+  - `ensure the Cell is not (hidden or checked)` passes.
+  - `ensure the Cell (is displayed and is not checked)` passes, and `ensure the Cell (is not displayed and is not checked)` fails.
+  - `ensure the Cell does not contain ("A" and "B")` passes, and `ensure the Cell does not contain ("A" or "B")` fails.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
