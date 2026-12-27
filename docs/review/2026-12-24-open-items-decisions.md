@@ -462,6 +462,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
   - `click every Row with a Cell (containing "A", and containing "B")` clicks Row 1 only.
+- **Filters with nothing between them** (part 17: each belongs to the nearest thing before it), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
+  - `click every Row with a Cell containing "A" containing "B" containing "C"` clicks Row 1 only: all three are said of the Cell.
+  - `click every Row with a Cell containing "A" with a Link containing "B"` clicks Row 3 only: "B" is said of the Link.
 - **A comma signals a list** (part 21), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "z", and Row 4 has a Cell "A" and a Cell with a Link "k":
   - `click every Row with (a Cell containing "A" and containing "B" and containing "C")` clicks Row 1 only, and so does `click every Row with a Cell (containing "A", containing "B", and containing "C")`.
   - `click every Row with (a Cell containing "A" or containing "B" or containing "C")` clicks Rows 1, 2 and 4, and so does `click every Row with a Cell (containing "A", containing "B", or containing "C")`.
