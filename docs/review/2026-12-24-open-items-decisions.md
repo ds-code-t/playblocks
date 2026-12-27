@@ -294,10 +294,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing.
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
   - `click the Row with a Cell that is enabled with a Link`: both are said of the Cell.
+- **`or` does the same as `and`** (Dan, by voice, 2026-12-27): it goes back up in the same way, and only its meaning differs, either one in place of both.
+  - `click every Section with a Button containing "A" or containing "B"`: a Button with "A", or "B" anywhere in the Section.
+  - `click every Section with (a Button containing "A" or containing "B")`: both are said of the Button.
 - **To keep both on the inner thing, parentheses go around it:** `click the Row with (a Cell that is enabled and that is displayed)`. More parentheses are fine with Dan, and the editor writes them (part 13).
 - **With one thing there is nothing to go up to,** so `click the Checkbox that is checked and that is enabled` keeps its meaning.
 - **It replaces** the point held on 2026-12-11 that `and that` stays on the inner thing, and the use of `that … and that …` to do without parentheses.
-- **As built:** `and that` stays on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`). The line with parentheses already reads as ruled.
+- **As built:** `and that` and `or that` stay on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`); in every other place `or` goes back up as `and` does. The two joiners side by side in what describes one thing are refused (`containing "A" and containing "B" or containing "C"`): parentheses say which belong together. The line with parentheses already reads as ruled.
 - **Open:**
   - How far `and` goes back with three things in a row.
   - `and` before a state alone, `the Row with a Cell that is enabled and displayed`: a list of two states under one `that is`, or back up to the Row. Part 14 leaves lists of states open.
@@ -410,6 +413,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`that` and the level** (part 17), on a page where Row 1 is displayed and has one Cell, enabled but hidden, and Row 2 is displayed and has one Cell, enabled and displayed:
   - `click every Row with a Cell that is enabled and that is displayed` clicks Rows 1 and 2.
   - `click every Row with (a Cell that is enabled and that is displayed)` clicks Row 2 only.
+  - With `or`, where Section 1 has the Button "A", Section 2 has the Button "z" and the Text "B", and Section 3 has neither: `click every Section with a Button containing "A" or containing "B"` clicks Sections 1 and 2, and `click every Section with (a Button containing "A" or containing "B")` clicks Section 1 only. `click every Section with a Button that contains "A" or that contains "B"` clicks Sections 1 and 2.
   - With one thing: of 4 Checkboxes where 2, 3 and 4 are checked and 3 is disabled, `click every Checkbox that is checked and that is enabled` clicks 2 and 4.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
   - `ensure the Cell is not (displayed and checked)` passes.
