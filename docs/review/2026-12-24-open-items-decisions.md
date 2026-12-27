@@ -116,7 +116,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, generated docs, tests and examples: which words ask whether a thing is there, stated once on their definitions.
 - **Principle wording:** none changed. "An empty set is a value (false), never an error by itself. The step that uses it decides" (Never guess) fits it.
 
-**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` and `some` (L50, L2764).
+**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10).
 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
@@ -156,5 +156,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Open:** how what has to be true is overridden.
 - **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
+
+**Part 10, three how-many words go: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** `some`, `more than` and `fewer than` go as how-many words, since each says what another already does. Written instead:
+  - for `some`: `at least 1 Checkbox`
+  - for `more than 3`: `at least 4 Checkboxes`
+  - for `fewer than 3`: `at most 2 Checkboxes`
+- **Read from it by the chat, for Dan to correct:** only the count of things goes. Comparing a value (`is more than 3`, `is less than 3`) stays.
+- **Open, with Dan:** the full list of how-many words, `a` as one of them, the forms each takes in the middle of a longer line (`all`, `exactly 3`), and whether a count in the middle only filters.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
+- **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
