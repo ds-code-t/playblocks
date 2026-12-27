@@ -224,7 +224,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - At the end, as an assertion, it is not: `ensure the Checkbox is checked`, `ensure the Cell contains "A"`
 - **Nesting blocks sets the grouping,** and the text must mean what the blocks show. The line is written as plain text and read back; where it means something else than the blocks show, parentheses are written (part 17). A list always has them (part 14). The grammar tells whether it is, never the editor.
 - **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
-  - Written as a list, since both are values of one check (part 14): `click the Row with a Cell that contains ("A" and "B")`
+  - Written as a list, since both are values of one check (part 14): `click the Row with a Cell that contains ("A", and "B")`
   - Where the checks differ, parentheses go around the Cell and all that belongs to it: `click the Row with (a Cell that contains "A" and that is enabled)`
   - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row. `… that contains "A" and that contains "B"` is wrong here for the same reason (part 17).
 - **It agrees, but for `and that`** (part 17), **with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
@@ -239,18 +239,18 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 14, a list is written in parentheses: decided** (Dan, by voice, 2026-12-27)
 
-- **Ruling:** a list has parentheses of its own, in general and not only inside a filter. Saying it outright comes before working around an ambiguity. The editor writes them.
-  - Values: `click the Row with a Cell that contains ("A" and "B")`
-  - With a thing in it: `click the Row containing ("A" and the Checkbox)`
+- **Ruling:** a list has parentheses of its own, in general and not only inside a filter. Saying it outright comes before working around an ambiguity. The editor writes them. Each item but the last has a comma after it (part 21).
+  - Values: `click the Row with a Cell that contains ("A", and "B")`
+  - With a thing in it: `click the Row containing ("A", and the Checkbox)`
 - **A list can be a whole selection by itself,** as what a step acts on.
 - **The long way stays too** (Dan, by voice, 2026-12-27): the comparing word may be written again for each value, also where a list would be shorter. These two mean the same, and both are allowed:
-  - `click every Row with a Cell containing ("A" and "B")`
+  - `click every Row with a Cell containing ("A", and "B")`
   - `click every Row with (a Cell containing "A" and containing "B")`
   - Dan's reason: any word can be a template reference, so whoever writes the line cannot know whether it comes out as `containing` twice, or as `containing` and `starting with`, which no list can say.
 - **Open, with Dan:**
   - A list at the end of a check, `ensure the Cell contains "A" and "B"`. It reads without parentheses as built, and Dan's "in general" may ask for them there too.
   - Whether the same goes for what is joined beside values and things: states (`is checked or disabled`), whole checks, and actions.
-- **A how-many word in front of a list: parked by Dan** (2026-12-27), until the basics are locked down: `ensure at least 3 (Buttons or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
+- **A how-many word in front of a list: parked by Dan** (2026-12-27), until the basics are locked down: `ensure at least 3 (Buttons, or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
 - **As built:** inside a filter a list of values reads only with parentheses. In front of a list, `every` and `any` are refused (`click every (Button and Checkbox)`).
 - **Follow-up work:** code: the grammar as ruled, once the open points are settled. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the examples, guide and tests that write a list without parentheses.
 - **Principle wording:** none changed.
@@ -277,7 +277,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Reads: `click any Row with at least 3 Cells`, `ensure the Row has at least 3 Cells`
   - To be refused: `click any Row that has at least 3 Cells`, which reads as built; `click any Row has at least 3 Cells`, which is refused as built, but the message offers the line with `that has`.
   - A state has no form of its own after the noun, so `the Checkbox that is checked` stays (part 5).
-- **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A" and "B")`.
+- **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A", and "B")`.
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
@@ -311,12 +311,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 18, `not` and lists: decided** (Dan, by voice, 2026-12-27)
 
 - **In front of a list in parentheses, `not` negates the whole list:**
-  - `ensure the Cell is not (displayed and checked)`: not both.
-  - `ensure the Cell is not (displayed or checked)`: neither.
+  - `ensure the Cell is not (displayed, and checked)`: not both.
+  - `ensure the Cell is not (displayed, or checked)`: neither.
 - **Inside the list, `not` negates only its own item:**
-  - `ensure the Cell (is displayed and is not checked)`: displayed, but not checked.
-- **It agrees with** what Dan held on 2026-12-09 (commit `fb3a688eb`): `not (containing "A" and "B")` is missing at least one of them. The line without parentheses held with it, `not containing "A" or "B"` (has none of them), is written `not containing ("A" or "B")`, since a list has parentheses (part 14). That follows from part 14; Dan was not asked about it by itself.
-- **As built:** all of the lines above read and mean this, but for `not (containing "A" and "B")`, with `not` in front of a whole filter: the grammar reads `not containing ("A" and "B")`, which means the same.
+  - `ensure the Cell (is displayed, and is not checked)`: displayed, but not checked.
+- **It agrees with** what Dan held on 2026-12-09 (commit `fb3a688eb`): `not (containing "A" and "B")` is missing at least one of them. The line without parentheses held with it, `not containing "A" or "B"` (has none of them), is written `not containing ("A", or "B")`, since a list has parentheses (part 14). That follows from part 14; Dan was not asked about it by itself.
+- **As built:** all of the lines above mean this, and read without the comma of part 21, but for `not (containing "A" and "B")`, with `not` in front of a whole filter: the grammar reads `not containing ("A", and "B")`, which means the same.
 - **Follow-up work:** none in the code for `not` itself; tests for the cases below.
 - **Principle wording:** none changed.
 
@@ -324,8 +324,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 - **A duplicate is a second word for the same piece in the same place,** and goes. It is a difference of looks only: `click the Row that has a Cell` beside `click the Row with a Cell`.
 - **Different ways of building a step are not duplicates,** and stay even when they mean the same. A step is built like a formula, and there is more than one way to write one; what is put into it can make the two differ.
-  - A list of values, or a list of checks: `ensure the Cell contains ("A" and "B")` and `ensure the Cell (contains "A" and contains "B")`. With another word in the second, `(contains "A" and starts with "B")`, the first cannot say it.
-  - `not` in front of a list, or on each item: `ensure the Cell is not (displayed and checked)` and `ensure the Cell (is not displayed or is not checked)`. These two always agree, and both stay.
+  - A list of values, or a list of checks: `ensure the Cell contains ("A", and "B")` and `ensure the Cell (contains "A", and contains "B")`. With another word in the second, `(contains "A", and starts with "B")`, the first cannot say it.
+  - `not` in front of a list, or on each item: `ensure the Cell is not (displayed, and checked)` and `ensure the Cell (is not displayed, or is not checked)`. These two always agree, and both stay.
 - **It changes** the test of part 16, which now follows this.
 - **Principle wording: a new text is approved** (Dan, by voice, 2026-12-27). `docs/principles.md` says now: "There is one way to write each thing. A form is the same word in another position; a second word in the same position is a duplicate and goes." Approved in its place: "There is one word for each piece of the grammar. A form is the same word in another position; a second word for the same piece in the same position is a duplicate and goes. Different ways of building a step are not duplicates, even when they mean the same, because each piece can be swapped for another."
 - **Follow-up work:** the new text in `docs/principles.md`, under "The grammar", not yet put in; `AGENTS.md` does not state the rule. Then the places that lean on the old wording are read again: parts 10 and 16 here, `docs/review/2026-12-21-calls-grammar.md` (12), `docs/review/2026-12-21-calls-runner.md` (15), `docs/review/2026-12-24-open-items-triage.md`, and `docs/open-items.md` (`no {{b}}`).
@@ -333,16 +333,30 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 20, what stands before the parentheses carries forward: decided** (Dan, by voice, 2026-12-27)
 
 - **Ruling:** what stands in front of a list in parentheses carries forward to every item, and each item must be legal right after it. Lists can stand in lists. It is one rule, for checks and for filters, after a thing and after `not`.
-  - A check: `ensure the Cell (is displayed and contains ("A" or "B"))` says both of the Cell.
-  - After `is`: `ensure the Cell is (displayed and checked)`
-  - A filter after a noun: `click every Row (containing "A" and starting with "C")`
-  - After `not`: `click every Row not (containing ("A" and "B") and starting with "C")`. `not` in front is about the whole list (part 18).
-  - Refused, since `is contains` is not legal: `ensure the Cell is (displayed and contains "A")`
-- **What carries forward is the thing itself,** not its words written again before each item. So `ensure every Cell (contains "A" or contains "B")` asks each Cell by itself, and each may have either.
-- **States keep `that is` after a noun,** in a list as outside it: `click every Row (that is checked and with a Link)` is legal, `click every Row (checked and with a Link)` is refused.
-- **As built:** the first two read and run. The two filter lists are refused at the `(`. Tried in a copy of the grammar, they read with no conflict, as does a list after a noun beside `ensure the Cell (is displayed and is enabled)`, where the word after the `(` tells a filter from a check. `and` and `or` are read by the word after them in the same way.
-- **Open, with Dan:** commas in a list. A how-many word in front of a list stays parked (part 14).
+  - A check: `ensure the Cell (is displayed, and contains ("A", or "B"))` says both of the Cell.
+  - After `is`: `ensure the Cell is (displayed, and checked)`
+  - A filter after a noun: `click every Row (containing "A", and starting with "C")`
+  - After `not`: `click every Row not (containing ("A", and "B"), and starting with "C")`. `not` in front is about the whole list (part 18).
+  - Refused, since `is contains` is not legal: `ensure the Cell is (displayed, and contains "A")`
+- **What carries forward is the thing itself,** not its words written again before each item. So `ensure every Cell (contains "A", or contains "B")` asks each Cell by itself, and each may have either.
+- **States keep `that is` after a noun,** in a list as outside it: `click every Row (that is checked, and with a Link)` is legal, `click every Row (checked, and with a Link)` is refused.
+- **As built:** the first two read and run, without the comma of part 21. The two filter lists are refused at the `(`. Tried in a copy of the grammar, they read with no conflict, as does a list after a noun beside `ensure the Cell (is displayed, and is enabled)`, where the word after the `(` tells a filter from a check. `and` and `or` are read by the word after them in the same way.
+- **Commas in a list:** part 21. A how-many word in front of a list stays parked (part 14).
 - **Follow-up work:** code: the filter lists in the grammar, and what they mean when a step runs; then the editor, generated docs, examples and tests.
+- **Principle wording:** none changed.
+
+**Part 21, a comma in every list: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** in a list in parentheses a comma follows every item but the last, and `and` or `or` stands before the last one. Two items have it as well. The comma says "the next item of this list".
+  - Two values: `ensure the Cell contains ("A", and "B")`
+  - Three values: `ensure the Cell contains ("A", "B", and "C")`
+  - Checks: `ensure the Cell (is displayed, and is enabled)`
+  - Filters: `click every Row (with a Cell containing "A", starting with "B", and with a Link)`. All three are said of the Row: the comma ends the item, so "B" is not said of the Cell.
+- **Parentheses around one described thing are no list,** and take no comma: `click the Row with (a Cell containing "A" and containing "B")`.
+- **A comma after the `)`** starts the next phrase, as before: `if the Cell (is displayed, and is enabled), click the "Go" Button`.
+- **As built:** a comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
+- **Open:** a list with no parentheses at the end of a check, `ensure the Cell contains "A" and "B"` (part 14).
+- **Follow-up work:** code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -398,9 +412,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Nested blocks** (part 13), on a page where Row 1 has the Cells "A" and "B", and Row 2 has one Cell "A B":
   - `click every Row with (a Cell that contains "A" and that contains "B")` clicks Row 2 only.
   - `click every Row with a Cell that contains "A" and that contains "B"` clicks Rows 1 and 2: `and` goes back up to the Row (part 17).
-  - `click every Row with a Cell that contains ("A" and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
-  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 2 only, the same as `click every Row with a Cell containing ("A" and "B")`.
-  - `click every Row with a Cell that contains ("A" or "B")` clicks both.
+  - `click every Row with a Cell that contains ("A", and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
+  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 2 only, the same as `click every Row with a Cell containing ("A", and "B")`.
+  - `click every Row with a Cell that contains ("A", or "B")` clicks both.
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line, with its parentheses. Each time the blocks and the grammar's reading agree.
   - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
@@ -416,18 +430,24 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - With `or`, where Section 1 has the Button "A", Section 2 has the Button "z" and the Text "B", and Section 3 has neither: `click every Section with a Button containing "A" or containing "B"` clicks Sections 1 and 2, and `click every Section with (a Button containing "A" or containing "B")` clicks Section 1 only. `click every Section with a Button that contains "A" or that contains "B"` clicks Sections 1 and 2.
   - With one thing: of 4 Checkboxes where 2, 3 and 4 are checked and 3 is disabled, `click every Checkbox that is checked and that is enabled` clicks 2 and 4.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
-  - `ensure the Cell is not (displayed and checked)` passes.
-  - `ensure the Cell is not (displayed or checked)` fails.
-  - `ensure the Cell is not (hidden or checked)` passes.
-  - `ensure the Cell (is displayed and is not checked)` passes, and `ensure the Cell (is not displayed and is not checked)` fails.
-  - `ensure the Cell does not contain ("A" and "B")` passes, and `ensure the Cell does not contain ("A" or "B")` fails.
+  - `ensure the Cell is not (displayed, and checked)` passes.
+  - `ensure the Cell is not (displayed, or checked)` fails.
+  - `ensure the Cell is not (hidden, or checked)` passes.
+  - `ensure the Cell (is displayed, and is not checked)` passes, and `ensure the Cell (is not displayed, and is not checked)` fails.
+  - `ensure the Cell does not contain ("A", and "B")` passes, and `ensure the Cell does not contain ("A", or "B")` fails.
 - **What carries forward** (part 20), on a page where Row 1 says "A B", Row 2 says "C A" and Row 3 says "C A B", each in one Cell:
-  - `click every Row (containing "A" and starting with "C")` clicks Rows 2 and 3.
-  - `click every Row not (containing ("A" and "B"))` clicks Row 2 only.
-  - `click every Row not (containing ("A" and "B") and starting with "C")` clicks Rows 1 and 2.
-  - `ensure the 1st Row (is displayed and contains ("A" or "Z"))` passes.
-  - `ensure every Row (starts with "A" or starts with "C")` passes: each Row is asked by itself.
-  - `ensure the 1st Row is (displayed and contains "A")` and `click every Row (displayed and containing "A")` are refused.
+  - `click every Row (containing "A", and starting with "C")` clicks Rows 2 and 3.
+  - `click every Row not (containing ("A", and "B"))` clicks Row 2 only.
+  - `click every Row not (containing ("A", and "B"), and starting with "C")` clicks Rows 1 and 2.
+  - `ensure the 1st Row (is displayed, and contains ("A", or "Z"))` passes.
+  - `ensure every Row (starts with "A", or starts with "C")` passes: each Row is asked by itself.
+  - `ensure the 1st Row is (displayed, and contains "A")` and `click every Row (displayed, and containing "A")` are refused.
+- **A comma in every list** (part 21), on a page with two Rows of one Cell each: the Cell of Row 1 says "A B", the Cell of Row 2 says "A", and all is displayed and enabled:
+  - `ensure the 1st Cell contains ("A", and "B")` passes, and `ensure the 2nd Cell contains ("A", and "B")` fails.
+  - `ensure the 1st Cell contains ("A", "B", and "C")` fails.
+  - `if the 1st Cell (is displayed, and is enabled), click the 1st Row` clicks Row 1.
+  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
+  - `ensure the 1st Cell contains ("A" and "B")` is refused, and the message offers the line with the comma.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
