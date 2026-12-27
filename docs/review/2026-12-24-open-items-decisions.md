@@ -278,7 +278,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - To be refused: `click any Row that has at least 3 Cells`, which reads as built; `click any Row has at least 3 Cells`, which is refused as built, but the message offers the line with `that has`.
   - A state has no form of its own after the noun, so `the Checkbox that is checked` stays (part 5).
 - **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A" and "B")`.
-- **The test for the whole review** follows from Dan's reason there: two wordings count as unnecessary only where they still cannot differ once a word in them comes from a reference.
+- **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
   - `the Checkbox in the "Contact" Section` and `the Checkbox that is in the "Contact" Section`. Not a pair if the two come to mean different things, which is open.
@@ -316,6 +316,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:** all of the lines above read and mean this, but for `not (containing "A" and "B")`, with `not` in front of a whole filter: the grammar reads `not containing ("A" and "B")`, which means the same.
 - **Follow-up work:** none in the code for `not` itself; tests for the cases below.
 - **Principle wording:** none changed.
+
+**Part 19, what "no duplication" means: decided** (Dan, by voice, 2026-12-27)
+
+- **A duplicate is a second word for the same piece in the same place,** and goes. It is a difference of looks only: `click the Row that has a Cell` beside `click the Row with a Cell`.
+- **Different ways of building a step are not duplicates,** and stay even when they mean the same. A step is built like a formula, and there is more than one way to write one; what is put into it can make the two differ.
+  - A list of values, or a list of checks: `ensure the Cell contains ("A" and "B")` and `ensure the Cell (contains "A" and contains "B")`. With another word in the second, `(contains "A" and starts with "B")`, the first cannot say it.
+  - `not` in front of a list, or on each item: `ensure the Cell is not (displayed and checked)` and `ensure the Cell (is not displayed or is not checked)`. These two always agree, and both stay.
+- **It changes** the test of part 16, which now follows this.
+- **Principle wording: Dan wants it changed; the new text is proposed, not approved.** `docs/principles.md` says now: "There is one way to write each thing. A form is the same word in another position; a second word in the same position is a duplicate and goes." Proposed by the chat: "There is one word for each piece of the grammar. A form is the same word in another position; a second word for the same piece in the same position is a duplicate and goes. Different ways of building a step are not duplicates, even when they mean the same, because each piece can be swapped for another."
+- **Follow-up work:** the new text in `docs/principles.md`, under "The grammar", once Dan approves it; `AGENTS.md` does not state the rule. Then the places that lean on the old wording are read again: parts 10 and 16 here, `docs/review/2026-12-21-calls-grammar.md` (12), `docs/review/2026-12-21-calls-runner.md` (15), `docs/review/2026-12-24-open-items-triage.md`, and `docs/open-items.md` (`no {{b}}`).
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
