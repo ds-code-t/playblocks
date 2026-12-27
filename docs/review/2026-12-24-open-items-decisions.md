@@ -243,6 +243,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Values: `click the Row with a Cell that contains ("A" and "B")`
   - With a thing in it: `click the Row containing ("A" and the Checkbox)`
 - **A list can be a whole selection by itself,** as what a step acts on.
+- **The long way stays too** (Dan, by voice, 2026-12-27): the comparing word may be written again for each value, also where a list would be shorter. These two mean the same, and both are allowed:
+  - `click every Row with a Cell containing ("A" and "B")`
+  - `click every Row with (a Cell containing "A" and containing "B")`
+  - Dan's reason: any word can be a template reference, so whoever writes the line cannot know whether it comes out as `containing` twice, or as `containing` and `starting with`, which no list can say.
 - **Open, with Dan:**
   - A list at the end of a check, `ensure the Cell contains "A" and "B"`. It reads without parentheses as built, and Dan's "in general" may ask for them there too.
   - Whether the same goes for what is joined beside values and things: states (`is checked or disabled`), whole checks, and actions.
@@ -273,6 +277,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Reads: `click any Row with at least 3 Cells`, `ensure the Row has at least 3 Cells`
   - To be refused: `click any Row that has at least 3 Cells`, which reads as built; `click any Row has at least 3 Cells`, which is refused as built, but the message offers the line with `that has`.
   - A state has no form of its own after the noun, so `the Checkbox that is checked` stays (part 5).
+- **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A" and "B")`.
+- **The test for the whole review** follows from Dan's reason there: two wordings count as unnecessary only where they still cannot differ once a word in them comes from a reference.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
   - `the Checkbox in the "Contact" Section` and `the Checkbox that is in the "Contact" Section`. Not a pair if the two come to mean different things, which is open.
@@ -353,6 +359,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with (a Cell that contains "A" and that contains "B")` clicks Row 2 only.
   - `click every Row with a Cell that contains "A" and that contains "B"` clicks Rows 1 and 2: `and` goes back up to the Row (part 17).
   - `click every Row with a Cell that contains ("A" and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
+  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 2 only, the same as `click every Row with a Cell containing ("A" and "B")`.
   - `click every Row with a Cell that contains ("A" or "B")` clicks both.
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line, with its parentheses. Each time the blocks and the grammar's reading agree.
