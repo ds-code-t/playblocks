@@ -358,8 +358,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with (a Cell containing "A" and containing "B")`: both in the same Cell. The parentheses hold one thing, a Cell.
   - `click every Row with a Cell (containing "A", and containing "B")`: both in the same Cell. The parentheses hold a list of two items, so it has the comma.
   - The last two mean the same and are two ways of building it, so neither is a duplicate (part 19), and the list is not forced. The words inside the second are legal by themselves, `click every Cell containing "A" and containing "B"`, so refusing them in parentheses would be an exception.
+- **A comma inside parentheses always signals a list, and parentheses without one hold no list** (Dan, by voice, 2026-12-27). The comma has one meaning there, "next item", and is never written only to separate. So a described thing takes none, however many filters it has, with `and` or with `or`:
+  - `click every Row with (a Cell containing "A" and containing "B" and containing "C")`: all three in the same Cell.
+  - `click every Row with (a Cell containing "A" or containing "B" or containing "C")`: at least one of them in the Cell.
+  - A list, since the comma ends the Cell: `click every Row with (a Cell containing "A", and a Link)`. The Row has a Cell with "A", and a Link.
+  - Refused, since `with containing "B"` is not legal: `click every Row with (a Cell containing "A", and containing "B")`
+  - A long run reads better as a list after the Cell: `click every Row with a Cell (containing "A", containing "B", or containing "C")`
 - **A comma after the `)`** starts the next phrase, as before: `if the Cell (is displayed, and is enabled), click the "Go" Button`.
-- **As built:** the first two of the three read and run as said; the third is refused at the `(`. A comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
+- **As built:** the first two of the three read and run as said; the third is refused at the `(`. The described Cell with three filters reads and runs as said, with `and` and with `or`. Two things without a comma, `with (a Cell containing "A" and a Link)`, read as a list today. A comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
 - **Open:** a list with no parentheses at the end of a check, `ensure the Cell contains "A" and "B"` (part 14).
 - **Follow-up work:** code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
@@ -456,6 +462,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
   - `click every Row with a Cell (containing "A", and containing "B")` clicks Row 1 only.
+- **A comma signals a list** (part 21), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "z", and Row 4 has a Cell "A" and a Cell with a Link "k":
+  - `click every Row with (a Cell containing "A" and containing "B" and containing "C")` clicks Row 1 only, and so does `click every Row with a Cell (containing "A", containing "B", and containing "C")`.
+  - `click every Row with (a Cell containing "A" or containing "B" or containing "C")` clicks Rows 1, 2 and 4, and so does `click every Row with a Cell (containing "A", containing "B", or containing "C")`.
+  - `click every Row with (a Cell containing "A", and a Link)` clicks Row 4 only.
+  - `click every Row with (a Cell containing "A", and containing "B")` is refused, and so is `click every Row with (a Cell containing "A" and a Link)`, a list without its comma.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
