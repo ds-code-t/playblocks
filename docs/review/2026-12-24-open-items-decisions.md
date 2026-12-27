@@ -197,6 +197,24 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: a context uses the one picker of part 9; tests.
 - **Principle wording:** none changed.
 
+**Part 12, the grammar is the one source and the editor has no rules of its own: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling, a hard rule:** the grammar comes first and is the single source. The editor offers and builds exactly what the grammar's templates allow. Wording, order and suggestions are never decided in the editor.
+- **Order of work:** the grammar is agreed first. After that comes a deep investigation of the whole editor, and a correction wherever it does not reflect the grammar.
+- **Major violation, as built** (`src/workbench/site/sentence.js`, lines at `db03d781c`). The words mostly come from the grammar; these do not:
+  - Order (1864): `the`, place, name and type are joined in a fixed order, with no slot for a state. The menus could not build `the checked 4th Checkbox` even once the grammar reads it (part 5).
+  - What is offered (1867-1870, 2006): the editor's own list of a place, a name and a type. Right-clicking a `Checkbox` offers neither `checked Checkbox` nor `Checkbox that is checked`, though the grammar reads both.
+  - How-many words: `the only 3 Checkboxes` is drawn as one lump in the type field, with no piece for `only 3`.
+  - Places (228): `1st` to `5th` are typed in; the other place words come from the grammar.
+  - `is` (211-213): put in front of each state by the editor, as in `is checked`.
+  - `whose` (1873): the editor writes `whose label is "…"`; only the names of the members come from the grammar.
+  - `then` and `:` (2497-2498): added by the editor's own test for a line that starts with `if`, `in` or `else`.
+  - Lines to start from (2161-2164, 2664-2670): typed in, such as `click the "Save" Button`. The least serious, being examples.
+- **Not fully looked at, for the investigation to cover:** the menu code of `sentence.js` was read and the rest of it only searched by pattern; so were `app.js`, `blocks.js`, `flowblocks.js`, `pills.js` and `defeditor.js`. The recorder, which writes steps too, was not checked. There may be more.
+- **Open, with Dan:** part 3 has the editor not suggest unusual forms (`the 3rd 2 Checkboxes`), and a template says only what fits. How the grammar would say "reads, but is not suggested" is not settled.
+- **Follow-up work:** later, once the grammar is agreed: the investigation, then the corrections, with tests. No code changes now.
+- **Principle wording:** none changed. `AGENTS.md` 24 and 25 already say that the menus and editors read the one model. A line that names order and suggestions as well may be worth adding; Dan has not been asked.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
