@@ -185,14 +185,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The phrase after it holds in each of them:** `in every 3rd "Contact" Section, click at least 3 Checkboxes`
   - The first phrase fails where there is no 3rd "Contact" Section.
   - The second fails where even one of the Sections found has fewer than 3 Checkboxes.
+- **In each one in turn, nothing counted ahead** (Dan agrees, 2026-12-27): the first phrase makes its set, then the next phrase is done in each of that set, one after the other. So the 3rd Section may already be clicked when the 6th fails.
+  - **Why:** it follows from the first phrase making the set and the second acting on it; and a click in one Section can change what is in the next, so a count taken before would not hold.
 - **With `any`: parked by Dan** (2026-12-27), to come back to soon, once the forms of the how-many words are settled. Not binding until then. What Dan had said yes to: `in any 3rd "Contact" Section, click at least 3 Checkboxes`
   - Where there is no 3rd Section, the first phrase accepts that: the step passes and clicks nothing.
   - Each Section it does find still needs its own 3, or the step fails.
-- **Open, with Dan:** whether all the Sections are counted before anything is clicked (as built, the Sections before the short one are already clicked); one phrase with no comma, and whether it counts over all the Sections together.
+- **Open, with Dan:** one phrase with no comma, and whether it counts over all the Sections together.
 - **Follow-up work:** code: a context uses the one picker of part 9; tests.
 - **Principle wording:** none changed.
 
-**Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked.
+**Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
 |---|---|---|
@@ -247,7 +249,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 |---|---|---|---|
 | 6 | 4 in each | clicks all 4 in the 3rd and all 4 in the 6th | the same |
 | 6 | 4 in each, but 1 in the 1st | the same: the 1st is not one of those found | the same |
-| 6 | 4 in each, but 2 in the 6th | fails; whether the 3rd is clicked first is open | the same |
+| 6 | 4 in each, but 2 in the 6th | clicks all 4 in the 3rd, then fails at the 6th and clicks nothing in it | the same |
 | 2 | 4 in each | fails at the first phrase, clicks nothing | passes, clicks nothing |
 
 - **Not in it yet:** one phrase with no comma, and checks and conditions (part 7).
