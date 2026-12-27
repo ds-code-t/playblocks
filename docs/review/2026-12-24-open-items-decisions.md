@@ -225,7 +225,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
   - Right: `click the Row with a Cell that contains "A" and that contains "B"`. Both are said of the Cell, with no parentheses.
   - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row.
-- **It agrees with** what Dan held on 2026-12-11 (`docs/design.md` at `8bdc2fc38` and `4d2f66027`, since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
+- **It agrees with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
 - **Second major violation, as built** (`src/workbench/site/sentence.js`, lines at `ccff8bccf`):
   - The texts of the blocks are joined end to end (147-173), and no parentheses or `that` are ever added. The example above, made in the editor, gives the wrong line. It gives no warning, and the blocks go on showing "B" on the Cell.
   - The line is sent to the grammar only to ask whether it reads (1695-1723), not whether it means what the blocks show.
