@@ -101,9 +101,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Dragging a piece into its place works as well.
   - Both edit the same thing and are always in step: the menu shows as ticked what is there, whichever way it came.
   - The grammar comes first: the stored text is the state, and the editor shows what it says.
+- **A state before the noun and after `that is` both stay** (Dan, by voice, 2026-12-27): `the checked Checkbox` and `the Checkbox that is checked` are one word in two positions and mean the same, so neither is a duplicate or an exception.
+  - No form is marked as preferred. The editor offers what fits each place: `checked` before the noun, `that is …` after it.
+  - Why: `that` turns any check into a filter, so refusing a single state after it would be the exception. `that is checked or disabled` and `that is not checked` have no form before the noun.
 - **Not covered yet:** what stands after the noun (`the 4th Checkbox that is checked`, `the 4th Checkbox in the "A" Section`). As built, all of it narrows before the place word picks.
 - **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor: each word in front of the noun a piece of its own (a state shares the type's menu as built), the right-click menu on each, generated docs, tests and examples.
-- **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25.
+- **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25; the two places of a state follow "A form is the same word in another position" (`docs/principles.md`).
 
 **Part 6, what a missing thing means: decided** (Dan, 2026-12-25)
 
@@ -243,6 +246,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click the 2nd through 4th to last Checkboxes` | 8 | clicks 7, 6, 5 |
 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails.
+- **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
 | "Contact" Sections | Checkboxes in them | With `every` | With `any` (parked) |
