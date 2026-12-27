@@ -102,10 +102,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Both edit the same thing and are always in step: the menu shows as ticked what is there, whichever way it came.
   - The grammar comes first: the stored text is the state, and the editor shows what it says.
 - **A state before the noun and after `that is` both stay** (Dan, by voice, 2026-12-27): `the checked Checkbox` and `the Checkbox that is checked` are one word in two positions and mean the same, so neither is a duplicate or an exception.
-  - No form is marked as preferred. The editor offers what fits each place: `checked` before the noun, `that is …` after it.
+  - No form is marked as preferred. Before the noun it reads `checked`, after it `that is checked`. The person picks the state and where it goes; the editor writes `that is` (part 13).
   - Why: `that` turns any check into a filter, so refusing a single state after it would be the exception. `that is checked or disabled` and `that is not checked` have no form before the noun.
 - **A state after `that`, with a place word** (Dan, 2026-12-27): `the 4th Checkbox that is checked` is the 4th of the checked ones, the same as `the 4th checked Checkbox`. So it is as built. The 4th only if it is checked is `the checked 4th Checkbox`.
-- **Not covered yet:** whether everything else after the noun narrows before the place word picks (`the 4th Button that contains "Save"`, `the 4th Checkbox in the "A" Section`), as it does as built; which noun `that` belongs to; and parentheses.
+- **Not covered yet:** whether everything else after the noun narrows before the place word picks (`the 4th Button that contains "Save"`, `the 4th Checkbox in the "A" Section`), as it does as built; and which noun `that` belongs to where nobody nested blocks (a typed line).
 - **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor: each word in front of the noun a piece of its own (a state shares the type's menu as built), the right-click menu on each, generated docs, tests and examples.
 - **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25; the two places of a state follow "A form is the same word in another position" (`docs/principles.md`).
 
@@ -216,6 +216,25 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** later, once the grammar is agreed: the investigation, then the corrections, with tests. No code changes now.
 - **Principle wording:** none changed. `AGENTS.md` 24 and 25 already say that the menus and editors read the one model. A line that names order and suggestions as well may be worth adding; Dan has not been asked.
 
+**Part 13, `that` and parentheses are written by the editor, from the grammar: decided** (Dan, by voice, 2026-12-27)
+
+- **`that` is never picked by a person.** They pick the check, and the grammar gives its form for the place it is put in, in the same way that `contains` becomes `containing`.
+  - In a filter, `that` is written: `click the Checkbox that is checked`, `click the Cell that contains "A"`
+  - At the end, as an assertion, it is not: `ensure the Checkbox is checked`, `ensure the Cell contains "A"`
+- **Nesting blocks sets the grouping,** and the text must mean what the blocks show. Parentheses are written only where the text would otherwise be ambiguous, and `that … and that …` cannot settle it. The grammar tells whether it is, never the editor.
+- **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
+  - Right: `click the Row with a Cell that contains "A" and that contains "B"`. Both are said of the Cell, with no parentheses.
+  - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row.
+- **It agrees with** what Dan held on 2026-12-11 (`docs/design.md` at `8bdc2fc38` and `4d2f66027`, since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
+- **Second major violation, as built** (`src/workbench/site/sentence.js`, lines at `ccff8bccf`):
+  - The texts of the blocks are joined end to end (147-173), and no parentheses or `that` are ever added. The example above, made in the editor, gives the wrong line. It gives no warning, and the blocks go on showing "B" on the Cell.
+  - The line is sent to the grammar only to ask whether it reads (1695-1723), not whether it means what the blocks show.
+  - Read in the code, not clicked: what is added to a thing goes at the end of its text (1872). `containing …` added to the Button of `the Button in the "Main" Section` gives `the Button in the "Main" Section containing the "…" Text`, where it is said of the Section.
+- **What is there to build on:** the grammar's own writer (`src/backbone/write.ts` 742) writes a reading as text, reads it back and refuses a line that means something else. It does not then try `that` or parentheses, and the editor does not use it.
+- **Open:** which form a single filter takes after the noun, `the Cell containing "A"` or `the Cell that contains "A"`. Both read and mean the same, and the editor may not choose by itself.
+- **Follow-up work:** with the editor work of part 12, later: code, tests and generated docs.
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -266,6 +285,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails. `click the 4th Checkbox that is checked` clicks 6, as the first does.
 - **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
+- **Nested blocks** (part 13), on a page where Row 1 has the Cells "A" and "B", and Row 2 has one Cell "A B":
+  - `click every Row with a Cell that contains "A" and that contains "B"` clicks Row 2 only.
+  - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
+  - In the editor: a Cell block with both, put inside `every Row with …`, writes the first line, and the blocks and the grammar's reading agree.
+  - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
+  - In the editor: `checked` picked for a Checkbox after its noun writes `that is checked`; picked as the check of an `ensure`, it writes `is checked`.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
 | "Contact" Sections | Checkboxes in them | With `every` | With `any` (parked) |
