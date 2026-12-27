@@ -104,7 +104,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A state before the noun and after `that is` both stay** (Dan, by voice, 2026-12-27): `the checked Checkbox` and `the Checkbox that is checked` are one word in two positions and mean the same, so neither is a duplicate or an exception.
   - No form is marked as preferred. The editor offers what fits each place: `checked` before the noun, `that is …` after it.
   - Why: `that` turns any check into a filter, so refusing a single state after it would be the exception. `that is checked or disabled` and `that is not checked` have no form before the noun.
-- **Not covered yet:** what stands after the noun (`the 4th Checkbox that is checked`, `the 4th Checkbox in the "A" Section`). As built, all of it narrows before the place word picks.
+- **A state after `that`, with a place word** (Dan, 2026-12-27): `the 4th Checkbox that is checked` is the 4th of the checked ones, the same as `the 4th checked Checkbox`. So it is as built. The 4th only if it is checked is `the checked 4th Checkbox`.
+- **Not covered yet:** whether everything else after the noun narrows before the place word picks (`the 4th Button that contains "Save"`, `the 4th Checkbox in the "A" Section`), as it does as built; which noun `that` belongs to; and parentheses.
 - **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor: each word in front of the noun a piece of its own (a state shares the type's menu as built), the right-click menu on each, generated docs, tests and examples.
 - **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25; the two places of a state follow "A form is the same word in another position" (`docs/principles.md`).
 
@@ -263,7 +264,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click at least 3 every 3rd to last Checkboxes` | 9 | clicks 7, 4, 1 |
 | `click the 2nd through 4th to last Checkboxes` | 8 | clicks 7, 6, 5 |
 
-- **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails.
+- **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails. `click the 4th Checkbox that is checked` clicks 6, as the first does.
 - **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
