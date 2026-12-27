@@ -241,11 +241,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Ruling:** a list has parentheses of its own, in general and not only inside a filter. Saying it outright comes before working around an ambiguity. The editor writes them.
   - Values: `click the Row with a Cell that contains ("A" and "B")`
   - With a thing in it: `click the Row containing ("A" and the Checkbox)`
-- **A list can be a whole selection by itself,** as what a step acts on, and can have `every`, `any` and the other how-many words in front of it.
+- **A list can be a whole selection by itself,** as what a step acts on.
 - **Open, with Dan:**
   - A list at the end of a check, `ensure the Cell contains "A" and "B"`. It reads without parentheses as built, and Dan's "in general" may ask for them there too.
-  - What a how-many word in front of a list counts: the whole list as one group, or each kind in it.
   - Whether the same goes for what is joined beside values and things: states (`is checked or disabled`), whole checks, and actions.
+- **A how-many word in front of a list: parked by Dan** (2026-12-27), until the basics are locked down: `ensure at least 3 (Buttons or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
 - **As built:** inside a filter a list of values reads only with parentheses. In front of a list, `every` and `any` are refused (`click every (Button and Checkbox)`).
 - **Follow-up work:** code: the grammar as ruled, once the open points are settled. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the examples, guide and tests that write a list without parentheses.
 - **Principle wording:** none changed.
