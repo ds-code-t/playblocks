@@ -327,6 +327,21 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Principle wording: a new text is approved** (Dan, by voice, 2026-12-27). `docs/principles.md` says now: "There is one way to write each thing. A form is the same word in another position; a second word in the same position is a duplicate and goes." Approved in its place: "There is one word for each piece of the grammar. A form is the same word in another position; a second word for the same piece in the same position is a duplicate and goes. Different ways of building a step are not duplicates, even when they mean the same, because each piece can be swapped for another."
 - **Follow-up work:** the new text in `docs/principles.md`, under "The grammar", not yet put in; `AGENTS.md` does not state the rule. Then the places that lean on the old wording are read again: parts 10 and 16 here, `docs/review/2026-12-21-calls-grammar.md` (12), `docs/review/2026-12-21-calls-runner.md` (15), `docs/review/2026-12-24-open-items-triage.md`, and `docs/open-items.md` (`no {{b}}`).
 
+**Part 20, what stands before the parentheses carries forward: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** what stands in front of a list in parentheses carries forward to every item, and each item must be legal right after it. Lists can stand in lists. It is one rule, for checks and for filters, after a thing and after `not`.
+  - A check: `ensure the Cell (is displayed and contains ("A" or "B"))` says both of the Cell.
+  - After `is`: `ensure the Cell is (displayed and checked)`
+  - A filter after a noun: `click every Row (containing "A" and starting with "C")`
+  - After `not`: `click every Row not (containing ("A" and "B") and starting with "C")`. `not` in front is about the whole list (part 18).
+  - Refused, since `is contains` is not legal: `ensure the Cell is (displayed and contains "A")`
+- **What carries forward is the thing itself,** not its words written again before each item. So `ensure every Cell (contains "A" or contains "B")` asks each Cell by itself, and each may have either.
+- **States keep `that is` after a noun,** in a list as outside it: `click every Row (that is checked and with a Link)` is legal, `click every Row (checked and with a Link)` is refused.
+- **As built:** the first two read and run. The two filter lists are refused at the `(`. Tried in a copy of the grammar, they read with no conflict, as does a list after a noun beside `ensure the Cell (is displayed and is enabled)`, where the word after the `(` tells a filter from a check. `and` and `or` are read by the word after them in the same way.
+- **Open, with Dan:** commas in a list. A how-many word in front of a list stays parked (part 14).
+- **Follow-up work:** code: the filter lists in the grammar, and what they mean when a step runs; then the editor, generated docs, examples and tests.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -402,6 +417,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Cell is not (hidden or checked)` passes.
   - `ensure the Cell (is displayed and is not checked)` passes, and `ensure the Cell (is not displayed and is not checked)` fails.
   - `ensure the Cell does not contain ("A" and "B")` passes, and `ensure the Cell does not contain ("A" or "B")` fails.
+- **What carries forward** (part 20), on a page where Row 1 says "A B", Row 2 says "C A" and Row 3 says "C A B", each in one Cell:
+  - `click every Row (containing "A" and starting with "C")` clicks Rows 2 and 3.
+  - `click every Row not (containing ("A" and "B"))` clicks Row 2 only.
+  - `click every Row not (containing ("A" and "B") and starting with "C")` clicks Rows 1 and 2.
+  - `ensure the 1st Row (is displayed and contains ("A" or "Z"))` passes.
+  - `ensure every Row (starts with "A" or starts with "C")` passes: each Row is asked by itself.
+  - `ensure the 1st Row is (displayed and contains "A")` and `click every Row (displayed and containing "A")` are refused.
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
