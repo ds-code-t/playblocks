@@ -61,17 +61,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **One rule:** a number makes groups of that size, and a place word picks a group. With no number a group is one thing; with no place word it is the first group.
   - Of 6 Checkboxes, `the 2nd Checkbox` is 2, `the first 2 Checkboxes` is 1 and 2, `the 3rd 2 Checkboxes` is 5 and 6.
 - **An incomplete group is no match:** of 5 Checkboxes, `the 3rd 2 Checkboxes` fails as any missing thing does.
-- **`last` counts its groups from the end:** of 5 Checkboxes, `the last 2 Checkboxes` is 4 and 5.
+- **`last` counts its groups backwards, from the last thing:** of 5 Checkboxes, `the last 2 Checkboxes` is 4 and 5.
 - **A list picks several groups:** `the 2nd and 4th Checkboxes`; of 8, `the 1st and 3rd 2 Checkboxes` is 1, 2, 5 and 6.
   - Where one of them is missing, the step fails and acts on none of them.
   - What two of them share is acted on once: of 3 Checkboxes, `click the first and last 2 Checkboxes` clicks 1, 2 and 3.
 - **`through` is the word for a range**, both ends included, and takes the place of `to` in every range: `the 2nd through 4th Checkboxes`, `the 2nd through last Checkboxes`.
 - **`the 2nd to last Checkbox` is the one before the last**, as in everyday English: 7 of 8.
+- **Only `last` and `to last` count backwards** (Dan, by voice, 2026-12-27): `to last` takes the place of `from last`, which goes, and there is no other wording for it. It is said of the whole range it ends: of 8, `the 2nd through 4th to last Checkboxes` is 7, 6 and 5.
+- **What is counted backwards is acted on in that order:** `click every 3rd to last Checkbox` clicks 6, then 3.
 - **Unusual forms** (`the 3rd 2 Checkboxes`) are allowed when written, and the editor does not suggest them.
 - **Why:** one rule with no exceptions, clean in the logic, comes before keeping a writer from an odd line.
 - **Settles:** L42 and L376 as built: `the first 2` wants two. The range `the 2nd to last` of L376 goes, with every range written with `to`.
 - **Read from it by the chat, for Dan to correct:** `click the 2 Checkboxes` is the first group, 1 and 2.
-- **Follow-up work:** code, the grammar's place words (`to` as a range, `through`), the editor's menus, generated docs, tests and examples.
+- **Follow-up work:** code, the grammar's place words (`to` as a range, `through`, `from last` to `to last`), the editor's menus, generated docs, tests and examples.
 - **Principle wording:** none changed.
 
 **Part 4, one selection logic: decided** (Dan, 2026-12-25)
@@ -157,7 +159,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - **`click the only 3 2nd Checkboxes`** (Dan agrees, 2026-12-27): `only 3` is said of the 2nd ones, as any how-many word is of its place word. With 6 or 7 Checkboxes it clicks 2, 4 and 6; with 8 it fails, since there is a fourth.
   - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
 - **How it picks: one picker, by position** (Dan agrees, 2026-12-27):
-  - The things found are a list in order, and the picker keeps places of it; no pairs are made. For a place n: the one at n, or, where the how-many word repeats, each whose place n divides. `last` counts from the end.
+  - The things found are a list in order, and the picker keeps places of it; no pairs are made. For a place n: the one at n, or, where the how-many word repeats, each whose place n divides. `last` and `to last` count backwards from the last one.
   - A range asks for the places between its two ends. A bare number numbers the groups in place of the things.
   - States and `in the "Orders" Table` filter before the pick, as they do now.
   - The short way that simple lines take and the full one share this picker, so the logic is written once.
@@ -177,4 +179,55 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
-**Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether `the 2nd from last` goes, since `the 2nd to last` says the same; whether a line that did fewer than it says fails (L284).
+**Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked.
+
+| Step | Checkboxes | Expected |
+|---|---|---|
+| `click the Checkbox` | 8 | clicks 1 |
+| `click the Checkbox` | 0 | fails |
+| `click the Checkboxes` | 2 | clicks 1, 2 |
+| `click the Checkboxes` | 1 | fails: it needs at least two, and the message names `every` and `any` |
+| `click every Checkbox` | 1 | clicks 1 |
+| `click every Checkbox` | 0 | fails |
+| `click any Checkbox` | 8 | clicks 1 to 8 |
+| `click any Checkbox` | 0 | passes, clicks nothing |
+| `click the 2nd Checkbox` | 8 | clicks 2 |
+| `click the 2nd Checkbox` | 1 | fails |
+| `click every 2nd Checkbox` | 8 | clicks 2, 4, 6, 8 |
+| `click every 2nd Checkbox` | 1 | fails |
+| `click any 2nd Checkbox` | 8 | clicks 2, 4, 6, 8 |
+| `click any 2nd Checkbox` | 1 | passes, clicks nothing |
+| `click the 3 Checkboxes` | 8 | clicks 1, 2, 3 |
+| `click the only 3 Checkboxes` | 3 | clicks 1, 2, 3 |
+| `click the only 3 Checkboxes` | 2, and 8 | fails |
+| `click at least 3 Checkboxes` | 8 | clicks 1 to 8 |
+| `click at least 3 Checkboxes` | 2 | fails |
+| `click the only 3 2nd Checkboxes` | 6, and 7 | clicks 2, 4, 6 |
+| `click the only 3 2nd Checkboxes` | 5, and 8 | fails |
+| `click the only 3 every 2nd Checkboxes` | 6, and 7 | clicks 2, 4, 6 |
+| `click the only 3 every 2nd Checkboxes` | 5, and 8 | fails |
+| `click the first 2 Checkboxes` | 6 | clicks 1, 2 |
+| `click the first 2 Checkboxes` | 1 | fails |
+| `click the 3rd 2 Checkboxes` | 6 | clicks 5, 6 |
+| `click the 3rd 2 Checkboxes` | 5 | fails |
+| `click the 2nd and 4th Checkboxes` | 8 | clicks 2, 4 |
+| `click the 2nd and 4th Checkboxes` | 3 | fails |
+| `click the 4th and 2nd Checkboxes` | 8 | clicks 4, then 2 |
+| `click the 1st and 3rd 2 Checkboxes` | 8 | clicks 1, 2, 5, 6 |
+| `click the first and last 2 Checkboxes` | 3 | clicks 1, 2, 3, each once |
+| `click the 2nd through 4th Checkboxes` | 8 | clicks 2, 3, 4 |
+| `click the 2nd through last Checkboxes` | 8 | clicks 2 to 8 |
+| `click the last Checkbox` | 8 | clicks 8 |
+| `click the last 2 Checkboxes` | 5 | clicks 4, 5 |
+| `click the 2nd to last Checkbox` | 8 | clicks 7 |
+| `click at least 3 last Checkboxes` | 8 | clicks 8, then back to 1 |
+| `click at least 3 last Checkboxes` | 2 | fails |
+| `click every 3rd to last Checkbox` | 8 | clicks 6, then 3 |
+| `click at least 3 every 3rd to last Checkboxes` | 8 | fails: only 6 and 3 are found |
+| `click at least 3 every 3rd to last Checkboxes` | 9 | clicks 7, 4, 1 |
+| `click the 2nd through 4th to last Checkboxes` | 8 | clicks 7, 6, 5 |
+
+- **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails.
+- **Not in it yet:** a context in front (`in every 3rd "Contact" Section, …`), and checks and conditions (part 7).
+
+**Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether a line that did fewer than it says fails (L284).
