@@ -221,9 +221,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`that` is never picked by a person.** They pick the check, and the grammar gives its form for the place it is put in, in the same way that `contains` becomes `containing`.
   - In a filter, `that` is written: `click the Checkbox that is checked`, `click the Cell that contains "A"`
   - At the end, as an assertion, it is not: `ensure the Checkbox is checked`, `ensure the Cell contains "A"`
-- **Nesting blocks sets the grouping,** and the text must mean what the blocks show. Parentheses are written only where the text would otherwise be ambiguous, and `that … and that …` cannot settle it. The grammar tells whether it is, never the editor.
+- **Nesting blocks sets the grouping,** and the text must mean what the blocks show. Parentheses are written only where the text would otherwise be ambiguous, and `that … and that …` cannot settle it; a list always has them (part 14). The grammar tells whether it is, never the editor.
 - **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
-  - Right: `click the Row with a Cell that contains "A" and that contains "B"`. Both are said of the Cell, with no parentheses.
+  - Written as a list, since both are values of one check (part 14): `click the Row with a Cell that contains ("A" and "B")`
+  - Also right, and allowed: `click the Row with a Cell that contains "A" and that contains "B"`. Both are said of the Cell. This is the form where the checks differ: `a Cell that contains "A" and that is enabled`
   - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row.
 - **It agrees with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
 - **Second major violation, as built** (`src/workbench/site/sentence.js`, lines at `ccff8bccf`):
@@ -234,6 +235,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Open:** which form a single filter takes after the noun, `the Cell containing "A"` or `the Cell that contains "A"`. Both read and mean the same, and the editor may not choose by itself.
 - **Follow-up work:** with the editor work of part 12, later: code, tests and generated docs.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
+
+**Part 14, a list is written in parentheses: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** a list has parentheses of its own, in general and not only inside a filter. Saying it outright comes before working around an ambiguity. The editor writes them.
+  - Values: `click the Row with a Cell that contains ("A" and "B")`
+  - With a thing in it: `click the Row containing ("A" and the Checkbox)`
+- **A list can be a whole selection by itself,** as what a step acts on, and can have `every`, `any` and the other how-many words in front of it.
+- **Open, with Dan:**
+  - A list at the end of a check, `ensure the Cell contains "A" and "B"`. It reads without parentheses as built, and Dan's "in general" may ask for them there too.
+  - What a how-many word in front of a list counts: the whole list as one group, or each kind in it.
+  - Whether the same goes for what is joined beside values and things: states (`is checked or disabled`), whole checks, and actions.
+- **As built:** inside a filter a list of values reads only with parentheses. In front of a list, `every` and `any` are refused (`click every (Button and Checkbox)`).
+- **Follow-up work:** code: the grammar as ruled, once the open points are settled. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the examples, guide and tests that write a list without parentheses.
+- **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -287,8 +302,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
 - **Nested blocks** (part 13), on a page where Row 1 has the Cells "A" and "B", and Row 2 has one Cell "A B":
   - `click every Row with a Cell that contains "A" and that contains "B"` clicks Row 2 only.
+  - `click every Row with a Cell that contains ("A" and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
+  - `click every Row with a Cell that contains ("A" or "B")` clicks both.
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
-  - In the editor: a Cell block with both, put inside `every Row with …`, writes the first line, and the blocks and the grammar's reading agree.
+  - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line. Each time the blocks and the grammar's reading agree.
   - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
   - In the editor: `checked` picked for a Checkbox after its noun writes `that is checked`; picked as the check of an `ensure`, it writes `is checked`.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
