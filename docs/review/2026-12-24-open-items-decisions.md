@@ -179,6 +179,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
+**Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
+
+- **Ruling:** what a context names is selected by the same logic as what a step acts on. A context phrase of its own makes its own set, and the phrase after it works on that set.
+- **The phrase after it holds in each of them:** `in every 3rd "Contact" Section, click at least 3 Checkboxes`
+  - The first phrase fails where there is no 3rd "Contact" Section.
+  - The second fails where even one of the Sections found has fewer than 3 Checkboxes.
+- **Open, with Dan:** the same with `any 3rd`; whether all the Sections are counted before anything is clicked (as built, the Sections before the short one are already clicked); one phrase with no comma, and whether it counts over all the Sections together.
+- **Follow-up work:** code: a context uses the one picker of part 9; tests.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked.
 
 | Step | Checkboxes | Expected |
@@ -228,6 +238,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click the 2nd through 4th to last Checkboxes` | 8 | clicks 7, 6, 5 |
 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails.
-- **Not in it yet:** a context in front (`in every 3rd "Contact" Section, …`), and checks and conditions (part 7).
+- **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`
+
+| "Contact" Sections | Checkboxes in them | Expected |
+|---|---|---|
+| 6 | 4 in each | clicks all 4 in the 3rd and all 4 in the 6th |
+| 6 | 4 in each, but 1 in the 1st | the same: the 1st is not one of those found |
+| 6 | 4 in each, but 2 in the 6th | fails; whether the 3rd is clicked first is open |
+| 2 | 4 in each | fails at the first phrase, clicks nothing |
+
+- **Not in it yet:** a context with `any`, one phrase with no comma, and checks and conditions (part 7).
 
 **Still to ask:** how a failure on none is overridden for a plural, for `the` and for `any`; whether `(the emails in "{{note}}")'s count` answers 0 where there are none; whether a line that did fewer than it says fails (L284).
