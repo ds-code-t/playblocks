@@ -148,14 +148,22 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `every`: repeats; at least one is there.
   - `any`: repeats; nothing has to be true.
   - None written, before a plural with no number and no place word: repeats; at least two are there (part 8).
-  - `only`: does not repeat; the result is there, and nothing is left over. So `the only 4 Checkboxes` is the 1st group of four with nothing left over: it fails with 3 and with 5.
+  - `only 4`: repeats; exactly four are there. It fails with 3 and with 5.
+  - `at least 3`: repeats; three or more are there. `click at least 3 Checkboxes` of 8 clicks all 8.
   - A new how-many word is one more such row, with no code of its own.
+- **What a number means** (Dan agrees, 2026-12-27): after a how-many word it is only the count that is fine (`only 3`, `at least 3`). By itself it is the size of a group (part 3): `click the 3 Checkboxes` of 8 clicks 1, 2 and 3.
 - **A plural that comes with a number or a place word does not repeat:** `the 2 Checkboxes` is the first two, since the number is what makes it plural.
 - **One identical, reusable logic** (Dan): the words chain by the same rule however odd it sounds (`click the only 3 2nd Checkboxes`). Nothing is refused for that; whether to write it is left to the user.
-  - **`click the only 3 2nd Checkboxes`** (Dan agrees, 2026-12-27): `only 3` is said of the 2nd ones, as any how-many word is of its place word. With 6 or 7 Checkboxes it clicks 2, 4 and 6; with 8 it fails, since there is a fourth. How the code gets there is open, with Dan.
+  - **`click the only 3 2nd Checkboxes`** (Dan agrees, 2026-12-27): `only 3` is said of the 2nd ones, as any how-many word is of its place word. With 6 or 7 Checkboxes it clicks 2, 4 and 6; with 8 it fails, since there is a fourth.
   - **An edge case of Dan's:** `click the only 3 every 2nd Checkboxes` passes with 6 or 7 Checkboxes and fails with fewer than 6 or more than 7. `every 2nd` hands on 2, 4 and 6, and `only 3` sees just those; with 8 there is a fourth, with 5 there are two.
+- **How it picks: one picker, by position** (Dan agrees, 2026-12-27):
+  - The things found are a list in order, and the picker keeps places of it; no pairs are made. For a place n: the one at n, or, where the how-many word repeats, each whose place n divides. `last` counts from the end.
+  - A range asks for the places between its two ends. A bare number numbers the groups in place of the things.
+  - States and `in the "Orders" Table` filter before the pick, as they do now.
+  - The short way that simple lines take and the full one share this picker, so the logic is written once.
+  - `any 2nd` repeats as `every 2nd` does: of 8, it is 2, 4, 6 and 8 (today only the 2nd).
 - **Open:** how what has to be true is overridden.
-- **Follow-up work:** code: the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
+- **Follow-up work:** code: one picker in place of `pickPosition` and `everyNth` (`src/lexicon/evaluate.ts`) and `atPlace` (`src/element-types/description.ts`, asked by `src/snapshot/query.ts` and `src/steps/finder.ts`); the place, the states and the how-many words as one kind of filter on their definitions, the expectation kept with the set, tests on plain inputs. As built, `every`, the place and the states are read into separate fields.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 (a definition is a function) and `docs/principles.md`, "The program is the design" (special cases are combinations of general blocks).
 
 **Part 10, three how-many words go: decided** (Dan, by voice, 2026-12-27)
