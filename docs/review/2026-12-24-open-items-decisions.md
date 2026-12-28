@@ -224,6 +224,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 12, the grammar is the one source and the editor has no rules of its own: decided** (Dan, by voice, 2026-12-27)
 
 - **Ruling, a hard rule:** the grammar comes first and is the single source. The editor offers and builds exactly what the grammar's templates allow. Wording, order and suggestions are never decided in the editor.
+- **Where a reference leaves something unknown,** more can be built than is suggested, with a warning (part 30).
 - **Order of work:** the grammar is agreed first. After that comes a deep investigation of the whole editor, and a correction wherever it does not reflect the grammar.
 - **Major violation, as built** (`src/workbench/site/sentence.js`, lines at `db03d781c`). The words mostly come from the grammar; these do not:
   - Order (1864): `the`, place, name and type are joined in a fixed order, with no slot for a state. The menus could not build `the checked 4th Checkbox` even once the grammar reads it (part 5).
@@ -296,7 +297,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - So the three lists differ in the last step only: `("A", "B", and "C")` needs all, `("A", "B", or "C")` needs one, `at least 2 of ("A", "B", and "C")` needs two.
   - `at least 1 of ("A", and "B")` and `("A", or "B")` always mean the same, and both stay: they are two ways of building it (part 19), and in the first the 1 can be changed to a 2.
   - An item that is a list, or has a how-many word of its own, counts as one. That is as built; Dan was not asked.
-  - **Recommended to Dan, no answer yet:** the list has `and`, and `at least 2 of ("A", "B", or "C")` is refused. The how-many word counts already, so `or` would add nothing. As built it reads, and means the same as with `and`.
+  - **The list always has `and`** (Dan, by voice, 2026-12-28): `at least 2 of ("A", "B", or "C")` is refused. `at least 2` says that two are needed, and `or` sounds as if one is enough. As built it reads, and means the same as with `and`.
+  - Where a reference holds the how-many word, `{{howMany}} ("A", "B", or "C")`, part 30 applies.
   - `any of` goes by part 27, and `some of` with the word `some` (part 10). `all of` and `none of` are for the review of part 16.
   - As built all this reads and runs, with a list that has no commas. `is greater than at least 2 of (5, 8, and 20)` is refused, and so is `of` after `equals` and `starts with`.
 - **Without `of`, a how-many word in front of a list that counts what is found: still parked by Dan** (2026-12-27): `ensure at least 3 (Buttons, or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
@@ -621,6 +623,30 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: `and` goes back to the one noun further up, and where there are more, the line is refused, in the one place where a filter is given to its noun (tried in a copy, `attach` in `src/backbone/engine.ts`); the message with each way to write it; the editor's parentheses from the grammar. Generated docs and tests. Among the lines already written one was found that is refused by it, an example in `docs/reference/grammar-backbone.md` with `and that`.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
+**Part 30, what a reference leaves unknown can be built, with a warning: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** a rule is checked as soon as everything it asks about is known. With no reference that is while writing. With a reference it is when the step runs, once the reference is filled in.
+- **In the editor, where a reference leaves something unknown:** it can be built, also with blocks that are not suggested there, and the editor shows a warning. It is not refused.
+- **When the step runs:** the same rule is checked on the line as filled in. Where it does not fit, the step stops, and a clear message says what does not fit.
+
+| Step | While writing | When it runs |
+|---|---|---|
+| `ensure the Row contains at least 2 of ("A", "B", and "C")` | allowed | runs |
+| `ensure the Row contains {{howMany}} ("A", "B", and "C")` | allowed | checked with what `howMany` holds |
+| `ensure the Row contains {{howMany}} ("A", "B", or "C")` | allowed, with a warning | with `at least 2 of` it stops: use `and` |
+| `ensure the Row contains at least 2 of ("A", "B", or "C")` | refused | does not run |
+
+- **Dan's words** cover references and what is not known. That a step which is fully known and wrong shows an error in the editor is the coordinating chat's reading of them, for Dan to correct.
+- **One rule in one place:** the check when it runs is the grammar's own, the same as while writing. The editor has no list of its own of what gets a warning (part 12).
+- **As built:**
+  - When it runs, it works that way in the main: a line that does not read has its bare references filled in and is read again (`readFilled` in `src/steps/slots.ts`). `ensure the 1st Row contains {{howMany}} ("A" and "B")` runs with `at least 2 of` saved as `howMany`, and `{{verb}} the 1st Row` with `click`.
+  - Where the filled line does not read either, the message shows the line as written, and not what the reference held: `"{{bad}}" cannot stand here`.
+  - A reference that nothing saved is filled in as nothing. So `ensure the 1st Row contains {{nope}} ("A" and "B")` passes, as `contains ("A" and "B")`, and no message tells of the missing name.
+  - While writing, a line with a reference in a place that the grammar has none for is an error, the same as a misspelt word, in `playblocks check` and in the editor. In the editor it is one block of text.
+  - There is a second, milder level already: hints (`src/steps/hints.ts`). `click {{which}} Row` reads, and has the hint that nothing saves `which`.
+- **Follow-up work:** code: the grammar tells apart "wrong" and "not known yet" for a line with references, and `playblocks check` and the editor show the second as a warning; blocks for such a line; the message when it runs names what the reference held. Generated docs, guide, and tests.
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -740,6 +766,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the number in the "Total" Cell is greater than at least 2 of (5, 8, and 20)` passes, and with `at least 3 of` it fails.
   - `ensure the 3rd Row contains at least 3 of ("A", ("B", or "C"), and "Z")` fails: the inner list is one item, and "Z" is not there.
   - `ensure the 2nd Row contains at least 1 of ("A", and "Z")` passes, and so does `ensure the 2nd Row contains ("A", or "Z")`.
+  - `ensure the 1st Row contains at least 2 of ("A", "B", or "C")` is refused, and the message offers `and`.
+- **A reference that leaves something unknown** (part 30), on a page where Row 1 says "A" and "B", with `howMany` saved by an earlier step:
+  - `ensure the 1st Row contains {{howMany}} ("A", "B", and "C")` has no error while writing. With `at least 2 of` it passes, and with `exactly 1 of` it fails.
+  - `ensure the 1st Row contains {{howMany}} ("A", "B", or "C")` has a warning while writing, and no error. With `at least 2 of` the step stops, and the message says to use `and`.
+  - With `banana` saved as `howMany` the step stops, and the message names `banana`.
+  - In the editor, a block that is not suggested can be dropped beside the reference. It stays, with the warning.
+  - `playblocks check` and the editor say the same of each of these lines.
 - **A complete part after a comma** (part 14), on a page where the "A" Row is checked and enabled, and the "B" Row is enabled and not checked:
   - `ensure the "A" Row is checked, and the "B" Row is enabled` passes.
   - `ensure the "A" Row is checked, and the "B" Row is checked` fails.
