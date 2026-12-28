@@ -796,17 +796,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follows from the rule, not asked of Dan:**
   - An element type stands in no text, so `in "{{note}}", click the Button` stops, as it does as built (`docs/principles.md`: an element type can only be found in a context). It does not go on to the page.
   - With a context of several, `in every Row, ensure the emails' count is 4` asks it of each Row in turn (part 11).
-- **Open, with Dan:** `the url` with no place is the Page's own address as built, also after `in the 1st Row, …`. By the rule it would be a url in the Row.
-  - `the Page's url` reads and runs as built, in a Row's context too. `url` is the only value type that is also a member said with nothing before it.
-  - By the rule `the url` with no context would be a url in the page's text as well. Of the lines already written, 8 have a plain `the url`, and all mean the address.
+- **A value type says what a value is,** never where it came from or whom it belongs to (Dan, 2026-12-28, as the general principle for value types). A place or an owner is said by other words of the line.
+- **`the url` has no rule of its own** (Dan, 2026-12-28). It is matched in the text of the context, as `the email` is:
+  - `in the 1st Row, ensure the url is "https://a.com"` looks in the 1st Row.
+  - `ensure the url is "https://a.com"` looks in the text of the default context.
+  - The address needs its owner named: `ensure the Page's url is "https://shop.com"`. That reads and runs as built, in a Row's context too.
 - **As built, what goes against it:**
   - A value type with no place is refused when the step runs, in every context and in none: "nothing says what the email is looked for in" (`nowhere` in `src/steps/bind.ts`). `the emails' count` is refused by the grammar.
+  - `the url` with no place, or with only a context, is the Page's address (`namesOwn` in `src/steps/bind.ts`). `url` is the only value type with such a rule: no other is also a member that is said with no owner.
   - A value as a context stops the step: "a value is nothing on the page" (`elementsOf` in `src/steps/lexrun.ts`).
   - The default is fixed in the code: the tab's page, or the window of the app in focus. A project that defines the type `Default Context` for itself is not refused, and nothing changes.
   - What a profile can set is another thing, the `Main Area`: an element of the page, never a text. It is no written context: the finder has a way of its own for it (`unplaced` in `src/steps/finder.ts`).
   - With a Main Area, `Default Context` means two things: `in the Default Context, click the "Publish" Button` looks in the Main Area, and `click the "Publish" Button in the Default Context` on the whole page.
 - **Tried in a copy:** the grammar takes `the emails' count` with one form more and no conflict, and all of some 9,100 lines already written still read. A quoted text before the comma does not clash with a quoted name, which always has its type after it (`in the "Contact" Section, …`). With a Row, a Section, a Cell in a Row, a text and no context the counts ran as ruled. Not tried: a default set by a profile, several places at once, and a desktop app.
-- **Follow-up work:** code: one current context that every phrase asks, whether it is an element or data; the default as its first value, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data.
+- **Follow-up work:** code: one current context that every phrase asks, whether it is an element or data; the default as its first value, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data. The rule for `url` goes, and the 8 lines already written with a plain `the url`, which all mean the address, take `the Page's url`.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 and 25.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -1063,6 +1066,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - With a profile whose default context is the "Contact" Section, `ensure the emails' count is …` counts there only, and `click the "Go" Button` finds only its Button. The same lines with that Section written in front give the same.
   - With a profile whose default context is the text "Write to a@x.com or b@x.com", `ensure the emails' count is 2` passes.
   - In a desktop app, with no context, it counts in what that profile defines.
+- **`the url`** (part 35), on a page at "https://shop.com" whose 1st Row says "https://a.com", the only url in the page's text:
+  - `in the 1st Row, ensure the url is "https://a.com"` passes, and so does `ensure the url is "https://a.com"`.
+  - `ensure the url is "https://shop.com"` fails, with a context and without one.
+  - `ensure the Page's url is "https://shop.com"` passes, and so does the same after `in the 1st Row, …`.
+  - `in "see https://b.com", ensure the url is "https://b.com"` passes.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
