@@ -736,6 +736,31 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the two changes tried, and the number found when its phrase runs; the warning; the right-click menu from the grammar's slot. Of about 9,100 lines already written, three stop reading once the bare name goes: `wait for the {{name}} Download` in a test takes double quotes, `click {{which}} Button` stands in a comment, and `enter the {{cell}} text into the "Name" Textbox` in a test is about a saved Cell, not a name, and has to be looked at. Generated docs, guide, and tests.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
+**Part 34, a value type does not stand right before an element type: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** `the date Cell` goes. A filter after the thing says what its date has to do with it. On a page with three Cells, "Total", "12/25/2026" and "Due 12/24/2026":
+
+| Step | Means | Clicks |
+|---|---|---|
+| `click every Cell containing a date` | there is a date somewhere in it | "12/25/2026", "Due 12/24/2026" |
+| `click every Cell that is a date` | the whole Cell is a date, a full match | "12/25/2026" |
+| `click every date Cell` | refused | |
+
+- **The same as an assertion:** `ensure the 2nd Cell contains a date`, `ensure the 2nd Cell is a date`. And it is so for every value type.
+- **Why:** `date` in front does not say what it has to do with the Cell.
+- **Beside earlier rulings:**
+  - No ruling was found for the form that goes. It came with the first grammar of 2026-12-13.
+  - `that is a date` is what Dan held on 2026-12-13: `the Cell is an address` is the assertion, `the Cell that is an address` the filter.
+  - It turns around a call made while building (L1565), that `is a date` of a thing is refused as it is read, since no thing is a date.
+- **`is` keeps one meaning for each kind of word after it,** and the word tells which:
+  - `is checked`: a state.
+  - `is a Button`: what the thing itself is. An element type has a capital.
+  - `is a date`: what the thing says, all of it, as in `is "Total"`. A value type has none.
+- **As built:** `every date Cell` picks what the whole Cell is, and `containing a date` works as said. `is a date` and `is not a date` of a Cell read, and stop when they run ("no thing is a date"), but `is (a date or a number)` of the same Cell passes. `that equals a date` picks what `that is a date` is to pick.
+- **For the review of unnecessary forms** (part 16): `that equals a date` beside `that is a date`, and `equals` beside `is` in an assertion.
+- **Follow-up work:** code: `ValueType:kind` goes from `noun.core`, with a message that offers both filters; `is` with a value type of a thing (`ofType` in `src/lexicon/evaluate.ts`), for every value type, with `not`, as a filter and as an assertion. One line already written has the form that goes, the grammar's example `click the number Cell`. Tests that hold the refusal, generated docs, guide.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -869,6 +894,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click {{name}} Cells` has the same warning. The step stops with an error, and the log mentions the reference.
   - `ensure at least {{n}} Checkboxes are displayed` has no warning, and passes.
   - In the editor, a reference picked for the number of `click 3 Checkboxes` writes `click 'number: {{n}}' Checkboxes`, and the stored line opens as the same blocks.
+- **A thing and a kind of value** (part 34), on a page with three Cells, "Total", "12/25/2026" and "Due 12/24/2026":
+  - `click every Cell containing a date` clicks the 2nd and the 3rd, and `click every Cell that is a date` the 2nd only.
+  - `click every Cell that is not a date` clicks the 1st and the 3rd.
+  - `ensure the 2nd Cell is a date` passes, and `ensure the 3rd Cell is a date` fails. `ensure the 3rd Cell contains a date` passes, and `ensure the 1st Cell contains a date` fails.
+  - `click the date Cell`, `click every date Cell` and `click the 2nd date Cell` are refused, and the message offers `containing a date` and `that is a date`.
+  - `ensure the 1st Cell is a Cell`, `ensure the 1st Cell is visible` and `ensure the 1st Cell is "Total"` pass.
+  - The same with `number`, `money` and `email`, on Cells that say one alone and one among other words.
 - **A complete part after a comma** (part 14), on a page where the "A" Row is checked and enabled, and the "B" Row is enabled and not checked:
   - `ensure the "A" Row is checked, and the "B" Row is enabled` passes.
   - `ensure the "A" Row is checked, and the "B" Row is checked` fails.
