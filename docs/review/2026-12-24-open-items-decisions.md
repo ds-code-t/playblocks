@@ -268,6 +268,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **It follows for states;** Dan was not asked about them by themselves:
   - `ensure the Row is (checked, and enabled)`, and `is checked and enabled` is refused.
   - In a filter: `click the Row with a Cell that is (enabled, and displayed)`, and `that is enabled and displayed` is refused.
+- **Two checks on one thing are a list too** (Dan, by voice, 2026-12-28): `ensure the Cell (is displayed, and contains "A")`.
+  - `ensure the Cell is displayed and contains "A"` is refused. As built it reads, and the list reads without its comma only.
 - **A list can be a whole selection by itself,** as what a step acts on.
 - **What a step acts on is written as a list too** (Dan, by voice, 2026-12-28): `click (the "Save" Button, and the "Cancel" Button)`.
   - `click the "Save" Button and the "Cancel" Button` is refused: it looks like two phrases.
@@ -285,7 +287,6 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Stays: `click the "Save" Button, click the "Cancel" Button`, and with `, and` between them.
   - As built the refused lines are refused, and those that stay read.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
-  - Two checks on one thing: `ensure the Cell is displayed and contains "A"`. The same can be written as a list, `ensure the Cell (is displayed, and contains "A")` (part 20).
   - Whole steps joined by `and`: `click the "Go" Button and click the Checkbox`. With `or` they are always a list in parentheses: part 31.
   - What a step is given: `open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"`
 - **A how-many word with `of` in front of a list** (Dan, by voice, 2026-12-28): `at least`, `at most` and `exactly`, for values and for things.
@@ -872,6 +873,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row not (containing ("A", and "B"), and starting with "C")` clicks Rows 1 and 2.
   - `ensure the 1st Row (is displayed, and contains ("A", or "Z"))` passes.
   - `ensure every Row (starts with "A", or starts with "C")` passes: each Row is asked by itself.
+  - `ensure the 1st Row (is displayed, and contains "A")` passes, and `ensure the 1st Row is displayed and contains "A"` is refused, with the first offered. The same after `if`, and with `or`.
   - `ensure the 1st Row is (displayed, and contains "A")` and `click every Row (displayed, and containing "A")` are refused.
 - **A comma in every list** (part 21), on a page with two Rows of one Cell each: the Cell of Row 1 says "A B", the Cell of Row 2 says "A", and all is displayed and enabled:
   - `ensure the 1st Cell contains ("A", and "B")` passes, and `ensure the 2nd Cell contains ("A", and "B")` fails.
