@@ -384,11 +384,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **It replaces** the point held on 2026-12-11 that `and that` stays on the inner thing, and the use of `that … and that …` to do without parentheses.
 - **As built:** `and that` and `or that` stay on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`); in every other place `or` goes back up as `and` does. The two joiners side by side in what describes one thing are refused (`containing "A" and containing "B" or containing "C"`): parentheses say which belong together. The line with parentheses already reads as ruled.
   - A check with `that` in front reads for each of the words refused above.
+- **Now is part of the past** (Dan, by voice, 2026-12-28). A Cell says "Pending", and a click on "Pay" turns it to "Paid". Right after that click `ensure the Cell contained "Paid"` passes, though the Cell says it only now. It is how the assertion works as built.
+  - Dan was asked of the assertion. That it holds for a filter about the past too follows from the ruling above, that the filter asks what the assertion asks.
 - **Open:**
-  - How far back a filter about the past looks, and whether the thing may still be so (Dan asked to look into both). As built, for an assertion:
+  - How far back the past looks, in an assertion and in a filter. As built, for an assertion:
     - It looks back to the start of the step before, whatever that step was: a click, or an assertion. With one more step between, `ensure the 2nd Row contained "Pending"` fails. A step with several phrases counts as one.
     - With `in the last 1 minute` it looks back over that time, over a page load too.
-    - Any moment in that time counts, and so does now. So it passes where the Row still says it, and also where the Row says it only since the step before.
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
   - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes. A filter about the past has to look at the past, from the record of the page that the assertion uses; until it does, it clicks the wrong thing without a word.
@@ -891,10 +892,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A filter about the past** (part 17), on a page where a click on "Pay" turns the 2nd Row from "Pending" to "Paid" and the 3rd from "New" to "Pending", takes the Link out of the 4th Row, and moves the "Go" Button from the "Contact" Section to the "Footer" Section. Each is the step right after that click:
   - `click the Row containing "Pending"` clicks the 3rd.
   - `click the 1st Row that contained "Pending"` clicks the 2nd.
+  - `click the Row that contained "Paid"` clicks the 2nd.
   - `click the Row that contained "New"` clicks the 3rd.
   - `click the Row that had a Link` clicks the 4th.
   - `click the Button that was in the "Contact" Section` clicks "Go".
   - `ensure the 2nd Row contained "Pending"` passes.
+  - `ensure the 2nd Row contained "Paid"` passes: it says so now, and now counts.
   - `click the Row contained "New"` is refused, and the message offers `that contained`.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
   - `ensure the Cell is not (displayed, and checked)` passes.
