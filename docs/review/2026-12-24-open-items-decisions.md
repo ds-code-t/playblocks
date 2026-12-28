@@ -277,10 +277,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with a Cell containing ("A", and "B")`
   - `click every Row with (a Cell containing "A" and containing "B")`
   - Dan's reason: any word can be a template reference, so whoever writes the line cannot know whether it comes out as `containing` twice, or as `containing` and `starting with`, which no list can say.
-- **Open, with Dan:** whether a comma alone carries the action forward, with no parentheses: `click the "Save" Button, and the "Cancel" Button`. As built it is refused, with `and` and without.
+- **After a comma with no parentheses, the next part is complete** (Dan, by voice, 2026-12-28). If it is only a thing, it belongs in a list.
+  - Refused: `click the "Save" Button, and the "Cancel" Button`. One knows that it is a click only by looking back. In a list `click` carries forward (part 20), and the parentheses show how far.
+  - Dan was shown why: `drag the "A" Row to the "B" Section, and the "C" Section` could mean either end of the drag.
+  - Refused: `ensure the "A" Row is checked, and the "B" Row`. Written: `ensure (the "A" Row, and the "B" Row) are checked`.
+  - Stays: `ensure the "A" Row is checked, and the "B" Row is enabled`. The second part has its own thing and its own check. The same after `if`.
+  - Stays: `click the "Save" Button, click the "Cancel" Button`, and with `, and` between them.
+  - As built the refused lines are refused, and those that stay read.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
   - Two checks on one thing: `ensure the Cell is displayed and contains "A"`. The same can be written as a list, `ensure the Cell (is displayed, and contains "A")` (part 20).
-  - Whole assertions, each with its own thing: `ensure the "A" Row is checked, and the "B" Row is enabled`. As built no parentheses can stand around them.
   - Whole steps: `click the "Go" Button and click the Checkbox`
   - What a step is given: `open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"`
 - **A how-many word in front of a list: parked by Dan** (2026-12-27), until the basics are locked down: `ensure at least 3 (Buttons, or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
@@ -710,6 +715,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the "Save" Button and the "Cancel" Button` is refused, and the message offers the list.
   - `click (the "Save" Button and the "Cancel" Button)` is refused, and the message offers the line with the comma.
   - `click the "Save" Button, click the "Cancel" Button` clicks "Save", then "Cancel".
+  - `click the "Save" Button, and the "Cancel" Button` is refused, and so is the line without its `and`. The message offers the list.
+- **A complete part after a comma** (part 14), on a page where the "A" Row is checked and enabled, and the "B" Row is enabled and not checked:
+  - `ensure the "A" Row is checked, and the "B" Row is enabled` passes.
+  - `ensure the "A" Row is checked, and the "B" Row is checked` fails.
+  - `ensure the "A" Row is checked, and the "B" Row` is refused, and the message offers `(the "A" Row, and the "B" Row) are checked`.
+  - `ensure (the "A" Row, and the "B" Row) are enabled` passes, and `ensure the "A" Row and the "B" Row are enabled` is refused.
+  - `drag the "A" Row to the "B" Section, and the "C" Section` is refused.
 - **The three side by side** (parts 17 and 21), on a page where Row 1 has one Cell "A B", and Row 2 has the Cells "A" and "B":
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
