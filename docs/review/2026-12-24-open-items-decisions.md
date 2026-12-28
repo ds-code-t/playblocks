@@ -181,7 +181,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - for `fewer than 3`: `at most 2 Checkboxes`
 - **Confirmed** (Dan, by voice, 2026-12-28): `ensure more than 3 Rows are displayed` is refused, and written `ensure at least 4 Rows are displayed`. `ensure fewer than 6 Rows are displayed` is refused, and written `ensure at most 5 Rows are displayed`. Things come in whole numbers, so the two can never differ.
 - **`greater than` and `less than` stay, for comparing a value** (Dan, by voice, 2026-12-28). A value can fall in between: with 9.5 in the Cell, `ensure the number in the Cell is greater than 9` passes and `… is at least 10` fails.
-- **To compare how many there are with a value, the member `count` is used** (Dan, by voice, 2026-12-28): `ensure the Cells' count is greater than {{n}}` takes the place of `more than {{n}} Cells`. How `count` itself is worded is still to be settled.
+- **To compare how many there are with a value, the member `count` is used** (Dan, by voice, 2026-12-28): `ensure the Cells' count is greater than {{n}}` takes the place of `more than {{n}} Cells`. `count` goes with a value type as with an element type: part 35.
 - **With a saved number, a sum inside the reference says the same as well** (Dan, by voice, 2026-12-28), in an assertion and in a filter:
   - more than `n`: `ensure at least {{(n + 1)}} Cells are displayed`, `click every Row with at least {{(n + 1)}} Cells`
   - fewer than `n`: `ensure at most {{(n - 1)}} Cells are displayed`
@@ -780,6 +780,32 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: `ValueType:kind` goes from `noun.core`, with a message that offers both filters; `is` with a value type of a thing (`ofType` in `src/lexicon/evaluate.ts`), for every value type, with `not`, as a filter and as an assertion. One line already written has the form that goes, the grammar's example `click the number Cell`. Tests that hold the refusal, generated docs, guide.
 - **Principle wording:** none changed.
 
+**Part 35, where a phrase looks when it says no place: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** it looks in the current context. That is one rule, for value types as for element types.
+  - `in the 1st Row, ensure the emails' count is 4` looks in the 1st Row, as `in the 1st Row, click the Cell` does.
+- **Data is a context as well,** also a text written on the spot. What follows is then looked for in that text:
+  - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2`
+  - `in "{{note}}", ensure the emails' count is 2`
+- **The default context is a context like any other,** only one that nobody has to write.
+  - The profile defines it, and nothing fixes it as "the page". For a browser it is the whole page. For the desktop or anything else it is what that profile says.
+  - A profile may set data as its default too. With that text as the default, `ensure the emails' count is 2` does what the first line with the text does.
+- **Dan's condition:** elegant, with no exceptions to the rule and no patches. So the default goes through the same code as a context that is written.
+- **It closes** what part 10 left open, how `count` is worded: `the emails' count` beside `the Rows' count`.
+- **Follows from the rule, not asked of Dan:**
+  - An element type stands in no text, so `in "{{note}}", click the Button` stops, as it does as built (`docs/principles.md`: an element type can only be found in a context). It does not go on to the page.
+  - With a context of several, `in every Row, ensure the emails' count is 4` asks it of each Row in turn (part 11).
+- **Open, with Dan:** `the url` with no place is the Page's own address as built, also after `in the 1st Row, …`. By the rule it would be a url in the Row.
+- **As built, what goes against it:**
+  - A value type with no place is refused when the step runs, in every context and in none: "nothing says what the email is looked for in" (`nowhere` in `src/steps/bind.ts`). `the emails' count` is refused by the grammar.
+  - A value as a context stops the step: "a value is nothing on the page" (`elementsOf` in `src/steps/lexrun.ts`).
+  - The default is fixed in the code: the tab's page, or the window of the app in focus. A project that defines the type `Default Context` for itself is not refused, and nothing changes.
+  - What a profile can set is another thing, the `Main Area`: an element of the page, never a text. It is no written context: the finder has a way of its own for it (`unplaced` in `src/steps/finder.ts`).
+  - With a Main Area, `Default Context` means two things: `in the Default Context, click the "Publish" Button` looks in the Main Area, and `click the "Publish" Button in the Default Context` on the whole page.
+- **Tried in a copy:** the grammar takes `the emails' count` with one form more and no conflict, and all of some 9,100 lines already written still read. A quoted text before the comma does not clash with a quoted name, which always has its type after it (`in the "Contact" Section, …`). With a Row, a Section, a Cell in a Row, a text and no context the counts ran as ruled. Not tried: a default set by a profile, several places at once, and a desktop app.
+- **Follow-up work:** code: one current context that every phrase asks, whether it is an element or data; the default as its first value, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data.
+- **Principle wording:** none changed. It follows `AGENTS.md` 22 and 25.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -1025,6 +1051,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure at least {{(n + 1)}} Cells are displayed` and `ensure at least {{({{n}} + 1)}} Cells are displayed` pass; `ensure at most {{(n - 1)}} Cells are displayed` fails.
   - `n` saved earlier in the same line gives the same: `save 3 as "n", ensure at least {{n}} Cells are displayed` passes. With 3 in `n` before, `save 9 as "n", ensure at least {{n}} Cells are displayed` fails.
   - With 3 Cells in Row 1 and 2 in Row 2, and the number 2 saved as `m`, `click every Row with at least {{(m + 1)}} Cells` clicks Row 1 only, and `click every Row with at most {{(m - 1)}} Cells` fails, since there is none.
+- **No place said** (part 35), on a page whose 1st Row has 4 email addresses, 2 of them in its 2nd Cell, and 8 in all, with "a@x.com and b@x.com" saved as `note`:
+  - `in the 1st Row, ensure the emails' count is 4` passes, and so does `ensure the emails' count is 8`.
+  - `in the 1st Row, in the 2nd Cell, ensure the emails' count is 2` passes.
+  - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2` passes, and so does `in "{{note}}", ensure the emails' count is 2`.
+  - `in "no address here", ensure the emails' count is 0` passes.
+  - `in "{{note}}", click the "Go" Button` stops, and the message says that a text has no Button.
+  - With a profile whose default context is the "Contact" Section, `ensure the emails' count is …` counts there only, and `click the "Go" Button` finds only its Button. The same lines with that Section written in front give the same.
+  - With a profile whose default context is the text "Write to a@x.com or b@x.com", `ensure the emails' count is 2` passes.
+  - In a desktop app, with no context, it counts in what that profile defines.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
