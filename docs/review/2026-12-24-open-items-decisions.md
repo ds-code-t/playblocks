@@ -199,6 +199,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The check before a run (`playblocks check`) refuses it always, since nothing is filled in there.
 - **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference in the grammar itself: one place (`order.count`), and it reads with no conflict (tried in a copy). The value is then looked up when its phrase runs, which was not tried.
+  - A bug as built, to be mended with it: a value saved earlier in the same line is not seen there. Where an older one stands under the name, the old one is used and nothing says so (`save 9 as "n", ensure at least {{n}} Cells are displayed`, above).
   - In the editor: the number as a block inside the how-many word's, to be swapped for a reference, made from the grammar's slot. As built `at least 3 Checkboxes` stands whole in the menu of element types, and so does `the only 3 Checkboxes`; a line with `at least {{n}}` is no blocks at all, only a text.
 - **Open, with Dan:** `the only {{n}} Cells`, and a saved number where no how-many word stands in front. As built, right before an element type a reference is the name: `click the only {{n}} Cells` and `click {{n}} Cells` look for Cells called "3", and `click the first {{n}} Cells` too. In the slot of `the only` a reference could be the number or the name.
   - A kind before the reference (held call 27), as in `enter 'number: {{n}}' into the "Age" Textbox`, says what the reference holds. As built it is refused after `at least`, and in `click 'number: {{n}}' Cells` it is read as the name.
@@ -440,21 +441,23 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The next phrase's how-many word is not looked at on the way.** A Section where nothing is found is no match and no failure yet, and an assertion that fails in one Section is held back until all are tried. Only where no Section fits does that word decide, once, at the end:
   - `in a "Contact" Section, click the "Go" Button` fails.
   - `in a "Contact" Section, click any "Go" Button` passes, with nothing clicked.
+- **The same before `ensure`, `verify` and `if`** (Dan, by voice, 2026-12-28). In plain English each asks: is there a "Contact" Section where the Checkbox is checked? The first such Section is taken, and all that follows stays in it.
+  - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks "Go" in the first Section whose Checkbox is checked, and only there.
+  - They differ only where no Section fits: the `if` is skipped and nothing fails; `ensure` fails and stops the test; `verify` fails, the failure is noted and the test goes on.
+- **`ensure`, `verify` and `if` are consistent with each other in almost all things,** since each one checks something (Dan's general rule, 2026-12-28). Part 27 already treats an `if` as an assertion.
 - **To mean the first Section that has a Checkbox,** the filter goes in the first phrase, with `the`: `in the "Contact" Section with a Checkbox, ensure the Checkbox is checked` fails where that Checkbox is not checked.
 - **Beside the other words:** `in the …` takes the first Section, whatever is in it; `in every …` goes through all of them, one after the other (part 11).
 - **It is no exception to part 11:** the choice is part of what `a` means, one that works (part 22), and is made once, by the phrase right after it. No later phrase changes the place.
-- **Open, with Dan:**
-  - An `if` as the next phrase: `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button`.
-  - `no`: `in a "Contact" Section, ensure no "Go" Button exists`.
+- **Open, with Dan:** `no`, as in `in a "Contact" Section, ensure no "Go" Button exists`.
 - **Read from it by the chat, not asked of Dan:**
-  - With no Section at all the step fails, since `a` needs one.
+  - With no Section at all the step fails, since `a` needs one. Whether that holds before an `if` too, or the step is skipped, was not said.
   - Of Sections inside one another the outer comes first in page order, so it is the one picked.
   - A next phrase that looks for nothing (a key pressed) has nothing to pick by, and takes the first Section.
 - **As built:** `a` takes the first Section. Tried in a copy, not built.
 - **Follow-up work:** code, tests, generated docs. It has to work the same on web pages and in desktop apps, and to be fully tested once built, as all of this grammar (Dan, 2026-12-28).
   - A possible way: what the next phrase looks for is given to the context as a `with` filter, so that the line runs as `in the "Contact" Section with a "Go" Button, click the "Go" Button`. In the copy this was one small change where a line is read, for pages and for a made-up desktop window alike, with one wait. A real Windows app was not tried.
   - It does not cover a Tab: `in a Tab, click the "Go" Button` finds nothing where only the 2nd Tab has the Button, since a Tab takes no `with` filter for what is on its page.
-  - It covers finding only: for an assertion, the check has to hold in the Section too.
+  - It covers finding only: for an assertion or an `if`, the check has to hold in the Section too.
   - Where no Section fits, that line fails at its context; the next phrase's own word has to decide instead.
 - **Principle wording:** none changed.
 
@@ -691,7 +694,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in a "Contact" Section, ensure the Checkbox is checked` passes, on the 2nd Section.
   - `in the "Contact" Section with a Checkbox, ensure the Checkbox is checked` fails, on the 1st.
   - `in a "Contact" Section, click any "Go" Button` clicks the "Go" of the 2nd.
-  - With neither Checkbox checked, `in a "Contact" Section, ensure the Checkbox is checked` fails once, after both are tried.
+  - `in a "Contact" Section, verify the Checkbox is checked` passes, on the 2nd.
+  - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks the "Go" of the 2nd. With a 3rd Section that has a checked Checkbox and a "Go" too, only the 2nd is clicked in.
+  - `in the "Contact" Section, if the Checkbox is checked, click the "Go" Button` is skipped: the 1st is not checked.
+  - With neither Checkbox checked, `in a "Contact" Section, ensure the Checkbox is checked` fails once, after both are tried. With `verify` the failure is noted once and the next step runs. With the `if` nothing is clicked and nothing fails.
 - **A second filter on the same thing** (part 24), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
   - `click every Row with a Cell containing "A" containing "B" containing "C"` is refused, and the message offers `and`.
   - `click every Row with a Cell containing "A" with a Link containing "B"` is refused: the Link is a second filter on the Cell.
