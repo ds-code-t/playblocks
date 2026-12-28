@@ -832,7 +832,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references and those in single quotes. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
   - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`. What stays of that lock: inside a text it stays as written, and is filled in later.
   - It fits held call 27 (`'{{x}}'` is one sealed value), and parts 30 and 33: the editor's warning for a raw reference stays, and the step stops when it runs.
-- **Follows from the rule:** with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters.
+- **It does not guess what was meant** (Dan): with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters. The log has the warning.
+- **Where a step fails with one in double quotes,** its message says plainly that the reference is not resolved (Dan).
 - **As built, what goes against it:**
   - `click the {{pso}} "Go" Button` drops the reference and looks for `the "Go" Button`, by the filling in of part 30.
   - `if {{nmae}} is "Total", …` is skipped without a word. `if 'text: {{nmae}}' is "Total", …` stops, as ruled.
@@ -1118,7 +1119,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click 'number: {{nmae}}' Buttons` and `click '{{nmae}}'` stop in the same way.
   - `if {{nmae}} is "Total", click the "Go" Button` stops, and is not skipped.
   - `enter {{nmae}} into the "Name" Textbox` stops and types nothing. `enter "{{nmae}}" into the "Name" Textbox` types `{{nmae}}`, with a warning in the log.
-  - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters. On a page whose Row says `{{nmae}}` it passes.
+  - `ensure the Row does not contain "{{nmae}}"` passes, with a warning in the log.
+  - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters, and the message says that `{{nmae}}` is not resolved. On a page whose Row says `{{nmae}}` it passes.
   - `ensure "{{nmae}}" is not resolved` passes, and `ensure {{nmae}} is not resolved` stops.
   - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
