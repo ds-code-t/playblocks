@@ -1191,9 +1191,27 @@ using the ("Shop", and "Slow") Profiles:
 - **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
   - Read with held call 65: a type stays as it is defined, and the value of a setting can still be changed by a step, `set the "waitTime" setting to "10 seconds"`.
 - **A value saved by a step wins over a plain value of the same name in the profile,** as the nearest one (Dan). Whoever does not want that gives the plain values names of their own.
+- **A definition that starts at one of PlayBlocks' own roots names that root with a `$`** (Dan, by voice, 2026-12-28, later the same day): it is the mark for PlayBlocks' own, as in part 44. The names in this table are a sketch:
+
+| Defined | Its parent |
+|---|---|
+| `Row` | `$ELEMENT` |
+| `Contact Row` | `Row` |
+| `price` | `$VALUE` |
+| `waitTime` | `$SETTING` |
+| `city` | none, it is plain data |
+
+  - Only the first step down from a root has the `$`. What is a kind of `Row` names `Row`, and has the rest through it.
+  - The `$` stands in the stored definition only. It never shows in a step, and the workbench shows no symbol: the parent is picked, and one of PlayBlocks' own has a color of its own, as the built-ins have (part 44).
+  - It also tells a setting from a plain value of the same name.
+- **The top of the hierarchy is PlayBlocks' own and cannot be changed** (Dan): which roots there are, and what stands above what. A definition starts at its root and need not show what is above that.
+  - What a root brings along stays a default. `label` can be given another meaning for any type (part 41).
+  - So it goes with principle 22 and with what Dan said on 2026-12-26, that everything can be overridden but for some core grammar logic: the shape of the hierarchy is such core logic, and what it holds is not.
 - **It replaces** the line of 2026-12-07, kept on 2026-12-12, that settings stay outside profiles.
 - **Still open with Dan:**
-  - Whether a definition carries a mark that shows that it inherits from one of PlayBlocks' own roots.
+  - The names of the roots. `Element` is a word of the steps too, `click the focused Element`.
+  - The root for what is not on a screen, such as `User`, `Profile` or `Order`. As built that is `Thing`, one level above `Element`.
+  - The words for the three things that are all called inheritance: a type that is a kind of another, data that takes over the contents of other data, and what counts for the steps nested in a block.
   - The word that opens data for the steps under it.
 - **As built:**
   - `for {{order}}, enter "{{city}}" into the Textbox` types the city of the order: the fields of data are in scope already. `in {{order}}, …` is refused, "nothing on the page".
@@ -1201,7 +1219,9 @@ using the ("Shop", and "Slow") Profiles:
   - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to more than 30 others, and have no root to inherit from.
   - What is a setting is told by where it is written, `profile({ waitTime: 5000 })`.
   - Only a definition can start from another one (`above: true`), plain data cannot.
-- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); a root for the settings beside those of the element types and the value types (part 41); how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; `in` with data. The editor in the workbench. Generated docs, guide and tests.
+  - An element type names its parent in `base`, and is a kind of `Element` where it names none. A value type names it in `of`. Neither has a mark.
+  - A project can give the roots themselves another parent: `define('element type', 'Element', { above: true, base: 'row' })` is taken, though a `Row` is a kind of `Element`.
+- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); a root for the settings beside those of the element types and the value types (part 41); how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; the root named in a definition, and another parent for a root refused; `in` with data. The editor in the workbench. Generated docs, guide and tests.
 - **Principle wording:** none changed here. The lines on profiles and on users are to be read again when it is built.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1582,6 +1602,7 @@ using the ("Shop", and "Slow") Profiles:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
   - A click on a Button that is not there fails after the time of the setting `waitTime`, not after two days.
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
+  - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
   - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
