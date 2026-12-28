@@ -187,6 +187,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - fewer than `n`: `ensure at most {{(n - 1)}} Cells are displayed`
   - One reference inside another, as Dan put it: `{{({{n}} + 1)}}`
 - **A reference is resolved in place** (Dan, by voice, 2026-12-28): with 3 saved as `n`, `at least {{n}}` sees only the number 3, and works as `at least 3` does.
+- **The number is a slot of its own** (Dan, by voice, 2026-12-28), one and the same for every how-many word that takes a number: `at least`, `at most`, `exactly`, `the only`.
+  - `at least` is built with a number inside it. That number can be swapped for a reference, and `at least` stays as it is.
+  - The slot says what it accepts, so a reference there is expected to give a number.
 - **A sum in a reference works as built:** `ensure {{(n + 1)}} is 4` and `ensure {{({{n}} + 1)}} is 4`, with 3 saved as `n`. It stands in parentheses; `{{n + 1}}` is refused, and the message says so. Where `n` is the text "3", `{{(n + 1)}}` fails and `{{({{n}} + 1)}}` works.
 - **As built:** the line with `count` runs, with `less than` as well. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value by its member: `click every Row whose Cells' count is greater than {{n}}` does not read.
 - **As built, `at least {{n}}`** works in part. The grammar has no place for a reference after `at least`, `at most` or `exactly`. When a line does not read, its bare references are filled in and it is read again (`readFilled` in `src/steps/slots.ts`), before any of its phrases runs.
@@ -196,7 +199,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The check before a run (`playblocks check`) refuses it always, since nothing is filled in there.
 - **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference in the grammar itself: one place (`order.count`), and it reads with no conflict (tried in a copy). The value is then looked up when its phrase runs, which was not tried.
-- **Open, with Dan:** a saved number where no such word stands in front. As built, right before an element type a reference is the name: `click {{n}} Cells` clicks the Cells called "3", and `click the first {{n}} Cells` and `click the only {{n}} Cells` read so too.
+  - In the editor: the number as a block inside the how-many word's, to be swapped for a reference, made from the grammar's slot. As built `at least 3 Checkboxes` stands whole in the menu of element types, and so does `the only 3 Checkboxes`; a line with `at least {{n}}` is no blocks at all, only a text.
+- **Open, with Dan:** `the only {{n}} Cells`, and a saved number where no how-many word stands in front. As built, right before an element type a reference is the name: `click the only {{n}} Cells` and `click {{n}} Cells` look for Cells called "3", and `click the first {{n}} Cells` too. In the slot of `the only` a reference could be the number or the name.
+  - A kind before the reference (held call 27), as in `enter 'number: {{n}}' into the "Age" Textbox`, says what the reference holds. As built it is refused after `at least`, and in `click 'number: {{n}}' Cells` it is read as the name.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
