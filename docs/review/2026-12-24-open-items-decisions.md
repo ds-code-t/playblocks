@@ -1114,6 +1114,42 @@ for every Data Row in the "Users" Data Table:
 - **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
+**Part 45, a block lists the profiles in effect: decided, but for the wording** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** a block says which profiles are in effect in it, as an ordinary list. There is no special kind of profile, and no separate way to switch to one or to add one: to add, replace or remove one is to change the list.
+- **The list means what it says.** Only the profiles in it are in effect in the block, whatever is in effect around it.
+
+```
+using the ("Shop", and "Bob") Profiles:
+    click the "Go" Button
+```
+
+| | Shop | Bob | In the block |
+|---|---|---|---|
+| `url` | shop.com | not defined | shop.com |
+| `login` | not defined | bob | bob |
+| `waitTime` | 5 seconds | 10 seconds | 10 seconds |
+
+  - The order decides: where two define the same thing, the later one in the list overrides.
+  - A profile brings what it defines and what it inherits by its own definition, and nothing from around the block.
+  - A list can hold fewer profiles than the one around it, or none.
+  - After the block the profiles from before are in effect again.
+- **In the workbench** a new block starts with the profiles in effect at that place filled in, to add to, replace or remove from (Dan).
+- **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
+- **It fits** what Dan held before: profiles have an order and the nearer one wins (2026-12-07 and 2026-12-10), and an inherited definition can be changed or removed (2026-12-07).
+- **Still open with Dan:**
+  - The wording of the line. `using` is a sketch, and so is the list of names in front of `Profiles`. By part 14 a list of things is `using (the "Shop" Profile, and the "Bob" Profile):`.
+  - Whether the project's default profile stays in effect under every list, and how a list with none is written.
+  - Whether a user is such a profile.
+  - A built-in to read which profiles are in effect.
+- **As built, what goes against it:**
+  - One profile is named at a time: `profile('Pega')` for a block, `{ profile: 'Pega' }` for a step. No line of a step does it. In the workbench a block around steps is headed `using the "Pega" Profile`.
+  - In an inner block the settings of the outer block's profile still count where the inner one says nothing.
+  - Where a profile includes two others that define the same element type, it fails until its settings say which one wins. With `ordered: true` the **first** in the list wins, the other way round from this part.
+  - `run "Checkout" using the "admin" Profile` reads, with one profile only, and gives a flow its named set of values.
+- **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -1482,6 +1518,12 @@ for every Data Row in the "Users" Data Table:
   - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
+- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `waitTime` 5 seconds), Alice (`login` alice) and Bob (`login` bob, `waitTime` 10 seconds). The wording is still open:
+  - With the list Shop, Bob: the `url` is shop.com, the `login` bob and the `waitTime` 10 seconds.
+  - With the list Bob, Shop: the same, but for the `waitTime`, which is 5 seconds.
+  - A block with Shop, Bob inside a block with Shop, Alice has nothing of Alice's. After it, the `login` is alice again.
+  - A block with Shop, Bob inside a block with another profile uses Shop and Bob, and gives no error.
+  - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
