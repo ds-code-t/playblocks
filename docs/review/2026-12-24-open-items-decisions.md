@@ -903,6 +903,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
     - With 5 saved as `x`, `ensure "22{{x}}" number is 225` passes: the characters are joined first, and the word after makes it a number. `save "22{{x}}" number as "t"` works too.
     - `'number: 22{{x}}'` is refused: "single quotes hold a value or one reference, never a text around one". That is held call 27, one sealed value. So the form for this is the word after, or call 27 is opened again. For Dan.
     - `click "2{{x}}" number Buttons` is refused as built. Part 33 has the word after for a reference on its own, and does not speak of a text with one in it.
+  - The editor for a profile, with what is inherited in gray, edits any data (part 46).
   - For a block with several profiles (part 45), the workbench shows, as information and not as an error, what in it is overridden and by which profile.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
@@ -1171,6 +1172,37 @@ using the ("Shop", and "Slow") Profiles:
   - `run "Checkout" using the "admin" Profile` reads, with one profile only, and gives a flow its named set of values.
 - **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, `User` as a type that a profile defines, field by field as the default for every kind of definition, `null` for a field that is taken away, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
 - **Principle wording:** none changed.
+
+**Part 46, everything is data, and what a thing inherits from decides how it is used: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** a profile is data like any other. It is no kind of its own, and neither is a user. What a step can do with something in it follows from what that thing inherits from. With Shop as an example:
+
+| In Shop | Inherits from | How a step uses it |
+|---|---|---|
+| `Row` | element type | as a word: `click the 2nd Row` |
+| `price` | value type | as a word: `ensure the price is "$5"` |
+| `waitTime` | setting | never written, it applies to the steps |
+| `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
+
+- **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not inherit from the setting.
+- **`Profile` is an ordinary element type for data,** as `User` is (part 45). It is there to name and find Shop. What counts in the block comes from what Shop holds, not from the word.
+- **Any data can inherit from other data,** and override, take away and add, field by field as in part 45. Where it inherits from is said in its definition, never in a step.
+- **One editor for it all** (Dan): the workbench edits any data in the editor it has for a profile, with what is inherited in gray, to override or to take away.
+- **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
+  - Read with held call 65: a type stays as it is defined, and the value of a setting can still be changed by a step, `set the "waitTime" setting to "10 seconds"`.
+- **A value saved by a step wins over a plain value of the same name in the profile,** as the nearest one (Dan). Whoever does not want that gives the plain values names of their own.
+- **It replaces** the line of 2026-12-07, kept on 2026-12-12, that settings stay outside profiles.
+- **Still open with Dan:**
+  - Whether a definition carries a mark that shows that it inherits from one of PlayBlocks' own roots.
+  - The word that opens data for the steps under it.
+- **As built:**
+  - `for {{order}}, enter "{{city}}" into the Textbox` types the city of the order: the fields of data are in scope already. `in {{order}}, …` is refused, "nothing on the page".
+  - A save by a step in such a block wins over the field, and one from before the block does not.
+  - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to some 40 others, and have no root to inherit from.
+  - What is a setting is told by where it is written, `profile({ waitTime: 5000 })`.
+  - Only a definition can start from another one (`above: true`), plain data cannot.
+- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); a root for the settings beside those of the element types and the value types (part 41); how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; `in` with data. The editor in the workbench. Generated docs, guide and tests.
+- **Principle wording:** none changed here. The lines on profiles and on users are to be read again when it is built.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -1546,6 +1578,11 @@ using the ("Shop", and "Slow") Profiles:
   - A block with Shop, Slow inside a block with Shop, Phone has nothing of Phone's. After it, the `device` is "iPhone 13" again.
   - A block with Shop, Slow inside a block with another profile uses Shop and Slow, and gives no error.
   - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
+- **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened for the steps under it. The word that opens it is still open:
+  - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
+  - A click on a Button that is not there fails after the time of the setting `waitTime`, not after two days.
+  - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
+  - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
