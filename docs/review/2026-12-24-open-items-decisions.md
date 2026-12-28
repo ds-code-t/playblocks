@@ -286,8 +286,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Stays: `ensure the "A" Row is checked, and the "B" Row is enabled`. The second part has its own thing and its own check. The same after `if`. With `or` it is a list in parentheses: part 31.
   - Stays: `click the "Save" Button, click the "Cancel" Button`, and with `, and` between them.
   - As built the refused lines are refused, and those that stay read.
+- **Two whole steps have a comma between them** (Dan, 2026-12-28): `click the "A" Button, and click the "B" Button`, or the comma alone.
+  - Refused: `click the "A" Button and click the "B" Button`. As built it reads.
+  - With `or`, and for `and` in a list of steps, see part 31.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
-  - Whole steps joined by `and`: `click the "Go" Button and click the Checkbox`. With `or` they are always a list in parentheses: part 31.
   - What a step is given: `open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"`
 - **A how-many word with `of` in front of a list** (Dan, by voice, 2026-12-28): `at least`, `at most` and `exactly`, for values and for things.
   - `ensure the Row contains at least 2 of ("A", "B", and "C")`
@@ -929,6 +931,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the "A" Row is checked, and the "B" Row` is refused, and the message offers `(the "A" Row, and the "B" Row) are checked`.
   - `ensure (the "A" Row, and the "B" Row) are enabled` passes, and `ensure the "A" Row and the "B" Row are enabled` is refused.
   - `drag the "A" Row to the "B" Section, and the "C" Section` is refused.
+- **Two whole steps** (part 14), on a page with an "A" and a "B" Button:
+  - `click the "A" Button, and click the "B" Button` clicks "A", then "B".
+  - `click the "A" Button and click the "B" Button` is refused, and the message offers the comma.
 - **A list of steps** (part 31), on a page with an "Edit", an "OK" and a "Close" Button, and no "Save":
   - `(click the "Save" Button, or click the "OK" Button)` clicks "OK", after the normal wait for "Save".
   - `(click the "Save" Button, click the "Done" Button, or click the "OK" Button)` clicks "OK".
