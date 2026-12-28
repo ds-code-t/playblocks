@@ -316,7 +316,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `every Checkbox` and `all of the Checkboxes`.
   - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
   - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
-- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; what `in` has no form for as built is the past, `that was in`, and `that is immediately in`. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
+- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; the past keeps its `that` (`that had a Link`, part 17). The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; the past keeps its `that` (`that was in`, part 17), and `that is immediately in` has no short form as built. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
 - **Principle wording:** none changed. It applies "There is one way to write each thing".
 
 **Part 17, `that` only marks a filter, and `and` sets the level: decided** (Dan, by voice, 2026-12-27)
@@ -335,6 +335,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - With `not` as well: `click every Cell not containing "A"`, and `that does not contain "A"` is refused. `click every Checkbox that is not checked` stays.
   - It goes by the word, not by the step: `click the Checkbox that is checked` has its `that`, though a click has no assertion to mix it up with.
   - A how-many word needs no `that`: `click any Row with at least 3 Cells`. Its place says which one is the first (part 15).
+- **A filter about the past has its `that`** (Dan, by voice, 2026-12-28), since `contained`, `had` and `was in` have no filter form of their own, and look the same as the assertion.
+  - `click the Row that contained "Pending"`, `click the Row that had a Link`, `click the Button that was in the "Contact" Section`
+  - The assertion has none: `ensure the 2nd Row contained "Pending"`
+  - It asks what was so before, as the assertion does. Where a click on "Pay" turns the 2nd Row from "Pending" to "Paid", `click the Row that contained "Pending"` clicks the 2nd Row.
+  - **As built it reads, but asks the page as it is now.** There it finds nothing; and where another Row says "Pending" by now, it clicks that one, the wrong Row, and says nothing (`case 'that'` in `src/steps/bind.ts`).
 - **`that` never says which thing the filter belongs to.** What follows it is part of the filter group, and no more.
 - **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing, and may only be its first (part 24).
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
@@ -350,11 +355,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:** `and that` and `or that` stay on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`); in every other place `or` goes back up as `and` does. The two joiners side by side in what describes one thing are refused (`containing "A" and containing "B" or containing "C"`): parentheses say which belong together. The line with parentheses already reads as ruled.
   - A check with `that` in front reads for each of the words refused above.
 - **Open:**
-  - The past in a filter, where the filter form has none: `that contained "A"`, `that was in the "Contact" Section`, `that had a Link`. `that was checked` is clear: it looks the same as the assertion.
-    - As built such a filter reads, and is asked of the page as it is now: where the 2nd Row said "A" and says "B" now, `click the Row that contained "A"` finds nothing. `ensure the 2nd Row contained "A"` does look back, to the start of the step before, or over the time it names (`in the last 1 minute`).
+  - How far back a filter about the past looks, and whether the thing may still be so (Dan asked to look into both). As built, for an assertion:
+    - It looks back to the start of the step before, whatever that step was: a click, or an assertion. With one more step between, `ensure the 2nd Row contained "Pending"` fails. A step with several phrases counts as one.
+    - With `in the last 1 minute` it looks back over that time, over a page load too.
+    - Any moment in that time counts, and so does now. So it passes where the Row still says it, and also where the Row says it only since the step before.
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
   - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
-- **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes.
+- **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes. A filter about the past has to look at the past, from the record of the page that the assertion uses; until it does, it clicks the wrong thing without a word.
 - **Principle wording:** none changed.
 
 **Part 18, `not` and lists: decided** (Dan, by voice, 2026-12-27)
@@ -654,6 +661,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Cell equaling 12` clicks "12", and `click every Cell that equals 12` is refused.
   - `click every Cell between 9 and 20` clicks "12", and `click every Cell that is between 9 and 20` is refused.
   - `ensure the 1st Cell contains "A"` passes.
+- **A filter about the past** (part 17), on a page where a click on "Pay" turns the 2nd Row from "Pending" to "Paid" and the 3rd from "New" to "Pending", takes the Link out of the 4th Row, and moves the "Go" Button from the "Contact" Section to the "Footer" Section. Each is the step right after that click:
+  - `click the Row containing "Pending"` clicks the 3rd.
+  - `click the 1st Row that contained "Pending"` clicks the 2nd.
+  - `click the Row that contained "New"` clicks the 3rd.
+  - `click the Row that had a Link` clicks the 4th.
+  - `click the Button that was in the "Contact" Section` clicks "Go".
+  - `ensure the 2nd Row contained "Pending"` passes.
+  - `click the Row contained "New"` is refused, and the message offers `that contained`.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
   - `ensure the Cell is not (displayed, and checked)` passes.
   - `ensure the Cell is not (displayed, or checked)` fails.
