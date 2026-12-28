@@ -336,6 +336,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `every Checkbox` and `all of the Checkboxes`.
+  - `'~position: {{p}}'` and `'position: {{p}}'` where `p` holds `first` or `last` (part 33). The first takes `next`, `previous`, `new` and `other` as well.
   - `every Cell equaling a date` and `every Cell that is a date`, once the second is built (part 34).
   - `all of ("A", and "B")` and `("A", and "B")`.
   - `none of ("A", and "B")` and `not ("A", or "B")`. `none of (…)` stands about 80 times in the repository.
@@ -713,18 +714,28 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: a how-many word is refused as the first of an item in a list of things, from the word's own list of places (part 27), with a message that says how to write it. Then the lines already written, not counted. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
-**Part 33, a saved number, or a saved name, before an element type: decided** (Dan, by voice, 2026-12-28)
+**Part 33, a saved number, name or position before an element type: decided** (Dan, by voice, 2026-12-28)
 
-- **Ruling:** right before an element type it is written which of the two is meant. With 3 saved as `n`, and `Total` saved as `name`:
+- **Ruling:** right before an element type it is written which of them is meant. With 3 saved as `n`, and `Total` saved as `name`:
 
 | Step | Means |
 |---|---|
+| `click {{n}} number Cells` | `click 3 Cells` |
 | `click 'number: {{n}}' Cells` | `click 3 Cells` |
+| `click the {{n}} position Cell` | `click the 3rd Cell` |
+| `click the 'position: {{n}}' Cell` | `click the 3rd Cell` |
 | `click "{{name}}" Cells` | `click "Total" Cells` |
 | `click {{n}} Cells` | a raw reference: a warning while writing (part 30), and when it runs `click 3 Cells` |
 | `click {{name}} Cells` | a raw reference: a warning while writing, and when it runs it stops with an error, since `Total Cells` is nothing the grammar reads |
 
-- **The same after a word that takes a number:** `click the first 'number: {{n}}' Cells`, `click the only 'number: {{n}}' Cells`.
+- **The word after converts, there as everywhere** (Dan, 2026-12-28): `{{n}} number` is the number that `n` is read as. So where `n` holds the number 3 or the text "3", `click {{n}} number Cells` does in all things what `click 3 Cells` does.
+- **Both ways of writing it stay** (Dan), since they have different jobs, the same for every value type:
+  - `{{n}} number`, the word after, converts what `n` holds.
+  - `'number: {{n}}'`, the label, says what is expected there, so a block knows it, and what does not fit is refused.
+  - Where it shows, with the number 3 saved as `n`: `ensure {{n}} text is "3"` passes, and `ensure 'text: {{n}}' is "3"` fails ("takes a text"). For a number and a position no value was found where the two end otherwise; only the message is another.
+- **The same wherever a number stands before an element type:** `click the first {{n}} number Cells`, `click the only {{n}} number Cells`, `click every Row with exactly {{n}} number Cells`, and each with the label. What is refused with a plain 3 (`every 3 Cell`) is refused with these.
+- **A position is a value type of its own, `position`:** it is read from 3, "3", `3rd`, `first`, `last` and `2nd to last`. With `every` it is as `every 3rd Cell`: `click every {{n}} position Cell`.
+  - The place words and the value type come from one source, the grammar's.
 - **In the editor:** where a number stands, the right-click menu offers a number or a reference. A reference picked there gets its `number:` by itself, from what the grammar's slot takes. The editor has no rule of its own for it.
 - **The spelling** is the one of held call 27: single quotes around it all, the kind, a colon, the reference.
 - **The warning names both clear forms,** `'number: {{n}}'` and `"{{n}}"`. That is the coordinating chat's wording, which Dan's answer followed.
@@ -733,8 +744,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Right before an element type every reference is the name. `click {{n}} Cells`, `click the only {{n}} Cells` and `click 'number: {{n}}' Cells` look for Cells called "3".
   - After `at least` and `exactly`, `'number: {{n}}'` is refused.
 - **Tried in a copy:** a reference with `number:` is read as a number wherever one may stand, with one line changed (`src/backbone/engine.ts`) and no conflict. With the bare name taken out of the grammar's `name`, `click {{n}} Checkboxes` clicked 3 of them, by the filling in of part 30. Finding the number of `'number: {{n}}'` when the step runs is still to be built: in the copy `click the first 'number: {{n}}' Checkboxes` read, and did not run.
-- **Open, with Dan:** a saved number as a place, as in `click the 3rd Cell`. As built `click the {{n}}rd Cell` runs, by the same filling in, and so does `{{n}}th`. The grammar has no place for it, and nothing was ruled on it.
-- **Follow-up work:** code: the two changes tried, and the number found when its phrase runs; the warning; the right-click menu from the grammar's slot. Of about 9,100 lines already written, three stop reading once the bare name goes: `wait for the {{name}} Download` in a test takes double quotes, `click {{which}} Button` stands in a comment, and `enter the {{cell}} text into the "Name" Textbox` in a test is about a saved Cell, not a name, and has to be looked at. Generated docs, guide, and tests.
+- **Tried in a copy, the word after:** with the form of part 34 and the bare name gone, `{{n}} number` and `{{n}} position` before an element type read with no conflict, and all the ways above ran as with the 3 or the `3rd` written out.
+  - By the templates alone it does conflict, since `the only {{x}} …` is told apart only by the second word after it. So the reference and its word are read as one where an element type, or what describes it, comes next, as `3 of` is read as one now. It is one rule: a value read as a kind stands where that kind may stand. Before an element type that is `number`, for how many, and `position`, for which one.
+  - Before a value type the word after stays a conversion of the value, as in `"5" number text`: `save {{n}} number emails in the Row as "a"` is refused in the copy, and `save 'number: {{n}}' emails in the Row as "a"` reads. Dan was not asked about it.
+- **As built, a position:** `click the {{n}}rd Cell` runs, by the filling in of part 30, and has its warning. `'~position: {{p}}'` takes a word, `first` or `last` among them, but no number.
+- **Follow-up work:** code: the changes tried, the value type `position`, and the value found when its phrase runs; the warning; the right-click menu from the grammar's slot. Of about 9,100 lines already written, three stop reading once the bare name goes: `wait for the {{name}} Download` in a test takes double quotes, `click {{which}} Button` stands in a comment, and `enter the {{cell}} text into the "Name" Textbox` in a test is about a saved Cell, not a name, and has to be looked at. Generated docs, guide, and tests.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Part 34, a value type does not stand right before an element type: decided** (Dan, by voice, 2026-12-28)
@@ -891,6 +905,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A saved number or name before an element type** (parts 30 and 33), on a page with 4 Checkboxes, and 5 Cells of which one says "3" and one "Total"; an earlier step saved 3 as `n` and `Total` as `name`:
   - `click 'number: {{n}}' Checkboxes` and `click the first 'number: {{n}}' Checkboxes` click 1, 2, 3. `click the only 'number: {{n}}' Checkboxes` fails, since there are 4.
   - `click the "{{name}}" Cell` clicks the one that says "Total", and `click the "{{n}}" Cell` the one that says "3".
+  - `click {{n}} number Checkboxes` clicks 1, 2, 3, the same with the text "3" saved as `n`, and with "3" saved from the Cell. With `Total` it stops, and the message says that it is no number.
+  - Each of these does what the line with 3 written out does: `click the first {{n}} number Checkboxes`, `click the last {{n}} number Checkboxes`, `click the only {{n}} number Checkboxes`, `ensure at least {{n}} number Checkboxes are displayed`, `ensure exactly {{n}} number Checkboxes are displayed`.
+  - `click the {{n}} position Checkbox` and `click the 'position: {{n}}' Checkbox` click 3, with 3, "3" and `3rd` in `n`; with `last` they click 4, and with `Total` they stop.
+  - `click every {{n}} position Checkbox` with 2 in `n` clicks 2 and 4.
+  - `ensure {{n}} text is "3"` passes, and `ensure 'text: {{n}}' is "3"` fails.
   - `click {{n}} Checkboxes` has a warning while writing that names both clear forms, and no error. It clicks 1, 2, 3, and the log says nothing of the reference.
   - `click {{name}} Cells` has the same warning. The step stops with an error, and the log mentions the reference.
   - `ensure at least {{n}} Checkboxes are displayed` has no warning, and passes.
