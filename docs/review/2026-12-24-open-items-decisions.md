@@ -858,13 +858,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **What is typed into a text, or into any other value, is that value and never a reference.** Curly brackets typed there are escaped by the editor: it shows `Hi {{name}}` as plain text, and the written step has `Hi \{{name}}`. Nobody has to type the escape.
 - **Text that comes from the page or from data is never a reference** (locked by Dan, 2026-12-05: double braces that arrive in data, a payload or page text are never taken for templates). It stays text when it is saved and read again.
 - **Beside earlier rulings:** a saved text is still filled in when it is read (Dan, 2026-12-07) where somebody wrote a reference in the step: `save "Hi {{name}}" as "t"`. Part 36 is about such a reference too, where nothing has saved the name.
-- **Not asked of Dan:** a reference somebody writes in a data file on purpose (`greeting: "Hi {{name}}"`). As built it is filled in when it is read. The lock is about brackets that only happen to be in the data; how the two are told apart in a file is to be settled.
+- **Not asked of Dan:** a reference somebody writes in a data file on purpose (`greeting: "Hi {{name}}"`). As built it is filled in when it is read. The lock is about brackets that only happen to be in the data; how the two are told apart in a file is to be settled with 0.4.
 - **As built, what goes against it:**
   - With a Cell that says `Hi {{name}}`, `save the Cell text as "t"` and then `enter "{{t}}" into the "Name" Textbox` types "Hi Bob". A value saved from code does the same.
   - The escape is lost in a save: after `save "Hi \{{name}}" as "t"`, `enter "{{t}}" into …` types "Hi Bob". `[~raw: {{name}}~]` is kept.
   - In the editor `{{name}}` typed into a text becomes a reference, and a text with a backslash in it is shown as it is written, escape and all (`segmentsOf` in `src/workbench/site/sentence.js`; read in the code, not tried).
 - **Follow-up work:** code: a saved value remembers which references were written in the step, and nothing else in it is ever filled in; the escape kept through a save. Generated docs, guide, and tests. With the editor investigation of part 12: the pill, the escaping both ways, also of a backslash that is itself typed before a bracket, and pasted text.
-- **Dan's idea for later, not ruled:** the editor keeps track of the references, points out one that nothing saves, and offers a library of them, in the toolbox or beside it.
+- **Dan's ideas for the editor work, not ruled** (2026-12-28):
+  - The editor keeps track of the references, points out one that nothing saves, and offers a library of them, in the toolbox or beside it.
+  - The pill has a drop-down of the references already defined: first those in scope, and below them those that are out of scope or not certain, which can still be picked. A new name is typed in as free text.
+  - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
