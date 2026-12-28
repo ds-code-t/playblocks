@@ -1029,7 +1029,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click the active Tab` | the 3rd |
 | `close the active $TAB` | the 3rd |
 
-  - **Dan's reason:** a tab can always be seen, active or not. What is hidden is what belongs to it: on the page the tab panel, in the browser the page of that tab. So a `$TAB` compares to a Tab on the page, and its page to the tab panel. Dan went back and forth on it, and agrees for this reason only: it is the same as on the page.
+  - **Dan's reason:** a tab can always be seen, active or not. What is hidden is what belongs to it: on the page the tab panel, in the browser the page of that tab. So a `$TAB` compares to a Tab on the page, and its page to the tab panel. Dan held it on this ground ("hold that"): it is the same as on the page.
+  - `click the "Go" Button` clicks the one on the page of the 3rd tab, the page that can be seen, and `$URL` is the address of that page for the same reason.
   - The active tab is still the default context (part 44): it says where a thing is looked for, not which `$TAB` is meant.
 - **The name `$TAB`** is part 44.
 - **Still open with Dan:**
