@@ -201,8 +201,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference in the grammar itself: one place (`order.count`), and it reads with no conflict (tried in a copy). The value is then looked up when its phrase runs, which was not tried.
   - A bug as built, to be mended with it: a value saved earlier in the same line is not seen there. Where an older one stands under the name, the old one is used and nothing says so (`save 9 as "n", ensure at least {{n}} Cells are displayed`, above).
   - In the editor: the number as a block inside the how-many word's, to be swapped for a reference, made from the grammar's slot. As built `at least 3 Checkboxes` stands whole in the menu of element types, and so does `the only 3 Checkboxes`; a line with `at least {{n}}` is no blocks at all, only a text.
-- **Open, with Dan:** `the only {{n}} Cells`, and a saved number where no how-many word stands in front. As built, right before an element type a reference is the name: `click the only {{n}} Cells` and `click {{n}} Cells` look for Cells called "3", and `click the first {{n}} Cells` too. In the slot of `the only` a reference could be the number or the name.
-  - A kind before the reference (held call 27), as in `enter 'number: {{n}}' into the "Age" Textbox`, says what the reference holds. As built it is refused after `at least`, and in `click 'number: {{n}}' Cells` it is read as the name.
+- **A saved number right before an element type** is written with its kind, and a saved name in double quotes: part 33.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
@@ -638,6 +637,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Ruling:** a rule is checked as soon as everything it asks about is known. With no reference that is while writing. With a reference it is when the step runs, once the reference is filled in.
 - **In the editor, where a reference leaves something unknown:** it can be built, also with blocks that are not suggested there, and the editor shows a warning. It is not refused.
 - **When the step runs:** the same rule is checked on the line as filled in. Where it does not fit, the step stops, and a clear message says what does not fit.
+- **A raw reference** (Dan, by voice, 2026-12-28), one written bare where the grammar has no place for it, is tied to no template, since what it will hold is not known. So the editor lets nearly anything stand around it.
+  - The warning in the editor can be ignored.
+  - When the step runs, the log mentions it only where the step fails or stops with an error. Where the step works, the log says nothing of it.
+  - It is so for every raw reference. Right before an element type, for one: `click {{n}} Cells` (part 33).
+  - Read from it by the coordinating chat and this one, for Dan to correct: where the grammar does have a place for a reference (`enter {{x}} into the "Name" Textbox`, and the number of `at least {{n}}`, part 10), nothing is unknown about the line, and there is no warning.
+- **Beside 0.1 part 1:** the two do not meet. That warning is about the page, a place that is not there when the step runs, and it is given though the check passes. This one is about how the line is written.
 
 | Step | While writing | When it runs |
 |---|---|---|
@@ -706,6 +711,30 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:** the filter after a list of things reads and runs as said, without the comma of part 21. `click (every 2nd Row)` reads, with and without a filter after it.
 - **Follow-up work:** code: a how-many word is refused as the first of an item in a list of things, from the word's own list of places (part 27), with a message that says how to write it. Then the lines already written, not counted. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
+
+**Part 33, a saved number, or a saved name, before an element type: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** right before an element type it is written which of the two is meant. With 3 saved as `n`, and `Total` saved as `name`:
+
+| Step | Means |
+|---|---|
+| `click 'number: {{n}}' Cells` | `click 3 Cells` |
+| `click "{{name}}" Cells` | `click "Total" Cells` |
+| `click {{n}} Cells` | a raw reference: a warning while writing (part 30), and when it runs `click 3 Cells` |
+| `click {{name}} Cells` | a raw reference: a warning while writing, and when it runs it stops with an error, since `Total Cells` is nothing the grammar reads |
+
+- **The same after a word that takes a number:** `click the first 'number: {{n}}' Cells`, `click the only 'number: {{n}}' Cells`.
+- **In the editor:** where a number stands, the right-click menu offers a number or a reference. A reference picked there gets its `number:` by itself, from what the grammar's slot takes. The editor has no rule of its own for it.
+- **The spelling** is the one of held call 27: single quotes around it all, the kind, a colon, the reference.
+- **The warning names both clear forms,** `'number: {{n}}'` and `"{{n}}"`. That is the coordinating chat's wording, which Dan's answer followed.
+- **`at least {{n}}`, `at most {{n}}` and `exactly {{n}}`** need no kind: only a number can stand there (part 10).
+- **As built:**
+  - Right before an element type every reference is the name. `click {{n}} Cells`, `click the only {{n}} Cells` and `click 'number: {{n}}' Cells` look for Cells called "3".
+  - After `at least` and `exactly`, `'number: {{n}}'` is refused.
+- **Tried in a copy:** a reference with `number:` is read as a number wherever one may stand, with one line changed (`src/backbone/engine.ts`) and no conflict. With the bare name taken out of the grammar's `name`, `click {{n}} Checkboxes` clicked 3 of them, by the filling in of part 30. Finding the number of `'number: {{n}}'` when the step runs is still to be built: in the copy `click the first 'number: {{n}}' Checkboxes` read, and did not run.
+- **Open, with Dan:** a saved number as a place, as in `click the 3rd Cell`. As built `click the {{n}}rd Cell` runs, by the same filling in, and so does `{{n}}th`. The grammar has no place for it, and nothing was ruled on it.
+- **Follow-up work:** code: the two changes tried, and the number found when its phrase runs; the warning; the right-click menu from the grammar's slot. Of about 9,100 lines already written, three stop reading once the bare name goes: `wait for the {{name}} Download` in a test takes double quotes, `click {{which}} Button` stands in a comment, and `enter the {{cell}} text into the "Name" Textbox` in a test is about a saved Cell, not a name, and has to be looked at. Generated docs, guide, and tests.
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -833,6 +862,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - With `banana` saved as `howMany` the step stops, and the message names `banana`.
   - In the editor, a block that is not suggested can be dropped beside the reference. It stays, with the warning.
   - `playblocks check` and the editor say the same of each of these lines.
+- **A saved number or name before an element type** (parts 30 and 33), on a page with 4 Checkboxes, and 5 Cells of which one says "3" and one "Total"; an earlier step saved 3 as `n` and `Total` as `name`:
+  - `click 'number: {{n}}' Checkboxes` and `click the first 'number: {{n}}' Checkboxes` click 1, 2, 3. `click the only 'number: {{n}}' Checkboxes` fails, since there are 4.
+  - `click the "{{name}}" Cell` clicks the one that says "Total", and `click the "{{n}}" Cell` the one that says "3".
+  - `click {{n}} Checkboxes` has a warning while writing that names both clear forms, and no error. It clicks 1, 2, 3, and the log says nothing of the reference.
+  - `click {{name}} Cells` has the same warning. The step stops with an error, and the log mentions the reference.
+  - `ensure at least {{n}} Checkboxes are displayed` has no warning, and passes.
+  - In the editor, a reference picked for the number of `click 3 Checkboxes` writes `click 'number: {{n}}' Checkboxes`, and the stored line opens as the same blocks.
 - **A complete part after a comma** (part 14), on a page where the "A" Row is checked and enabled, and the "B" Row is enabled and not checked:
   - `ensure the "A" Row is checked, and the "B" Row is enabled` passes.
   - `ensure the "A" Row is checked, and the "B" Row is checked` fails.
