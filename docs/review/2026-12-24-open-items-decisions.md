@@ -271,6 +271,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click any Row with at least 3 Cells` passes and clicks nothing
   - `click every Row with at least 3 Cells` fails, by its `every`
 - **The same word, first:** `click at least 3 Rows` fails with two Rows.
+- **The first one stands outside what it wraps**, as a piece of its own: part 28.
 - **Each phrase has a first one of its own:** in `in every 3rd "Contact" Section, click at least 3 Checkboxes` either can fail (part 11).
 - **Open, with Dan:** `click any Checkbox in the "Contact" Section` where there is no such Section. By this part it passes, if `in …` is a filter like the others; whether a plain `in` is a filter or the place to look is not settled.
 - **Follow-up work:** code, with the one picker of part 9; tests. Whether it holds as built was not checked.
@@ -507,6 +508,31 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the assertion as a place of its own for how-many words, and `any` not in it; the message for a refused `any` offers `at least 1`. The rules for counting, which the check of the principles found in two places in the code, become one. The lines already written: at least 89 in 19 files have `any` in front of what an assertion is about. Generated docs, guide, and thorough tests once it is built (Dan).
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
+**Part 28, the first how-many word, the filter group and the assertion are three pieces: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** the first how-many word and the assertion at the end both stand outside the filter group, and act on it. All that stands between them is the group. Dan wants this distinction made clear wherever the grammar is explained.
+
+`ensure at least 2 Rows with at least 1 Link are displayed`
+
+| Piece | In this step | What it does |
+|---|---|---|
+| the first how-many word | `at least 2` | says how many must pass |
+| the filter group | `Rows with at least 1 Link` | describes what matches |
+| the assertion | `are displayed` | says what must be true |
+
+- **The group is a real piece**, in the grammar and in the editor. It can be moved from one step to another, and the first how-many word stays where it was: `Checkbox in the "Contact" Section` is the same group in
+  - `click any Checkbox in the "Contact" Section`
+  - `ensure every Checkbox in the "Contact" Section is checked`
+- **No marker word is needed**, since each piece already shows what it is:
+  - The first how-many word follows the step's own word (`click`, `ensure`, `if`, `in`). A later one follows a filter word, as in `with at least 1 Link`, and belongs to the group.
+  - The assertion shows by its form: `is checked` is the assertion, `that is checked` is a filter in the group (part 17).
+- **With parentheses:**
+  - Reads: `click every (Row with at least 1 Cell)`
+  - Refused: `click (every Row) with at least 1 Cell`, since the first how-many word cannot be inside the group.
+- **As built** it behaves so (part 15), but is not made so. The how-many word is part of the noun, and in the editor a dropdown inside the element's block, so it moves along with the block. Of the two lines above, the first is refused and the second reads.
+- **Follow-up work:** code: the group as a piece of the grammar, the how-many word outside it, and the editor's blocks made from that; generated docs, guide, and tests.
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -656,6 +682,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `if at least 1 Checkbox is checked, click the "Go" Button` clicks "Go". With none checked, and with no Checkbox, it clicks nothing and passes.
   - `click any "Go" Button`, as the step under an `if`, reads: it is an action.
   - In the editor: the how-many words offered for a click have `any` and a plain number and no `exactly`; those offered for an assertion have `exactly`, `at least` and `at most`, and neither `any` nor a plain number. An `if` offers the same as an assertion.
+- **The three pieces** (part 28), on a page with 3 Rows, of which the 1st and the 2nd have a Link:
+  - `ensure at least 2 Rows with at least 1 Link are displayed` passes; with `at least 3` in front it fails
+  - `click every (Row with at least 1 Link)` clicks the 1st and the 2nd, as `click every Row with at least 1 Link` does
+  - `click (every Row) with at least 1 Link` is refused
+  - In the editor: the group moved from `click any Checkbox in the "Contact" Section` into an `ensure every … is checked` leaves `any` behind
 - **`and` mixed with `or`** (part 25), on a page with three Cells: "A", "B" and "B C":
   - `click every Cell (containing "A", or (containing "B", and containing "C"))` clicks "A" and "B C".
   - `click every Cell ((containing "A", or containing "B"), and containing "C")` clicks "B C" only.
