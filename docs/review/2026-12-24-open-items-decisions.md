@@ -335,12 +335,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Reads: `click any Checkbox in the "Contact" Section`, `click any Checkbox not in the "Contact" Section`, `ensure the Checkbox is in the "Contact" Section`
   - To be refused, and read as built: `click any Checkbox that is in the "Contact" Section`, `click any Checkbox that is not in the "Contact" Section`
 - **The rule behind both** is what `that` is for: see part 17. By it `that contains` goes too, and `that` before every other check that has a filter form.
+- **What stays: `is` and `equals`** (Dan, part 42), and with them `every Cell equaling a date` beside `every Cell that is a date`.
 - **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A", and "B")`.
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `every Checkbox` and `all of the Checkboxes`.
   - `'~position: {{p}}'` and `'position: {{p}}'` where `p` holds `first` or `last` (part 33). The first takes `next`, `previous`, `new` and `other` as well.
-  - `every Cell equaling a date` and `every Cell that is a date`, once the second is built (part 34).
   - `all of ("A", and "B")` and `("A", and "B")`.
   - `none of ("A", and "B")` and `not ("A", or "B")`. `none of (…)` stands about 80 times in the repository.
   - `at least 2 of the Rows` and `at least 2 Rows`.
@@ -778,7 +778,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `is a Button`: what the thing itself is. An element type has a capital.
   - `is a date`: what the thing says, all of it, as in `is "Total"`. A value type has none.
 - **As built:** `every date Cell` picks what the whole Cell is, and `containing a date` works as said. `is a date` and `is not a date` of a Cell read, and stop when they run ("no thing is a date"), but `is (a date or a number)` of the same Cell passes. `that equals a date` picks what `that is a date` is to pick.
-- **For the review of unnecessary forms** (part 16): `that equals a date` beside `that is a date`, and `equals` beside `is` in an assertion. By part 17 `that equals` goes in any case, since it has a filter form; that leaves `every Cell equaling a date`.
+- **`equals a date`** stays beside `is a date` (part 42), and as a filter it is `every Cell equaling a date`. `that equals` goes, since it has that filter form (part 17).
 - **Follow-up work:** code: `ValueType:kind` goes from `noun.core`, with a message that offers both filters; `is` with a value type of a thing (`ofType` in `src/lexicon/evaluate.ts`), for every value type, with `not`, as a filter and as an assertion. One line already written has the form that goes, the grammar's example `click the number Cell`. Tests that hold the refusal, generated docs, guide.
 - **Principle wording:** none changed.
 
@@ -955,6 +955,26 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Open:** what the shared root is called, and what else stands on it.
 - **As built:** `Thing` and `data` are two roots with nothing above them. `count` is a member of `Thing`, and `the emails' count` is refused (part 35). `label` is a member of `Element`, one level below `Thing`, so what is not on a screen has none.
 - **Follow-up work:** code: the shared root with `count` on it, once, and `label` on `Thing`. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
+
+**Part 42, `is` and `equals` both stay: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** they are two words, each with a meaning of its own, though most of the time they give the same answer. So they are no unnecessary form of each other (part 16).
+  - With a value they mean the same by default: `ensure the Status is "Done"`, `ensure the Status equals "Done"`. A type or a profile can define each by itself, so that one goes by what is shown and the other by what is stored.
+  - `is` also asks for a state, `is checked`, and for what something is, `is a Dropdown`.
+- **What something is goes up the line of its variants** (Dan). With Country Dropdown a variant of Dropdown, and one of them saved as `el`:
+
+| Assertion | Result |
+|---|---|
+| `ensure '{{el}}' is a Country Dropdown` | passes |
+| `ensure '{{el}}' is a Dropdown` | passes |
+| `ensure '{{el}}' is an Element` | passes |
+| `ensure '{{el}}' is a Button` | fails |
+
+  - Not the other way round: a plain Dropdown is no Country Dropdown.
+- **Beside earlier rulings:** the same as Dan's lock of 2026-12-11 (23:08, the three uses of `is`), and of 2026-12-12 (the two are similar words, no duplicate). The line of variants fits Dan's earlier lock that a variant is accepted wherever its parent is, and that being found by the parent's query is another matter.
+- **As built, what goes against it:** `is a Dropdown` asks whether the query of Dropdown finds the element, and does not look at the line of variants. The table holds where Country Dropdown is a real `<select>`. With a Star Dropdown of the project's own, built on Dropdown and drawn as a plain box, `ensure the Star Dropdown is a Dropdown` fails.
+- **Follow-up work:** code: `is a` with an element type goes up the line of variants, from the type the element was found as, and one that no type was said of is asked by the queries. Tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1291,6 +1311,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Rows' count is 1` and `ensure the emails' count is 2` pass.
   - `ensure the Row's label is "Total"` passes. With a type of the project's own that defines its `label`, that one is read.
   - A value type has no `label`: `ensure "{{home}}" address's label is "Home"` is refused, until the project defines one for it.
+- **What something is** (part 42), on a page with a `<select>` that is a Country Dropdown, another that is a plain Dropdown, and a plain box that is a Star Dropdown, both types of the project's own built on Dropdown:
+  - `save the Country Dropdown as "el"`, then `ensure '{{el}}' is a Dropdown` and `is a Country Dropdown` pass, and `is a Button` fails.
+  - `ensure the 2nd Dropdown is a Country Dropdown` fails.
+  - `ensure the Star Dropdown is a Dropdown` passes.
+  - With a Status type whose `equals` goes by the stored value "done_1", `ensure the Status is "Done"` and `ensure the Status equals "done_1"` pass, and `ensure the Status equals "Done"` fails.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
