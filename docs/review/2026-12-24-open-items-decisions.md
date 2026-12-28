@@ -180,7 +180,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - for `more than 3`: `at least 4 Checkboxes`
   - for `fewer than 3`: `at most 2 Checkboxes`
 - **Read from it by the chat, for Dan to correct:** only the count of things goes. Comparing a value (`is more than 3`, `is less than 3`) stays.
-- **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`). A count in the middle only filters (part 15).
+- **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
@@ -462,6 +462,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the three lines above are refused, and the message offers the two lists; the filter lists come with part 20. Generated docs and tests.
 - **Principle wording:** none changed.
 
+**Part 26, `the only` counts the things, `exactly` counts how many pass: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** both words stay, since they count at different moments.
+  - `the only 3` is said of the filter group, and of nothing outside it: there are three of them, and no more. The check comes after that. `ensure the only 3 Checkboxes are checked` fails where there are 5, whichever are checked.
+  - `exactly 3` is said of the group together with the check: three pass, not more and not fewer, however many there are. `ensure exactly 3 Checkboxes are checked` passes with 5 Checkboxes of which 3 are checked, whichever 3.
+- **In an action, `the only 3` works as before:** `click the only 3 Checkboxes` fails where there are 5.
+- **In an action, `exactly` is refused:** `click exactly 3 Checkboxes`. The plain number says it already, `click 3 Checkboxes`: three get the click, and it does not matter that there are more. So `exactly` would be a duplicate there (part 19), and it is not offered.
+- **A plain number does not stand in for `exactly` in an assertion:** `ensure 3 Checkboxes are checked` is about the first 3 (part 3), so it fails where 2, 3 and 4 are the checked ones.
+- **As built:** simple, and there already. Each how-many word is one row of one table (`src/lexicon/quantity.ts`), which is given how many there are and how many passed. An assertion and an `if` with either word run as ruled, and `click exactly 3 …` is refused. `ensure 3 Checkboxes are checked` is refused as built: a plain number stands only in an action.
+- **Open, with Dan:** `exactly` where no check follows it, in a filter (`every Row with exactly 3 Cells`) and in a context phrase (`in exactly 3 Rows, …`). As built it counts the things there, as `the only 3` does.
+- **Follow-up work:** code: the plain number in an assertion. Generated docs, and tests.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -589,6 +602,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
   - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
   - `click every Button containing "Save" in the "Contact" Section` is refused.
+- **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
+  - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
+  - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
+  - `ensure the only 3 checked Checkboxes are displayed` passes: `the only` counts the filter group.
+  - `ensure 3 Checkboxes are checked` fails: the first 3 are taken, and 1 is not checked.
+  - `click the only 3 Checkboxes` fails and clicks nothing, and `click the only 3 checked Checkboxes` clicks 2, 3 and 4.
+  - `click 3 Checkboxes` clicks 1, 2 and 3.
+  - `click exactly 3 Checkboxes` is refused, and the message offers `click 3 Checkboxes` and `click the only 3 Checkboxes`.
 - **`and` mixed with `or`** (part 25), on a page with three Cells: "A", "B" and "B C":
   - `click every Cell (containing "A", or (containing "B", and containing "C"))` clicks "A" and "B C".
   - `click every Cell ((containing "A", or containing "B"), and containing "C")` clicks "B C" only.
