@@ -1198,7 +1198,7 @@ using the ("Shop", and "Slow") Profiles:
 - **As built:**
   - `for {{order}}, enter "{{city}}" into the Textbox` types the city of the order: the fields of data are in scope already. `in {{order}}, …` is refused, "nothing on the page".
   - A save by a step in such a block wins over the field, and one from before the block does not.
-  - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to some 40 others, and have no root to inherit from.
+  - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to more than 30 others, and have no root to inherit from.
   - What is a setting is told by where it is written, `profile({ waitTime: 5000 })`.
   - Only a definition can start from another one (`above: true`), plain data cannot.
 - **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); a root for the settings beside those of the element types and the value types (part 41); how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; `in` with data. The editor in the workbench. Generated docs, guide and tests.
