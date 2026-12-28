@@ -821,15 +821,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | Written | Is | The step |
 |---|---|---|
 | `{{nmae}}` | a piece of the grammar, with nothing there | stops with an error |
-| `'{{nmae}}'`, `'number: {{nmae}}'` | the same, with a label or without | stops with an error |
+| `'{{nmae}}'`, `'number: {{nmae}}'` | a value that is `null`, with a label or without | stops with an error wherever a value is needed, and names the reference; goes on where `null` fits |
 | `"{{nmae}}"` | a text, the letters `{{nmae}}` | goes on |
 
-- **Dan's reason:** bare or in single quotes it is used as grammar, and is neither a keyword nor a spacer nor a thing, so it is syntax that does not exist. In double quotes it is a text, and one sometimes wants to save or use a reference that is not filled yet.
+- **Dan's reason:** bare it is used as grammar, and is neither a keyword nor a spacer nor a thing, so it is syntax that does not exist. In single quotes it is one thing of its own, only with nothing in it. In double quotes it is a text, and one sometimes wants to save or use a reference that is not filled yet.
 - **It is so for every bare one,** also where the grammar has a place for a value (Dan, asked about this very line): `enter {{nmae}} into the "Name" Textbox` stops when it runs. Curly brackets are no part of the grammar, and what is no quoted value either is nothing. In an `if` as well: it does not count as "no".
-- **To ask whether something was saved,** the double quotes are written: `ensure "{{nmae}}" is not resolved`. Bare it stops, by the rule.
+- **To ask whether something was saved,** the single quotes are written: `ensure '{{nmae}}' is not resolved` passes, and `if '{{nmae}}' is not resolved, …` goes on. Bare it stops, by the rule.
+  - `is resolved` said of a text in double quotes stays (locked by Dan, 2026-12-05: `ensure "{{message}}" is fully resolved`). It asks whether every reference in the text is filled, so `ensure "{{nmae}}" is not resolved` passes too, as built. Dan finds the single quotes the better form here.
+- **Open, with Dan:**
+  - A comparison with nothing, `if '{{nmae}}' is "Total", …`: as built it stops. The chat reads it so from the ruling, since a value is needed there. Suggested is the rule of part 6: what asks whether something is there takes `null` (`is resolved`, `exists`, `has a value`, `has no value`), and everything else needs a value and stops.
+  - Whether "never saved" and "saved as `null`" differ. As built only `is resolved` tells them apart: it holds for a saved `null`, and everything else stops on both.
 - **Beside earlier rulings:**
-  - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references, which Dan confirmed, and by the same ruling for those in single quotes. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
-  - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`. What stays of that lock: inside a text it stays as written, and is filled in later.
+  - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references, which Dan confirmed, and for those in single quotes where a value is needed. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
+  - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`, for bare ones. In single quotes that lock stays, so that a step can ask whether it is there. What else stays of it: inside a text it stays as written, and is filled in later.
   - It fits held call 27 (`'{{x}}'` is one sealed value), and parts 30 and 33: the editor's warning for a raw reference stays, and the step stops when it runs.
 - **It does not guess what was meant** (Dan): with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters. The log has the warning.
 - **Where a step fails with one in double quotes,** its message says plainly that the reference is not resolved (Dan).
@@ -840,7 +844,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Row contains "{{nmae}}"` and `click the "{{pso}}" Button` stop. By the ruling they look for the letters.
   - `ensure {{nmae}} is not resolved` passes.
   - After `save "{{nmae}}" as "t"` and `save "Bob" as "nmae"`, `enter "{{t}}" into …` types `{{t}}`. With `save "Hi {{nmae}}" as "t"` it types "Hi Bob", as it should (Dan, 2026-12-07: a value saved with a reference in it is filled in when it is read).
-- **As built, what fits:** `'number: {{n}}'` and `'Button: {{x}}'` stop, and name the reference.
+- **As built, what fits:** `'{{n}}'`, `'number: {{n}}'` and `'Button: {{x}}'` stop, and name the reference: in `click '{{n}}' Cells`, `enter '{{n}}' into …`, `save '{{n}}' as "t"`, and each comparison. `ensure '{{n}}' is not resolved` passes.
+- **As built, more that does not:** `ensure '{{n}}' has no value` and `ensure '{{n}}' does not exist` stop too, where `null` would fit.
 - **Follow-up work:** code: the places above, and one message for all that stop, which names the reference and says that nothing has saved it; what the setting `unresolved` still covers, now that it is about double quotes only. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
@@ -1188,7 +1193,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `enter {{nmae}} into the "Name" Textbox` stops and types nothing. `enter "{{nmae}}" into the "Name" Textbox` types `{{nmae}}`, with a warning in the log.
   - `ensure the Row does not contain "{{nmae}}"` passes, with a warning in the log.
   - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters, and the message says that `{{nmae}}` is not resolved. On a page whose Row says `{{nmae}}` it passes.
-  - `ensure "{{nmae}}" is not resolved` passes, and `ensure {{nmae}} is not resolved` stops.
+  - `ensure '{{nmae}}' is not resolved` passes, and so does it with double quotes. `ensure {{nmae}} is not resolved` stops.
+  - `if '{{nmae}}' is not resolved, click the "Go" Button` clicks "Go".
   - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
 - **Curly brackets that are only text** (part 37), on a page with a "Name" Textbox and one Cell that says `Hi {{name}}`, with "Bob" saved as `name`:
   - `enter "Hi {{name}}" into the "Name" Textbox` types "Hi Bob", and `enter "Hi \{{name}}" into the "Name" Textbox` types `Hi {{name}}`.
