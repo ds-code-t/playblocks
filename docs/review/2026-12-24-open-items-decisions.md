@@ -336,6 +336,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `every Checkbox` and `all of the Checkboxes`.
+  - `every Cell equaling a date` and `every Cell that is a date`, once the second is built (part 34).
   - `all of ("A", and "B")` and `("A", and "B")`.
   - `none of ("A", and "B")` and `not ("A", or "B")`. `none of (…)` stands about 80 times in the repository.
   - `at least 2 of the Rows` and `at least 2 Rows`.
@@ -751,13 +752,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Beside earlier rulings:**
   - No ruling was found for the form that goes. It came with the first grammar of 2026-12-13.
   - `that is a date` is what Dan held on 2026-12-13: `the Cell is an address` is the assertion, `the Cell that is an address` the filter.
-  - It turns around a call made while building (L1565), that `is a date` of a thing is refused as it is read, since no thing is a date.
+  - It turns around a call made while building (L1565, in A4 of the triage), that `is a date` of a thing is refused as it is read, since no thing is a date.
 - **`is` keeps one meaning for each kind of word after it,** and the word tells which:
   - `is checked`: a state.
   - `is a Button`: what the thing itself is. An element type has a capital.
   - `is a date`: what the thing says, all of it, as in `is "Total"`. A value type has none.
 - **As built:** `every date Cell` picks what the whole Cell is, and `containing a date` works as said. `is a date` and `is not a date` of a Cell read, and stop when they run ("no thing is a date"), but `is (a date or a number)` of the same Cell passes. `that equals a date` picks what `that is a date` is to pick.
-- **For the review of unnecessary forms** (part 16): `that equals a date` beside `that is a date`, and `equals` beside `is` in an assertion.
+- **For the review of unnecessary forms** (part 16): `that equals a date` beside `that is a date`, and `equals` beside `is` in an assertion. By part 17 `that equals` goes in any case, since it has a filter form; that leaves `every Cell equaling a date`.
 - **Follow-up work:** code: `ValueType:kind` goes from `noun.core`, with a message that offers both filters; `is` with a value type of a thing (`ofType` in `src/lexicon/evaluate.ts`), for every value type, with `not`, as a filter and as an assertion. One line already written has the form that goes, the grammar's example `click the number Cell`. Tests that hold the refusal, generated docs, guide.
 - **Principle wording:** none changed.
 
