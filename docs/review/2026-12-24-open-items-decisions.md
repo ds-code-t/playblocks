@@ -795,8 +795,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A profile may set data as its default too. With that text as the default, `ensure the emails' count is 2` does what the first line with the text does.
 - **Dan's condition:** elegant, with no exceptions to the rule and no patches. So the default goes through the same code as a context that is written.
 - **It closes** what part 10 left open, how `count` is worded: `the emails' count` beside `the Rows' count`.
+- **Page and data are contexts side by side** (Dan, by voice, 2026-12-28, later the same day). They nest in each other and do not get in each other's way.
+  - A thing looks in the nearest context that can hold it. If none of those written can, it looks in the default context.
+  - `for every Data Row in {{orders}}: in the "Contact" Section, enter "{{name}}" into the Textbox`: the Textbox is looked for in the Section, `{{name}}` comes from the row.
+  - `in "{{note}}", click the "Go" Button` clicks the Button on the page: a text can hold no Button. This replaces what stood here before, that it stops.
+  - **No error for such a wording,** though nobody should write it. Dan: "we don't want to like tweak and try to force people into some things, because then we have to account for every edge case". A step can come out like that when references fill it in.
+  - **What it costs, told to Dan:** with a data context written by mistake, a click goes to the page and does not stop.
 - **Follows from the rule, not asked of Dan:**
-  - An element type stands in no text, so `in "{{note}}", click the Button` stops, as it does as built (`docs/principles.md`: an element type can only be found in a context). It does not go on to the page.
   - With a context of several, `in every Row, ensure the emails' count is 4` asks it of each Row in turn (part 11).
 - **A value type says what a value is,** never where it came from or whom it belongs to (Dan, 2026-12-28, as the general principle for value types). A place or an owner is said by other words of the line.
 - **`the url` has no rule of its own** (Dan, 2026-12-28). It is matched in the text of the context, as `the email` is:
@@ -806,12 +811,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built, what goes against it:**
   - A value type with no place is refused when the step runs, in every context and in none: "nothing says what the email is looked for in" (`nowhere` in `src/steps/bind.ts`). `the emails' count` is refused by the grammar.
   - `the url` with no place, or with only a context, is the Page's address (`namesOwn` in `src/steps/bind.ts`). `url` is the only value type with such a rule: no other is also a member that is said with no owner.
-  - A value as a context stops the step: "a value is nothing on the page" (`elementsOf` in `src/steps/lexrun.ts`).
+  - A value as a context stops the step: "a value is nothing on the page" (`elementsOf` in `src/steps/lexrun.ts`). So does a row of data: `in the 1st Data Row in {{orders}}, click the "Go" Button`.
+  - Page and data go side by side only in a loop over data, where the row stays at hand inside a Section, and also with the Section outside the loop. There is no general way for it.
   - The default is fixed in the code: the tab's page, or the window of the app in focus. A project that defines the type `Default Context` for itself is not refused, and nothing changes.
   - What a profile can set is another thing, the `Main Area`: an element of the page, never a text. It is no written context: the finder has a way of its own for it (`unplaced` in `src/steps/finder.ts`).
   - With a Main Area, `Default Context` means two things: `in the Default Context, click the "Publish" Button` looks in the Main Area, and `click the "Publish" Button in the Default Context` on the whole page.
 - **Tried in a copy:** the grammar takes `the emails' count` with one form more and no conflict, and all of some 9,100 lines already written still read. A quoted text before the comma does not clash with a quoted name, which always has its type after it (`in the "Contact" Section, …`). With a Row, a Section, a Cell in a Row, a text and no context the counts ran as ruled. Not tried: a default set by a profile, several places at once, and a desktop app.
-- **Follow-up work:** code: one current context that every phrase asks, whether it is an element or data; the default as its first value, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data. The rule for `url` goes, and the 8 lines already written with a plain `the url`, which all mean the address, take `the Page's url`.
+- **Follow-up work:** code: one list of the contexts a step is in, page and data alike, in which every phrase takes the nearest that can hold what it looks for; the default as its first entry, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data. The rule for `url` goes, and the 8 lines already written with a plain `the url`, which all mean the address, take `the Page's url`.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 and 25.
 
 **Part 36, a reference that nothing has saved: decided** (Dan, by voice, 2026-12-28)
@@ -1276,7 +1282,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in the 1st Row, in the 2nd Cell, ensure the emails' count is 2` passes.
   - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2` passes, and so does `in "{{note}}", ensure the emails' count is 2`.
   - `in "no address here", ensure the emails' count is 0` passes.
-  - `in "{{note}}", click the "Go" Button` stops, and the message says that a text has no Button.
+  - `in "{{note}}", click the "Go" Button` clicks the "Go" Button on the page, with no error.
+- **Page and data side by side** (part 35), on a page with a "Search" Textbox first and then a "Contact" Section with a "Name" Textbox and a "Go" Button, with two rows saved as `orders`, whose `name` is "Ada" and "Bo":
+  - `for every Data Row in {{orders}}: in the "Contact" Section, enter "{{name}}" into the Textbox` types "Ada" and then "Bo" into "Name", and nothing into "Search".
+  - `in the "Contact" Section: for every Data Row in {{orders}}: enter "{{name}}" into the Textbox` does the same.
+  - `in the 1st Data Row in {{orders}}, click the "Go" Button` clicks it.
   - With a profile whose default context is the "Contact" Section, `ensure the emails' count is …` counts there only, and `click the "Go" Button` finds only its Button. The same lines with that Section written in front give the same.
   - With a profile whose default context is the text "Write to a@x.com or b@x.com", `ensure the emails' count is 2` passes.
   - In a desktop app, with no context, it counts in what that profile defines.
