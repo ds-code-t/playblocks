@@ -834,9 +834,17 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The same with two whole assertions: `if '{{status}}' is resolved, and '{{status}}' is "Done" then click the "Go" Button`. With `or` they are a list in parentheses (part 31).
   - `then` marks where the condition ends and what it does begins (Dan, 2026-12-11, 15:26). As built it is optional, a comma or a colon does the same, and a comma right before `then` is refused.
   - As built, the line with two whole assertions does so, with `and` and with `or`. The list after one reference is refused: "resolved" is taken for a state of elements there, and with nothing saved the step stops before it asks.
-- **Open, with Dan:**
-  - Which questions besides `is resolved` take `null`. Suggested is the rule of part 6: what asks whether something is there does (`exists`, `has a value`, `has no value`).
-  - Whether "never saved" and "saved as `null`" differ. As built only `is resolved` tells them apart: it holds for a saved `null`, and everything else stops on both.
+- **Never saved and saved with nothing in it are two questions** (Dan, by voice, 2026-12-28), since a forgotten save and an empty field are two problems. `is not resolved` asks whether it was never saved, `has no value` whether there is nothing in it, for whatever reason:
+
+| `x` was | `ensure '{{x}}' is not resolved` | `ensure '{{x}}' has no value` |
+|---|---|---|
+| never saved | passes | passes |
+| saved as an empty text | fails | passes |
+| saved as `null` | fails | passes |
+| saved as "Total" | fails | fails |
+
+  - `is resolved` and `has a value` are the opposites, line by line.
+- **Not asked yet:** whether `'{{x}}' does not exist` takes `null` too, as the rule of part 6 suggests.
 - **Beside earlier rulings:**
   - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references, which Dan confirmed, and for those in single quotes where a value is needed. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
   - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`, for bare ones. In single quotes that lock stays, so that a step can ask whether it is there. What else stays of it: inside a text it stays as written, and is filled in later.
@@ -854,7 +862,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure {{nmae}} is not resolved` passes.
   - After `save "{{nmae}}" as "t"` and `save "Bob" as "nmae"`, `enter "{{t}}" into …` types `{{t}}`. With `save "Hi {{nmae}}" as "t"` it types "Hi Bob", as it should (Dan, 2026-12-07: a value saved with a reference in it is filled in when it is read).
 - **As built, what fits:** `'{{n}}'`, `'number: {{n}}'` and `'Button: {{x}}'` stop, and name the reference: in `click '{{n}}' Cells`, `enter '{{n}}' into …`, `save '{{n}}' as "t"`, and each comparison. `ensure '{{n}}' is not resolved` passes.
-- **As built, more that does not:** `ensure '{{n}}' has no value` and `ensure '{{n}}' does not exist` stop too, where `null` would fit.
+- **As built, more that does not:** `ensure '{{n}}' has no value` and `ensure '{{n}}' has a value` stop where nothing was saved, and also where an empty text was ("`{{n}}` holds nothing"). `ensure '{{n}}' does not exist` stops too. The column for `is not resolved` holds, for never saved, an empty text and "Total".
 - **Follow-up work:** code: the places above, and one message for all that stop, which names the reference and says that nothing has saved it; what the setting `unresolved` still covers, now that it is about double quotes only. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
@@ -1286,6 +1294,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `save "Hi {{nmae}}" as "note"` with `nmae` never saved: no warning in the log. Then `enter "{{note}}" into the "Name" Textbox` types "Hi {{nmae}}", and the log has the warning.
   - `ensure '{{nmae}}' is not resolved` passes, and so does it with double quotes. `ensure {{nmae}} is not resolved` stops.
   - `if '{{nmae}}' is not resolved, click the "Go" Button` clicks "Go".
+  - The table of part 36, each line of it: with `x` never saved, saved as an empty text, saved as `null` (by a value that comes from code or data, since `save null as "x"` does not read) and saved as "Total", `ensure '{{x}}' is not resolved` and `ensure '{{x}}' has no value`, and their opposites `is resolved` and `has a value`.
   - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
 - **Curly brackets that are only text** (part 37), on a page with a "Name" Textbox and one Cell that says `Hi {{name}}`, with "Bob" saved as `name`:
   - `enter "Hi {{name}}" into the "Name" Textbox` types "Hi Bob", and `enter "Hi \{{name}}" into the "Name" Textbox` types `Hi {{name}}`.
