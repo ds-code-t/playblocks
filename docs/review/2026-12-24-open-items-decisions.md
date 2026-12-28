@@ -429,6 +429,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: one check where a filter is given to its noun, the same for all of them (tried in a copy); and `and that` has to read with no `that` before it. Then the lines already written: about 35 in some 24 files, at least; some need parentheses as well. Generated docs and tests.
 - **Principle wording:** none changed.
 
+**Part 25, `and` mixed with `or` takes a list: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** neither `and` nor `or` goes first. A mix of the two with no parentheses is refused, everywhere: in filters, states, values, things and checks. Each list has one of them, and a mix is a list in a list:
+  - "A", or both "B" and "C": `click every Cell (containing "A", or (containing "B", and containing "C"))`
+  - "A" or "B", and also "C": `click every Cell ((containing "A", or containing "B"), and containing "C")`
+  - Refused: `click every Cell containing "A" or containing "B" and containing "C"`, and the same inside one pair of parentheses.
+- **Why:** "A or B and C" is read one way in mathematics and the other way in English. With a list there is one way to read it.
+- **It fits part 20:** what stands before the parentheses carries forward into the inner list too. A list may begin with a list, as the second line does.
+- **As built:** a mix of filters, of states, of values or of checks is refused. A mix is read where the two join different kinds: `ensure the Cell contains "A" or "B" and contains "C"` is taken as ("A" or "B"), and "C"; so are `click every Row that is displayed or enabled and containing "C"` and `click every Row with a Cell or a Link and containing "C"`. By this ruling they are refused as well, and the list in them takes its parentheses (part 14).
+  - Lists in lists read and run for values, states, things and checks, without the comma of part 21, and one may come first. The two filter lists of the ruling are refused at the `(`, as all filter lists (part 20). Tried in a copy of the grammar, both read with no conflict.
+- **Follow-up work:** code: the three lines above are refused, and the message offers the two lists; the filter lists come with part 20. Generated docs and tests.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -550,6 +563,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
   - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
   - `click every Button containing "Save" in the "Contact" Section` is refused.
+- **`and` mixed with `or`** (part 25), on a page with three Cells: "A", "B" and "B C":
+  - `click every Cell (containing "A", or (containing "B", and containing "C"))` clicks "A" and "B C".
+  - `click every Cell ((containing "A", or containing "B"), and containing "C")` clicks "B C" only.
+  - `click every Cell containing "A" or containing "B" and containing "C"` is refused, and so is `click every Cell (containing "A", or containing "B", and containing "C")`.
+  - `ensure the 1st Cell ((contains "A", or contains "B"), and contains "C")` fails, and `ensure the 1st Cell (contains "A", or (contains "B", and contains "C"))` passes.
+  - `ensure the 1st Cell contains "A" or "B" and contains "C"` is refused.
 - **A comma signals a list** (part 21), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "z", and Row 4 has a Cell "A" and a Cell with a Link "k":
   - `click every Row with (a Cell containing "A" and containing "B" and containing "C")` clicks Row 1 only, and so does `click every Row with a Cell (containing "A", containing "B", and containing "C")`.
   - `click every Row with (a Cell containing "A" or containing "B" or containing "C")` clicks Rows 1, 2 and 4, and so does `click every Row with a Cell (containing "A", containing "B", or containing "C")`.
