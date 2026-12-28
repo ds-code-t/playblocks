@@ -903,6 +903,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
     - With 5 saved as `x`, `ensure "22{{x}}" number is 225` passes: the characters are joined first, and the word after makes it a number. `save "22{{x}}" number as "t"` works too.
     - `'number: 22{{x}}'` is refused: "single quotes hold a value or one reference, never a text around one". That is held call 27, one sealed value. So the form for this is the word after, or call 27 is opened again. For Dan.
     - `click "2{{x}}" number Buttons` is refused as built. Part 33 has the word after for a reference on its own, and does not speak of a text with one in it.
+  - For a block with several profiles (part 45), the workbench shows, as information and not as an error, what in it is overridden and by which profile.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
 
@@ -1138,20 +1139,37 @@ using the ("Shop", and "Slow") Profiles:
 - **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
 - **A user is no profile. A profile defines the type `User` and its users,** as it defines any other type (Dan, by voice, 2026-12-28, later the same day). `User` is no special word.
   - `ensure the "Alice" User's role is "admin"` reads the Alice that the profiles in effect define, also while Bob is the one who acts.
-  - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides.
+  - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides, field by field (below).
   - As built, a user is a definition in a profile too, `define('user', 'Alice', { values: { … } })`, but a kind of its own and not an element type. `the "Alice" User's role` is refused; a reference reads it, `{{$USERS.Alice.role}}`.
+- **Two definitions of the same thing are put together field by field, at the top level only** (Dan, by voice, 2026-12-28, later the same day). This holds for the profiles of a list, and for what a profile inherits in its own definition.
+  - A field the later one gives replaces the earlier one. A field it does not give stays from the earlier one.
+  - A field that holds fields of its own is replaced whole and never merged: an `address` with no `email` leaves no `email`.
+  - The later one can take a field away, by giving it as `null`, and can add new ones.
+
+| Alice's | Shop | Bank | With the list Shop, Bank |
+|---|---|---|---|
+| `login` | alice | not given | alice |
+| `role` | admin | customer | customer |
+| `password` | "abc" | `null` | none |
+| `address` | city "Rome", email "a@x.com" | city "Oslo" | city "Oslo", and no email |
+
+  - It fits what Dan held on 2026-12-07: "an empty slot falls back to the layer above" (10:09), and an inherited entry can be edited or deleted (10:28 to 10:34).
+  - As built, a definition with `above: true` does just this, for a user and for an element type alike, with a profile inside another. Without `above: true` it stands alone, and nothing of the earlier one is left. So by this ruling the default is the other way round.
+  - As built, `null` gives a user's value as `null`. For a part of an element type `null` is refused. A whole definition is taken away with `'off'`.
+  - As built, three kinds of part are added to what was there and not replaced: the names of an icon, and the words and the verbs of a tag. By this ruling they are replaced.
 - **It fits** what Dan held before: profiles have an order and the nearer one wins (2026-12-07 and 2026-12-10), and an inherited definition can be changed or removed (2026-12-07).
 - **Still open with Dan:**
   - The wording of the line. `using` is a sketch, and so is the list of names in front of `Profiles`. By part 14 a list of things is `using (the "Shop" Profile, and the "Slow" Profile):`.
   - Whether the project's default profile stays in effect under every list, and how a list with none is written.
   - How a user is said to act, `$USER` and `$USERS`.
+  - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
   - A built-in to read which profiles are in effect.
 - **As built, what goes against it:**
   - One profile is named at a time: `profile('Pega')` for a block, `{ profile: 'Pega' }` for a step. No line of a step does it. In the workbench a block around steps is headed `using the "Pega" Profile`.
   - In an inner block the settings of the outer block's profile still count where the inner one says nothing.
   - Where a profile includes two others that define the same element type, it fails until its settings say which one wins. With `ordered: true` the **first** in the list wins, the other way round from this part.
   - `run "Checkout" using the "admin" Profile` reads, with one profile only, and gives a flow its named set of values.
-- **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, `User` as a type that a profile defines, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
+- **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, `User` as a type that a profile defines, field by field as the default for every kind of definition, `null` for a field that is taken away, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1532,6 +1550,9 @@ using the ("Shop", and "Slow") Profiles:
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
   - With the list Shop, Bank, Alice's `role` is customer and Bob's is guest.
+  - With the fields of the table in part 45 and the list Shop, Bank, Alice's `login` is alice, `password` has no value, and the `address` has the city "Oslo" and no `email`.
+  - With the list Bank, Shop, the `role` is admin, the `password` "abc", and the `address` has the city "Rome" and the `email` "a@x.com".
+  - The same for an element type: where Shop defines one by its `css` with `where: 'anywhere'`, and Bank gives only the `css`, the later `css` finds it, still on the whole page.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
