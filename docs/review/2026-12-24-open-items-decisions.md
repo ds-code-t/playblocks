@@ -879,8 +879,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `click the Row whose label is "Tax A"` | `click the Row with a label that is "Tax A"` |
 | `ensure the Row whose label contains "A" contains "B"` | `ensure the Row with a label containing "A" contains "B"` |
 
-- **A small letter is a member, a capital is an element:** `with a label` asks the thing's own label, and `with a Label` asks for a Label element. That is Dan's call of 2026-12-13 (01:09, held with a doubt).
-- **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. How `with`, `of`, `containing` and `in` go together is being looked at and is not settled here.
+- **A small letter is a member, a capital is an element:** `with a label` asks the thing's own label, and `with a Label` is about a Label element. That is Dan's call of 2026-12-13 (01:09, held with a doubt).
+- **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. How `with`, `of`, `containing` and `in` go together is being looked at and is not settled here, and neither is which Label elements `with a Label` finds.
 - **Beside earlier rulings:** the same as Dan's lock of 2026-12-08 (no built-in `whose`; a project may define it). `whose` came back with the build of 2026-12-22, and no ruling was found behind that. It closes the open point on `whose` in part 17.
 - **As built:** `with a label containing "A"` is refused: "label" is a member, and the line has to say whose it is. The grammar has the form; a later check (`memberMisfit` in `src/backbone/fits.ts`) stops it. With that check off, in a copy, the line reads and then stops when it runs, since `with` does not hand the Row on to its label.
 - **Not asked of Dan:** whether `with a label not containing "A"` also finds a Row that has no label at all.
@@ -1189,7 +1189,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Cell is "Hi \{{name}}"` passes.
   - In the editor: `Hi {{name}}` typed or pasted into a text stays plain text, is written `Hi \{{name}}`, and shows as `Hi {{name}}` again when the step is opened. A pill with `name` typed into it is written `{{name}}`.
 - **No `whose`** (part 38), on a page with a Row labelled "Tax A" that says "B one", a Row labelled "Total" that says "A two", and a Row labelled "Other" with a Label element "A three" in it:
-  - `click the Row with a label containing "A"` clicks the 1st Row, and `click the Row with a Label containing "A"` clicks the 3rd.
+  - `click the Row with a label containing "A"` clicks the 1st Row, and not the 3rd, which only has a Label element in it.
   - `click the Row with a label that is "Total"` clicks the 2nd Row.
   - `ensure the Row with a label containing "A" contains "B"` passes, and with `contains "two"` it fails.
   - `click the Row whose label contains "A"` is refused.
