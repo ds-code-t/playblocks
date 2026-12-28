@@ -887,6 +887,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: `with` takes a member of the thing before it, for every member and in one general way, and `whose` is taken out; the message for a typed `whose` is to be settled with the build. The editor writes `whose` itself (part 12). Of the lines already written, 72 in 23 files use it. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
+**Part 39, fewer done than the line says: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** `click 3 "Pick" Buttons`, where one of the three goes away before its turn, clicks the two others and then fails, and the message says "2 done, and it needs 3". It fits part 3, by which too few is no match.
+- **As built:** it does so where the page has just the three, and with `the only 3` too. `every` and a plural with `any` click what is left and pass; Dan was not asked about these two.
+- **As built, not so:** with a 4th "Pick" Button on the page, `click 3 "Pick" Buttons` clicks the 1st and then stops, since "element 2 of 3 cannot be told apart since the page changed". The 3rd is not clicked.
+- **Follow-up work:** code: the case with a 4th Button. Tests.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -1193,6 +1201,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the Row with a label that is "Total"` clicks the 2nd Row.
   - `ensure the Row with a label containing "A" contains "B"` passes, and with `contains "two"` it fails.
   - `click the Row whose label contains "A"` is refused.
+- **Fewer done than the line says** (part 39), on a page with three "Pick" Buttons, where a click on the 1st takes the 2nd off the page:
+  - `click 3 "Pick" Buttons` clicks the 1st and the 3rd, then fails, and the message says "2 done, and it needs 3".
+  - The same with a 4th "Pick" Button on the page, which is not clicked.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
