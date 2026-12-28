@@ -292,9 +292,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 17, `that` only marks a filter, and `and` sets the level: decided** (Dan, by voice, 2026-12-27)
 
 - **`that` has one purpose:** what follows it is part of the filter group. It never says which thing the filter belongs to.
-- **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing.
+- **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing, and may only be its first (part 24).
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
-  - `click the Row with a Cell that is enabled with a Link`: both are said of the Cell.
+  - `click the Row with a Cell with a Link`: the Link is in the Cell.
   - Three ways to write two filters after an inner thing, side by side: part 21.
 - **`or` does the same as `and`** (Dan, by voice, 2026-12-27): it goes back up in the same way, and only its meaning differs, either one in place of both.
   - `click every Section with a Button containing "A" or containing "B"`: a Button with "A", or "B" anywhere in the Section.
@@ -306,7 +306,6 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Open:**
   - How far `and` goes back with three things in a row.
   - `and` before a state alone, `the Row with a Cell that is enabled and displayed`: a list of two states under one `that is`, or back up to the Row. Part 14 leaves lists of states open.
-  - Leaving out `and` also keeps both on the inner thing, `a Cell that is enabled that is displayed`. It reads as built and means the same as the line with parentheses, so it goes to the review of part 16.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing.
 - **Principle wording:** none changed.
 
@@ -406,6 +405,22 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A possible way: what the next phrase looks for is given to the context as a `with` filter, so that the line runs as `in the "Contact" Section with a "Go" Button, click the "Go" Button`. In the copy this was one small change where a line is read, for pages and for a made-up desktop window alike, with one wait. A real Windows app was not tried.
   - It does not cover a Tab: `in a Tab, click the "Go" Button` finds nothing where only the 2nd Tab has the Button, since a Tab takes no `with` filter for what is on its page.
   - Where no Section fits, that line fails at its context; the next phrase's own word has to decide instead.
+- **Principle wording:** none changed.
+
+**Part 24, a second filter on the same thing always has `and` or `or` before it: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** of the filters written after a noun only the first stands with nothing before it. Each one after it, said of the same thing, has `and` or `or`. That goes for every kind of filter.
+  - `click the Button containing "Save" and in the "Contact" Section`: `in` is a filter as the others are.
+  - `ensure every number in "{{note}}" and that is greater than 9 exists`: looking inside a text is one too.
+  - Refused: `click every Cell containing "A" containing "B"`, and `click the Button containing "Save" in the "Contact" Section`
+- **Nothing between goes down to a new noun:** `click every Row with a Cell with a Link containing "B"`. Each noun has one filter, its first.
+- **What stands before the noun is no filter after it:** `click the "Save" Button in the "Contact" Section` and `click the checked Checkbox in the "Contact" Section` stay as they are.
+- **Two filters on an inner thing** need parentheses with it, since `and` goes back up (part 17): `click every Button in (the Row containing "Di" and in the "People" Section)`. Without them the Button is what is in the Section.
+- **A context phrase of its own needs none:** `in the "Contact" Section, click the Button containing "Save"`.
+- **It replaces** what part 17 had on leaving out `and` to keep two filters on the inner thing.
+- **Open, with Dan:** a filter after parentheses that already hold one, `click every Row with (a Cell containing "A") containing "B"`: a second filter on the same Cell with nothing between. `click (the 2nd Row) containing "A"` has to stay, since there the parentheses say what comes first.
+- **As built:** the lines with nothing between read. The first line above reads and runs; `and that` is refused where no `that` stands before it.
+- **Follow-up work:** code: one check where a filter is given to its noun, the same for all of them (tried in a copy); and `and that` has to read with no `that` before it. Then the lines already written: about 35 in some 24 files, at least; some need parentheses as well. Generated docs and tests.
 - **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -514,9 +529,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in the "Contact" Section, click the "Go" Button` fails: the 1st has none.
   - `in every "Contact" Section, click the "Go" Button` fails at the 1st.
   - `in a "Contact" Section, click the "Nope" Button` fails, with nothing clicked.
-- **Tentative, not settled: filters with nothing between them** (part 17: each belongs to the nearest thing before it). Dan is weighing whether a second filter on the same thing always needs `and` or `or`; then both lines below would be refused. As built, on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
-  - `click every Row with a Cell containing "A" containing "B" containing "C"` clicks Row 1 only: all three are said of the Cell.
-  - `click every Row with a Cell containing "A" with a Link containing "B"` clicks Row 3 only: "B" is said of the Link.
+- **A second filter on the same thing** (part 24), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
+  - `click every Row with a Cell containing "A" containing "B" containing "C"` is refused, and the message offers `and`.
+  - `click every Row with a Cell containing "A" with a Link containing "B"` is refused: the Link is a second filter on the Cell.
+  - `click every Row with (a Cell containing "A" and with a Link containing "B")` clicks Row 3 only: "B" is said of the Link.
+  - `click every Row with a Cell with a Link containing "B"` clicks Row 3 only.
+  - With `note` saved as "3 apples and 15 pears", `ensure every number in "{{note}}" and that is greater than 9 exists` passes, and without its `and` it is refused.
+- **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
+  - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
+  - `click every Button containing "Save" in the "Contact" Section` is refused.
 - **A comma signals a list** (part 21), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "z", and Row 4 has a Cell "A" and a Cell with a Link "k":
   - `click every Row with (a Cell containing "A" and containing "B" and containing "C")` clicks Row 1 only, and so does `click every Row with a Cell (containing "A", containing "B", and containing "C")`.
   - `click every Row with (a Cell containing "A" or containing "B" or containing "C")` clicks Rows 1, 2 and 4, and so does `click every Row with a Cell (containing "A", containing "B", or containing "C")`.
