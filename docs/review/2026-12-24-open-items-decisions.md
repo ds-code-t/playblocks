@@ -1011,6 +1011,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `ensure the "Profile" Tab is active` | the same |
 | `ensure the 3rd $TAB is active` | it is the browser's tab in front |
 
+- **They can also differ by type,** which is why there are two words (Dan: "That's the whole point of having two different words"). In an open Dropdown, where "Red" is chosen and the arrow keys have moved on to "Blue":
+
+| Assertion | Result |
+|---|---|
+| `ensure the "Red" Option is selected` | passes: it is the chosen one |
+| `ensure the "Blue" Option is active` | passes: it is the one highlighted |
+| `ensure the "Blue" Option is selected` | fails |
+
 - This is the last word of the day on it. It replaces two earlier ones: that `active` is for the browser only, and that a Tab of the page has `selected` only.
 - `close the active $TAB` closes the browser's tab in front.
 - **The name `$TAB`** is part 44.
@@ -1023,7 +1031,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | the active one is the default | the 3rd |
 
   - What becomes of the type `Active Element`, which is the element that has the focus.
-  - What `active` and `selected` mean by default for the other types, such as an Option of a Dropdown.
+  - What `active` and `selected` mean by default for the types not named here.
   - Not asked: whether a browser and an app in front are `active` as well.
 - **As built:**
   - `focused` is a state: it has the keyboard focus. It works for a Textbox, a Button and a Tab on the page, and a type can define it for itself.
@@ -1437,6 +1445,7 @@ for every Data Row in the "Users" Data Table:
   - `ensure the "Profile" Tab is selected` passes, and `ensure the "Billing" Tab is selected` and `ensure the "Profile" Tab is focused` fail.
   - `ensure the "Profile" Tab is active` passes, and `ensure the "Billing" Tab is active` fails.
   - With a profile that defines `active` for a Tab by a mark of its own, `active` goes by that mark, and `selected` stays as it was.
+  - With an open Dropdown on the page, "Red" chosen and "Blue" highlighted with the arrow keys, `ensure the "Red" Option is selected` and `ensure the "Blue" Option is active` pass, and `ensure the "Blue" Option is selected` and `ensure the "Red" Option is active` fail.
   - `close the $TAB` waits for Dan.
 - **The built-ins** (part 44), in a browser with two tabs, the 1st in front at "https://shop.com" and the 2nd at "https://bank.com". Each page has two Tabs of its own and a "Contact" Section with one Textbox, and the page in the 2nd has a Textbox before the Section too. "Users" is a Data Table with a "name" column that holds "Ann" and "Bob":
   - The nested example of part 44 types "Ann" and then "Bob" into the Textbox of the Section in the 2nd tab, and nothing anywhere else. Both assertions pass.
