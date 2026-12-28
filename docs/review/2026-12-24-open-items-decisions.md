@@ -319,6 +319,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
   - `click the Row with a Cell with a Link`: the Link is in the Cell.
   - Three ways to write two filters after an inner thing, side by side: part 21.
+- **Where it could go back to more than one thing,** parentheses are required: part 29.
 - **`or` does the same as `and`** (Dan, by voice, 2026-12-27): it goes back up in the same way, and only its meaning differs, either one in place of both.
   - `click every Section with a Button containing "A" or containing "B"`: a Button with "A", or "B" anywhere in the Section.
   - `click every Section with (a Button containing "A" or containing "B")`: both are said of the Button.
@@ -331,7 +332,6 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The past in a filter, where the filter form has none: `that contained "A"`, `that was in the "Contact" Section`, `that had a Link`. `that was checked` is clear: it looks the same as the assertion.
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
   - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
-  - How far `and` goes back with three things in a row.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes.
 - **Principle wording:** none changed.
 
@@ -448,6 +448,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **What stands before the noun is no filter after it:** `click the "Save" Button in the "Contact" Section` and `click the checked Checkbox in the "Contact" Section` stay as they are.
 - **Two filters on an inner thing** need parentheses with it, since `and` goes back up (part 17): `click every Button in (the Row containing "Di" and in the "People" Section)`. Without them the Button is what is in the Section.
 - **A context phrase of its own needs none:** `in the "Contact" Section, click the Button containing "Save"`.
+- **With three nouns, one inside the other,** the parentheses are always required: part 29.
 - **It replaces** what part 17 had on leaving out `and` to keep two filters on the inner thing.
 - **Open, with Dan:** a filter after parentheses that already hold one, `click every Row with (a Cell containing "A") containing "B"`: a second filter on the same Cell with nothing between. `click (the 2nd Row) containing "A"` has to stay, since there the parentheses say what comes first.
 - **As built:** the lines with nothing between read. The first line above reads and runs; `and that` is refused where no `that` stands before it.
@@ -531,6 +532,23 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Refused: `click (every Row) with at least 1 Cell`, since the first how-many word cannot be inside the group.
 - **As built** it behaves so (part 15), but is not made so. The how-many word is part of the noun, and in the editor a dropdown inside the element's block, so it moves along with the block. Of the two lines above, the first is refused and the second reads.
 - **Follow-up work:** code: the group as a piece of the grammar, the how-many word outside it, and the editor's blocks made from that; generated docs, guide, and tests.
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
+
+**Part 29, parentheses where `and` could go back to more than one noun: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** where a filter after `and` or `or` could be said of more than one noun further up, the line is refused, and the message shows each way to write it.
+
+| Step | The Button is in |
+|---|---|
+| `click the Table with a Row with a Cell and with a Button` | refused: the Row, or the Table? |
+| `click the Table with (a Row with a Cell and with a Button)` | the Row |
+| `click the Table with (a Row with a Cell) and with a Button` | the Table |
+
+- **With two nouns nothing changes:** in `click the Row with a Cell and with a Button` there is only the Row to go back to.
+- **Only where the line could mean two things.** Parentheses round every noun with a filter were weighed and are not wanted (Dan): `click the Row with a Cell` stays as it is.
+- **The rule stands in the grammar only** (Dan's condition). The editor takes its parentheses from there and has no rule of its own (part 13).
+- **As built:** all four lines read. The two with parentheses mean what the table says. The first gives the Button to the Table, since `and` goes back to the first noun of the phrase (`link.and` in `src/backbone/definitions.ts`). `and that` stays on the inner thing (part 17).
+- **Follow-up work:** code: `and` goes back to the one noun further up, and where there are more, the line is refused, in the one place where a filter is given to its noun (tried in a copy, `attach` in `src/backbone/engine.ts`); the message with each way to write it; the editor's parentheses from the grammar. Generated docs and tests. Among the lines already written one was found that is refused by it, an example in `docs/reference/grammar-backbone.md` with `and that`.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -660,6 +678,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with (a Cell containing "A" and with a Link containing "B")` clicks Row 3 only: "B" is said of the Link.
   - `click every Row with a Cell with a Link containing "B"` clicks Row 3 only.
   - With `note` saved as "3 apples and 15 pears", `ensure every number in "{{note}}" and that is greater than 9 exists` passes, and without its `and` it is refused.
+- **`and` with more than one noun to go back to** (part 29). Dan wants many levels and arrangements of nesting tested once it is built:
+  - Two levels, with no parentheses: `click the Row with a Cell and with a Button` reads.
+  - Three levels: `click the Table with a Row with a Cell and with a Button` is refused, and the message shows the two ways. Each of the two clicks only the Table that fits it, on a page with one Table that has the Button in the Row and one that has it beside the Row.
+  - Four levels, the Button in the Row, in the Table and in the Section:
+    - `click the Section with (a Table with (a Row with a Cell and with a Button))`
+    - `click the Section with (a Table with (a Row with a Cell) and with a Button)`
+    - `click the Section with (a Table with (a Row with a Cell)) and with a Button`
+    - With no parentheses it is refused, and the message shows all three.
+  - Each of these with `or` in place of `and`, and with a list inside, as `with (a Cell, and a Link)`.
+  - Each of these built in the editor: it writes the same parentheses.
 - **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
   - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
   - `click every Button containing "Save" in the "Contact" Section` is refused.
