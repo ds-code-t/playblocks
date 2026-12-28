@@ -1020,7 +1020,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `close the $TAB` | closes the 1st: with no how-many word and no place it is the 1st, as with every type |
 | `close the active $TAB` | closes the 3rd |
 
-- **The `$` in these names is not decided yet** (`$TAB`, `$BROWSER` and the like in a step). The ruling is about the state, whatever the name becomes.
+- **The name `$TAB`** is part 44.
 - **Still open with Dan:**
   - What becomes of the type `Active Element`, which is the element that has the focus. Its name now goes against the three words.
   - Not asked: whether a browser and an app in front are `active` as well.
@@ -1031,6 +1031,51 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `the Tab` with no place is the browser's tab the steps are in, not the 1st: `close the Tab` closes the 3rd here.
   - **A bug:** a state said of the browser's tab is not looked at. `close the disabled Tab` closes the one in front, and `close the 2nd current Tab` closes the 2nd.
 - **Follow-up work:** code: the state `active` for the browser's tab, refused for things on the page; the browser's tab with no place is the 1st; a state said of it is used as a filter, or refused where it can't be asked of it. Generated docs and tests. How many lines already written say `the Tab` and mean the one in front is not counted.
+- **Principle wording:** none changed.
+
+**Part 44, the built-ins `$BROWSER`, `$TAB` and `$URL` in a step: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** what PlayBlocks itself provides is written with `$` and capitals, in a step as in a reference. One thing has one name.
+
+| Written | Is |
+|---|---|
+| `$BROWSER` | a browser |
+| `$TAB` | a tab of the browser |
+| `$URL` | the address of a tab |
+| `Tab` | a Tab that the page draws |
+
+  - `switch to the 2nd $TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks the 2nd on the page.
+- **They are types of a kind of their own,** built in, and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
+
+```
+for every Data Row in the "Users" Data Table:
+    in the 2nd $TAB:
+        in the "Contact" Section:
+            enter "{{name}}" into the Textbox
+            ensure $URL is "https://bank.com"
+```
+
+| Thing | Kind | Found in |
+|---|---|---|
+| `{{name}}` | data | the Data Row |
+| the Textbox | page | the "Contact" Section |
+| `$URL` | built-in | the 2nd `$TAB` |
+
+  - The one link between them: the Section is looked for on the page of the 2nd `$TAB`.
+- **With no place said,** `$URL` is the address of the active tab, since that is the default context for the built-ins. A project can set another default, as for the page (Dan).
+- **In the workbench** such a word has a color of its own and does not show the `$` (Dan). The color comes from the grammar, not from a list of the editor's.
+- **It replaces** Dan's ruling of 2026-12-03 that there is no `tab` at the top level, only the one under the browser. The `$` and the capitals of that day stay.
+- **`the url` stays as it is** (part 35): `url` is a value type, found in the text of the context. `$URL` is the address.
+- **Follows from "one name", to be confirmed by Dan:**
+  - The plain `Browser` goes: `in the "Alice" Browser, click the "Go" Button` becomes `in the "Alice" $BROWSER, click the "Go" Button`. So does `Tab` where it means the browser's.
+  - `$APP` in the place of `App`, by the same rule.
+- **Not asked yet:** which tab `{{$TAB.title}}` reads when no place is said. In a step `the $TAB` is the 1st (part 43), and as built `{{$BROWSER}}` in a reference is the one in focus.
+- **As built, what goes against it:**
+  - A `$` in a step outside a reference is refused: `"$" cannot stand here`. `$TAB` and `$URL` exist in no reference either.
+  - `Tab` has both meanings. After `in`, `switch to` and `close` it is the browser's, after `click` the page's.
+  - In the workbench a thing takes the color of what its phrase does with it, so a color of its own is a new rule there.
+- **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1381,7 +1426,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the 2nd Dropdown is a Country Dropdown` fails.
   - `ensure the Star Dropdown is a Dropdown` passes.
   - With a Status type whose `equals` goes by the stored value "done_1", `ensure the Status is "Done"` and `ensure the Status equals "done_1"` pass, and `ensure the Status equals "Done"` fails.
-- **`focused`, `selected` and `active`** (part 43), in a browser with three tabs, the 3rd in front. Its page has the Textboxes "Name" and "City", with the cursor in "Name", and the Tabs "Profile" and "Billing", with the panel of "Profile" showing. The name `$TAB` is still to be confirmed:
+- **`focused`, `selected` and `active`** (part 43), in a browser with three tabs, the 3rd in front. Its page has the Textboxes "Name" and "City", with the cursor in "Name", and the Tabs "Profile" and "Billing", with the panel of "Profile" showing:
   - `close the $TAB` closes the 1st tab.
   - `close the active $TAB` closes the 3rd.
   - `switch to the 1st $TAB, close the active $TAB` closes the 1st.
@@ -1390,6 +1435,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the "Name" Textbox is focused` passes, and `ensure the "City" Textbox is focused` fails.
   - `ensure the "Profile" Tab is selected` passes, and `ensure the "Billing" Tab is selected` and `ensure the "Profile" Tab is focused` fail.
   - `ensure the "Profile" Tab is active` is refused.
+- **The built-ins** (part 44), in a browser with two tabs, the 1st in front at "https://shop.com" and the 2nd at "https://bank.com". Each page has two Tabs of its own and a "Contact" Section with one Textbox, and the page in the 2nd has a Textbox before the Section too. "Users" is a Data Table with a "name" column that holds "Ann" and "Bob":
+  - The nested example of part 44 types "Ann" and then "Bob" into the Textbox of the Section in the 2nd tab, and nothing anywhere else. Both assertions pass.
+  - `ensure $URL is "https://shop.com"` passes with no place said, and `in the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
+  - `switch to the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
+  - `click the 2nd Tab` clicks the page's own, and the browser stays in its 1st tab.
+  - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
