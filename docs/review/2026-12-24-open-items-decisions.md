@@ -874,6 +874,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Dan's ideas for the editor work, not ruled** (2026-12-28):
   - The editor keeps track of the references, points out one that nothing saves, and offers a library of them, in the toolbox or beside it.
   - The pill has a drop-down of the references already defined: first those in scope, and below them those that are out of scope or not certain, which can still be picked. A new name is typed in as free text.
+  - A reference is put into a text where the cursor stands, by a right-click and "insert reference". The text then holds its pieces one after the other, typed words and pills, with no `and` and no commas, unlike a list.
+    - As built, much of it is there: a text value is one block with a field for each piece. `"Hi {{name}}, welcome"` shows the words `Hi `, the pill `name` and the words `, welcome`, and is written back the same (tried on screen, also with two pills side by side).
+    - What is missing: "Insert a reference" is in the right-click menu, but always puts the pill at the end. A text with a backslash in it is shown as one raw field with no pills. The name in front of an element type is one field with no pills (read in the code, not tried).
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
 
