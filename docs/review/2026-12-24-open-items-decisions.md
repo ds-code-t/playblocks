@@ -192,6 +192,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The second fails where even one of the Sections found has fewer than 3 Checkboxes.
 - **In each one in turn, nothing counted ahead** (Dan agrees, 2026-12-27): the first phrase makes its set, then the next phrase is done in each of that set, one after the other. So the 3rd Section may already be clicked when the 6th fails.
   - **Why:** it follows from the first phrase making the set and the second acting on it; and a click in one Section can change what is in the next, so a count taken before would not hold.
+- **With `a`,** the phrase after it is done in one of them: part 23.
 - **With `any`: parked by Dan** (2026-12-27), to come back to soon, once the forms of the how-many words are settled. Not binding until then. What Dan had said yes to: `in any 3rd "Contact" Section, click at least 3 Checkboxes`
   - Where there is no 3rd Section, the first phrase accepts that: the step passes and clicks nothing.
   - Each Section it does find still needs its own 3, or the step fails.
@@ -381,8 +382,30 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **No duplicate of `at least 1`** (part 19): the two are different pieces, and meet only in an assertion, where the count is 1.
 - **It replaces** the ruling of 2026-12-25 in part 1, `a` as only a filler.
 - **As built:** `a` looks further for a value read from a text, in filters and inside an inner thing. In an assertion about an element it takes the first (`ensure a Checkbox is checked` fails where only the 2nd is), and so it does in a context phrase.
-- **Open, with Dan:** how `a` runs over two phrases, `in a "Contact" Section, click the "Go" Button`. Dan wants the Section that has the Button; how that goes with a phrase that never looks ahead (part 11) is not settled.
+- **In a context phrase:** part 23.
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
+- **Principle wording:** none changed.
+
+**Part 23, `a` in a context phrase: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** `in a "Contact" Section, …` picks the first Section, in page order, in which the next phrase finds what it looks for. It is picked before anything is clicked, and all that follows stays in it.
+  - `in a "Contact" Section, click the "Go" Button`: the first Section that has a "Go".
+  - `in a "Contact" Section, click any "Go" Button`: each "Go" in that one Section, and none in the others. Finding none does not count as finding, with `any` too.
+  - `in a "Contact" Section, click the "Go" Button, click the "Save" Button`: "Go" picks the Section, and "Save" is looked for only there.
+- **Beside the other words:** `in the …` takes the first Section, whatever is in it; `in every …` goes through all of them, one after the other (part 11).
+- **It is no exception to part 11:** the choice is part of what `a` means, one that works (part 22), and is made once, by the phrase right after it. No later phrase changes the place.
+- **Open, with Dan:**
+  - A check or an `if` as the next phrase, `in a "Contact" Section, ensure the Checkbox is checked`: whether a Section counts where the thing is there but the check does not hold.
+  - `no`: `in a "Contact" Section, ensure no "Go" Button exists`.
+- **Read from it by the chat, not asked of Dan:**
+  - Where no Section has what is looked for, the next phrase's own word decides: `the` fails, `any` passes and does nothing. With no Section at all the step fails, since `a` needs one.
+  - Of Sections inside one another the outer comes first in page order, so it is the one picked.
+  - A next phrase that looks for nothing (a key pressed) has nothing to pick by, and takes the first Section.
+- **As built:** `a` takes the first Section. Tried in a copy, not built.
+- **Follow-up work:** code, tests, generated docs. It has to work the same on web pages and in desktop apps, and to be fully tested once built, as all of this grammar (Dan, 2026-12-28).
+  - A possible way: what the next phrase looks for is given to the context as a `with` filter, so that the line runs as `in the "Contact" Section with a "Go" Button, click the "Go" Button`. In the copy this was one small change where a line is read, for pages and for a made-up desktop window alike, with one wait. A real Windows app was not tried.
+  - It does not cover a Tab: `in a Tab, click the "Go" Button` finds nothing where only the 2nd Tab has the Button, since a Tab takes no `with` filter for what is on its page.
+  - Where no Section fits, that line fails at its context; the next phrase's own word has to decide instead.
 - **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -484,6 +507,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure a number in "{{note}}" is greater than 9` passes, and `ensure the number in "{{note}}" is greater than 9` fails.
   - `ensure a number in "{{note}}" is greater than 20` fails.
   - `click a Link` and `ensure a Link is displayed` fail: there is none.
+- **`a` in a context phrase** (part 23), on a page with three "Contact" Sections: the 1st has a "Save" Button, the 2nd two "Go" and a "Save", the 3rd a "Go". The same in a desktop app:
+  - `in a "Contact" Section, click the "Go" Button` clicks the first "Go" of the 2nd Section.
+  - `in a "Contact" Section, click any "Go" Button` clicks both in the 2nd, and none in the 3rd.
+  - `in a "Contact" Section, click the "Go" Button, click the "Save" Button` clicks the first "Go" and the "Save" of the 2nd.
+  - `in the "Contact" Section, click the "Go" Button` fails: the 1st has none.
+  - `in every "Contact" Section, click the "Go" Button` fails at the 1st.
+  - `in a "Contact" Section, click the "Nope" Button` fails, with nothing clicked.
 - **Tentative, not settled: filters with nothing between them** (part 17: each belongs to the nearest thing before it). Dan is weighing whether a second filter on the same thing always needs `and` or `or`; then both lines below would be refused. As built, on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
   - `click every Row with a Cell containing "A" containing "B" containing "C"` clicks Row 1 only: all three are said of the Cell.
   - `click every Row with a Cell containing "A" with a Link containing "B"` clicks Row 3 only: "B" is said of the Link.
