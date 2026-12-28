@@ -288,9 +288,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Two checks on one thing: `ensure the Cell is displayed and contains "A"`. The same can be written as a list, `ensure the Cell (is displayed, and contains "A")` (part 20).
   - Whole steps: `click the "Go" Button and click the Checkbox`
   - What a step is given: `open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"`
-- **A how-many word in front of a list: parked by Dan** (2026-12-27), until the basics are locked down: `ensure at least 3 (Buttons, or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
+- **A how-many word with `of` in front of a list** (Dan, by voice, 2026-12-28): `at least`, `at most` and `exactly`, for values and for things.
+  - `ensure the Row contains at least 2 of ("A", "B", and "C")`
+  - `click every Row containing exactly 2 of ("A", "B", and "C")`
+  - `ensure at least 2 of (the "A" Row, the "B" Row, and the "C" Row) are checked`
+  - What stands before the how-many word carries forward to every item (part 20): `contains "A"`, `contains "B"`, `contains "C"`. The how-many word is not carried. It counts how many of them are true, as it does everywhere else.
+  - So the three lists differ in the last step only: `("A", "B", and "C")` needs all, `("A", "B", or "C")` needs one, `at least 2 of ("A", "B", and "C")` needs two.
+  - `at least 1 of ("A", and "B")` and `("A", or "B")` always mean the same, and both stay: they are two ways of building it (part 19), and in the first the 1 can be changed to a 2.
+  - An item that is a list, or has a how-many word of its own, counts as one. That is as built; Dan was not asked.
+  - **Recommended to Dan, no answer yet:** the list has `and`, and `at least 2 of ("A", "B", or "C")` is refused. The how-many word counts already, so `or` would add nothing. As built it reads, and means the same as with `and`.
+  - `any of` goes by part 27, and `some of` with the word `some` (part 10). `all of` and `none of` are for the review of part 16.
+  - As built all this reads and runs, with a list that has no commas. `is greater than at least 2 of (5, 8, and 20)` is refused, and so is `of` after `equals` and `starts with`.
+- **Without `of`, a how-many word in front of a list that counts what is found: still parked by Dan** (2026-12-27): `ensure at least 3 (Buttons, or Checkboxes) exist`. Background, not a ruling: Dan sees `every` and `any` standing in front of a list too; one flat list, counted over the whole mix, is the likely default. A word `each`, for a count of each kind, was floated and may be overcomplicating things.
 - **As built:** inside a filter a list of values reads only with parentheses. At the end of an assertion, and as what a step acts on, a list reads without them as well, and so do states. In front of a list, `every` and `any` are refused (`click every (Button and Checkbox)`).
-- **Follow-up work:** code: the grammar as ruled, with a message that offers the list in parentheses. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the lines already written, by a rough count: about 30 with a list of values or things at the end of an assertion, about 40 with a list of states, and some 100 where a step acts on a list, as `click the "Save" Button and the "Cancel" Button`.
+- **Follow-up work:** code: the grammar as ruled, with a message that offers the list in parentheses. `of` and its list after every comparing word, `greater than` among them; in a copy of the grammar this and the commas made no conflict. In the editor work of part 12, later: "turn into a list" in the right-click menu of a value or a thing, with `and` or `or` to choose and each item a piece of its own; as built there is no such choice, and a list opens as one fixed text. Then the lines already written, by a rough count: about 30 with a list of values or things at the end of an assertion, about 40 with a list of states, and some 100 where a step acts on a list, as `click the "Save" Button and the "Cancel" Button`.
 - **Principle wording:** none changed.
 
 **Part 15, only the first how-many word can fail a phrase: decided** (Dan, by voice, 2026-12-27)
@@ -324,6 +335,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `every Checkbox` and `all of the Checkboxes`.
+  - `all of ("A", and "B")` and `("A", and "B")`.
+  - `none of ("A", and "B")` and `not ("A", or "B")`. `none of (…)` stands about 80 times in the repository.
+  - `at least 2 of the Rows` and `at least 2 Rows`.
   - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
   - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
 - **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; the past keeps its `that` (`that had a Link`, part 17). The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; the past keeps its `that` (`that was in`, part 17), and `that is immediately in` has no short form as built. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
@@ -407,7 +421,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **What carries forward is the thing itself,** not its words written again before each item. So `ensure every Cell (contains "A", or contains "B")` asks each Cell by itself, and each may have either.
 - **States keep `that is` after a noun,** in a list as outside it: `click every Row (that is checked, and with a Link)` is legal, `click every Row (checked, and with a Link)` is refused.
 - **As built:** the first two read and run, without the comma of part 21. The two filter lists are refused at the `(`. Tried in a copy of the grammar, they read with no conflict, as does a list after a noun beside `ensure the Cell (is displayed, and is enabled)`, where the word after the `(` tells a filter from a check. `and` and `or` are read by the word after them in the same way.
-- **Commas in a list:** part 21. A how-many word in front of a list stays parked (part 14).
+- **Commas in a list:** part 21. A how-many word in front of a list has `of` (part 14).
 - **Follow-up work:** code: the filter lists in the grammar, and what they mean when a step runs; then the editor, generated docs, examples and tests.
 - **Principle wording:** none changed.
 
@@ -719,6 +733,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click (the "Save" Button and the "Cancel" Button)` is refused, and the message offers the line with the comma.
   - `click the "Save" Button, click the "Cancel" Button` clicks "Save", then "Cancel".
   - `click the "Save" Button, and the "Cancel" Button` is refused, and so is the line without its `and`. The message offers the list.
+- **A how-many word in front of a list** (part 14), on a page where Row 1 says "A" and "B", Row 2 says "A", Row 3 says "A", "B" and "C", the Checkboxes 1 and 2 of 3 are checked, and the "Total" Cell says 10:
+  - `ensure the 1st Row contains at least 2 of ("A", "B", and "C")` passes, and `ensure the 2nd Row contains at least 2 of ("A", "B", and "C")` fails.
+  - `click every Row containing at least 2 of ("A", "B", and "C")` clicks Rows 1 and 3; with `exactly 2 of` Row 1; with `at most 2 of` Rows 1 and 2.
+  - `ensure at least 2 of (the 1st Checkbox, the 2nd Checkbox, and the 3rd Checkbox) are checked` passes, and with `exactly 3 of` it fails.
+  - `ensure the number in the "Total" Cell is greater than at least 2 of (5, 8, and 20)` passes, and with `at least 3 of` it fails.
+  - `ensure the 3rd Row contains at least 3 of ("A", ("B", or "C"), and "Z")` fails: the inner list is one item, and "Z" is not there.
+  - `ensure the 2nd Row contains at least 1 of ("A", and "Z")` passes, and so does `ensure the 2nd Row contains ("A", or "Z")`.
 - **A complete part after a comma** (part 14), on a page where the "A" Row is checked and enabled, and the "B" Row is enabled and not checked:
   - `ensure the "A" Row is checked, and the "B" Row is enabled` passes.
   - `ensure the "A" Row is checked, and the "B" Row is checked` fails.
