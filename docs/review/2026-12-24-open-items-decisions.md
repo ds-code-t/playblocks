@@ -1283,13 +1283,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2` passes, and so does `in "{{note}}", ensure the emails' count is 2`.
   - `in "no address here", ensure the emails' count is 0` passes.
   - `in "{{note}}", click the "Go" Button` clicks the "Go" Button on the page, with no error.
+  - With a profile whose default context is the "Contact" Section, `ensure the emails' count is …` counts there only, and `click the "Go" Button` finds only its Button. The same lines with that Section written in front give the same.
+  - With a profile whose default context is the text "Write to a@x.com or b@x.com", `ensure the emails' count is 2` passes.
+  - In a desktop app, with no context, it counts in what that profile defines.
 - **Page and data side by side** (part 35), on a page with a "Search" Textbox first and then a "Contact" Section with a "Name" Textbox and a "Go" Button, with two rows saved as `orders`, whose `name` is "Ada" and "Bo":
   - `for every Data Row in {{orders}}: in the "Contact" Section, enter "{{name}}" into the Textbox` types "Ada" and then "Bo" into "Name", and nothing into "Search".
   - `in the "Contact" Section: for every Data Row in {{orders}}: enter "{{name}}" into the Textbox` does the same.
   - `in the 1st Data Row in {{orders}}, click the "Go" Button` clicks it.
-  - With a profile whose default context is the "Contact" Section, `ensure the emails' count is …` counts there only, and `click the "Go" Button` finds only its Button. The same lines with that Section written in front give the same.
-  - With a profile whose default context is the text "Write to a@x.com or b@x.com", `ensure the emails' count is 2` passes.
-  - In a desktop app, with no context, it counts in what that profile defines.
 - **`the url`** (part 35), on a page at "https://shop.com" whose 1st Row says "https://a.com", the only url in the page's text:
   - `in the 1st Row, ensure the url is "https://a.com"` passes, and so does `ensure the url is "https://a.com"`.
   - `ensure the url is "https://shop.com"` fails, with a context and without one.
