@@ -826,10 +826,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `"{{nmae}}"` | a text, the letters `{{nmae}}` | goes on |
 
 - **Dan's reason:** bare or in single quotes it is used as grammar, and is neither a keyword nor a spacer nor a thing, so it is syntax that does not exist. In double quotes it is a text, and one sometimes wants to save or use a reference that is not filled yet.
-- **It is so for every bare one,** also where the grammar has a place for a value: `enter {{nmae}} into the "Name" Textbox` stops. In an `if` as well: it does not count as "no".
+- **It is so for every bare one,** also where the grammar has a place for a value (Dan, asked about this very line): `enter {{nmae}} into the "Name" Textbox` stops when it runs. Curly brackets are no part of the grammar, and what is no quoted value either is nothing. In an `if` as well: it does not count as "no".
 - **To ask whether something was saved,** the double quotes are written: `ensure "{{nmae}}" is not resolved`. Bare it stops, by the rule.
 - **Beside earlier rulings:**
-  - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references and those in single quotes. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
+  - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references, which Dan confirmed, and by the same ruling for those in single quotes. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
   - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`. What stays of that lock: inside a text it stays as written, and is filled in later.
   - It fits held call 27 (`'{{x}}'` is one sealed value), and parts 30 and 33: the editor's warning for a raw reference stays, and the step stops when it runs.
 - **It does not guess what was meant** (Dan): with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters. The log has the warning.
