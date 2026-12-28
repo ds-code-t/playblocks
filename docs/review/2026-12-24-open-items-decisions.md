@@ -1120,14 +1120,14 @@ for every Data Row in the "Users" Data Table:
 - **The list means what it says.** Only the profiles in it are in effect in the block, whatever is in effect around it.
 
 ```
-using the ("Shop", and "Bob") Profiles:
+using the ("Shop", and "Slow") Profiles:
     click the "Go" Button
 ```
 
-| | Shop | Bob | In the block |
+| | Shop | Slow | In the block |
 |---|---|---|---|
 | `url` | shop.com | not defined | shop.com |
-| `login` | not defined | bob | bob |
+| `stepPause` | not defined | 1 second | 1 second |
 | `waitTime` | 5 seconds | 10 seconds | 10 seconds |
 
   - The order decides: where two define the same thing, the later one in the list overrides.
@@ -1136,18 +1136,22 @@ using the ("Shop", and "Bob") Profiles:
   - After the block the profiles from before are in effect again.
 - **In the workbench** a new block starts with the profiles in effect at that place filled in, to add to, replace or remove from (Dan).
 - **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
+- **A user is no profile. A profile defines the type `User` and its users,** as it defines any other type (Dan, by voice, 2026-12-28, later the same day). `User` is no special word.
+  - `ensure the "Alice" User's role is "admin"` reads the Alice that the profiles in effect define, also while Bob is the one who acts.
+  - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides.
+  - As built, a user is a definition in a profile too, `define('user', 'Alice', { values: { … } })`, but a kind of its own and not an element type. `the "Alice" User's role` is refused; a reference reads it, `{{$USERS.Alice.role}}`.
 - **It fits** what Dan held before: profiles have an order and the nearer one wins (2026-12-07 and 2026-12-10), and an inherited definition can be changed or removed (2026-12-07).
 - **Still open with Dan:**
-  - The wording of the line. `using` is a sketch, and so is the list of names in front of `Profiles`. By part 14 a list of things is `using (the "Shop" Profile, and the "Bob" Profile):`.
+  - The wording of the line. `using` is a sketch, and so is the list of names in front of `Profiles`. By part 14 a list of things is `using (the "Shop" Profile, and the "Slow" Profile):`.
   - Whether the project's default profile stays in effect under every list, and how a list with none is written.
-  - Whether a user is such a profile.
+  - How a user is said to act, `$USER` and `$USERS`.
   - A built-in to read which profiles are in effect.
 - **As built, what goes against it:**
   - One profile is named at a time: `profile('Pega')` for a block, `{ profile: 'Pega' }` for a step. No line of a step does it. In the workbench a block around steps is headed `using the "Pega" Profile`.
   - In an inner block the settings of the outer block's profile still count where the inner one says nothing.
   - Where a profile includes two others that define the same element type, it fails until its settings say which one wins. With `ordered: true` the **first** in the list wins, the other way round from this part.
   - `run "Checkout" using the "admin" Profile` reads, with one profile only, and gives a flow its named set of values.
-- **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
+- **Follow-up work:** code: the setting `profile` as a list, the line for it, the later one overriding, `User` as a type that a profile defines, and the same order for `includes`; the block in the workbench and the error on saving. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1518,12 +1522,16 @@ using the ("Shop", and "Bob") Profiles:
   - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
-- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `waitTime` 5 seconds), Alice (`login` alice) and Bob (`login` bob, `waitTime` 10 seconds). The wording is still open:
-  - With the list Shop, Bob: the `url` is shop.com, the `login` bob and the `waitTime` 10 seconds.
-  - With the list Bob, Shop: the same, but for the `waitTime`, which is 5 seconds.
-  - A block with Shop, Bob inside a block with Shop, Alice has nothing of Alice's. After it, the `login` is alice again.
-  - A block with Shop, Bob inside a block with another profile uses Shop and Bob, and gives no error.
+- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `waitTime` 5 seconds), Slow (`waitTime` 10 seconds, `stepPause` 1 second) and Phone (`device` "iPhone 13"). The wording is still open:
+  - With the list Shop, Slow: the `url` is shop.com, the `stepPause` 1 second and the `waitTime` 10 seconds.
+  - With the list Slow, Shop: the same, but for the `waitTime`, which is 5 seconds.
+  - A block with Shop, Slow inside a block with Shop, Phone has nothing of Phone's. After it, the `device` is "iPhone 13" again.
+  - A block with Shop, Slow inside a block with another profile uses Shop and Slow, and gives no error.
   - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
+- **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
+  - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
+  - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
+  - With the list Shop, Bank, Alice's `role` is customer and Bob's is guest.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
