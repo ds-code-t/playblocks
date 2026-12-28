@@ -434,20 +434,28 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Three values: `ensure the Cell contains ("A", "B", and "C")`
   - Checks: `ensure the Cell (is displayed, and is enabled)`
   - Filters: `click every Row (with a Cell containing "A", starting with "B", and with a Link)`. All three are said of the Row: the comma ends the item, so "B" is not said of the Cell.
-- **Parentheses around one described thing are no list,** and take no comma. Dan settled it with these three (by voice, 2026-12-27), which all stay:
+- **No comma in the parentheses: one item. Commas: separate items** (Dan, by voice, 2026-12-28). A grouping is the same as a list with one item, so there are not two kinds to tell apart.
+  - One item: `click the Table with (a Row with a Cell and with a Link)`. It is one Row, and it has both.
+  - Three items: `click the Table with (a Header, a Footer, and a Caption)`. The Table has each of them.
+- **What stands before the parentheses applies to every item, and one item never applies to the next** (Dan, by voice, 2026-12-28). To say several things of a Row, the Row stands outside: `click the Row (with a Link, and with a Header)`. The first item of a list is never what the others are said of.
+- **A list keeps its parentheses with one item** (Dan, by voice, 2026-12-28), from the moment it is made, so that the stored text and the blocks match both ways. No extra comma marks it.
+  - `click every Row with (a Cell containing "A")` comes back as a list with one item, ready for the next.
+- **Parentheses around one described thing take no comma.** Dan settled it with these three (by voice, 2026-12-27), which all stay:
   - `click every Row with a Cell containing "A" and containing "B"`: "A" in a Cell, "B" anywhere in the Row (part 17).
   - `click every Row with (a Cell containing "A" and containing "B")`: both in the same Cell. The parentheses hold one thing, a Cell.
   - `click every Row with a Cell (containing "A", and containing "B")`: both in the same Cell. The parentheses hold a list of two items, so it has the comma.
   - The last two mean the same and are two ways of building it, so neither is a duplicate (part 19), and the list is not forced. The words inside the second are legal by themselves, `click every Cell containing "A" and containing "B"`, so refusing them in parentheses would be an exception.
-- **A comma inside parentheses always signals a list, and parentheses without one hold no list** (Dan, by voice, 2026-12-27). The comma has one meaning there, "next item", and is never written only to separate. So a described thing takes none, however many filters it has, with `and` or with `or`:
+- **A comma inside parentheses always signals a list of several items, and parentheses without one hold one item** (Dan, by voice, 2026-12-27 and 28). The comma has one meaning there, "next item", and is never written only to separate. So a described thing takes none, however many filters it has, with `and` or with `or`:
   - `click every Row with (a Cell containing "A" and containing "B" and containing "C")`: all three in the same Cell.
   - `click every Row with (a Cell containing "A" or containing "B" or containing "C")`: at least one of them in the Cell.
-  - A list, since the comma ends the Cell: `click every Row with (a Cell containing "A", and a Link)`. The Row has a Cell with "A", and a Link.
+  - A list, since the comma ends the Cell: `click every Row with (a Cell containing "A", and a Link)`. The Row has a Cell with "A", and the Row has a Link. The Link is not said of the Cell. Dan finds such a line, where the first item has a filter, confusing to read; as an example it is better left out.
   - Refused, since `with containing "B"` is not legal: `click every Row with (a Cell containing "A", and containing "B")`
   - A long run reads better as a list after the Cell: `click every Row with a Cell (containing "A", containing "B", or containing "C")`
 - **A comma after the `)`** starts the next phrase, as before: `if the Cell (is displayed, and is enabled), click the "Go" Button`.
 - **As built:** the first two of the three read and run as said; the third is refused at the `(`. The described Cell with three filters reads and runs as said, with `and` and with `or`. Two things without a comma, `with (a Cell containing "A" and a Link)`, read as a list today. A comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
-- **Follow-up work:** code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
+- **Open, with Dan:** a filter after the closing parenthesis: `click (the 2nd Row) containing "A"`, which part 24 keeps, and `click (every 2nd Row) containing "A"`.
+- **As built, one item in parentheses** reads everywhere a list does: `click (every 2nd Row)`, `ensure the Cell contains ("A")`, `ensure the Cell (is displayed)`. The grammar has one piece for both.
+- **Follow-up work:** the editor shows parentheses as a list, also with one item, and writes them back. Code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
 
 **Part 22, `a` is one that works: decided** (Dan, by voice, 2026-12-28)
@@ -781,6 +789,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the "A" Row is checked, and the "B" Row` is refused, and the message offers `(the "A" Row, and the "B" Row) are checked`.
   - `ensure (the "A" Row, and the "B" Row) are enabled` passes, and `ensure the "A" Row and the "B" Row are enabled` is refused.
   - `drag the "A" Row to the "B" Section, and the "C" Section` is refused.
+- **One item and several** (part 21), on a page with two Tables. Table 1 has a Header, a Footer and a Caption, and one Row with a Cell and a Link. Table 2 has a Header, one Row with a Cell only, and one Row with a Link only:
+  - `click every Table with (a Row with a Cell and with a Link)` clicks Table 1 only: in Table 2 no one Row has both.
+  - `click every Table with (a Header, a Footer, and a Caption)` clicks Table 1 only.
+  - `click every Table with (a Header)` clicks both, as `click every Table with a Header` does.
+  - `click every Row (with a Cell, and with a Link)` clicks the one Row of Table 1.
+  - In the editor, `click every Table with (a Header)` opens as a list with one item, and is saved as the same text. With a Footer added it is saved as `click every Table with (a Header, and a Footer)`; with the Footer taken out again, as `(a Header)`.
 - **The three side by side** (parts 17 and 21), on a page where Row 1 has one Cell "A B", and Row 2 has the Cells "A" and "B":
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
