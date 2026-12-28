@@ -216,7 +216,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **With `any`: parked by Dan** (2026-12-27), to come back to soon, once the forms of the how-many words are settled. Not binding until then. What Dan had said yes to: `in any 3rd "Contact" Section, click at least 3 Checkboxes`
   - Where there is no 3rd Section, the first phrase accepts that: the step passes and clicks nothing.
   - Each Section it does find still needs its own 3, or the step fails.
-- **Open, with Dan:** one phrase with no comma, and whether it counts over all the Sections together.
+- **Open, parked by Dan** (2026-12-28): one phrase with no comma, `click the 1st Checkbox in every "Contact" Section`. See the note on looking at the how-many words again, after part 37.
 - **Follow-up work:** code: a context uses the one picker of part 9; tests.
 - **Principle wording:** none changed.
 
@@ -869,6 +869,23 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The pill has a drop-down of the references already defined: first those in scope, and below them those that are out of scope or not certain, which can still be picked. A new name is typed in as free text.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
+
+**To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
+
+- **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
+- **What it started from:** `click the 1st Checkbox in every "Contact" Section`, with the Checkboxes A and B in the 1st Section, and C and D in the 2nd. In plain English Dan hears A and C. As built it clicks these. By part 15 `every` only filters there, and no Checkbox is in every Section, so it would find none.
+- **Three rules to choose from,** each for every how-many word that is not the first of its phrase:
+
+| Rule | `… in every "Contact" Section` | What it costs |
+|---|---|---|
+| It asks something of one thing (parts 15 and 28) | finds none | not what the line says in plain English |
+| `in` is always the place, also at the end of a phrase | A and C, as with `in every …` in front | changes parts 15 and 28, and 0.1 part 1 |
+| It only counts, so `every` and `any` stand first only | refused; `in every "Contact" Section, click the 1st Checkbox` clicks A and C | widens part 27 from `any` to `every` |
+
+- **The third is this chat's suggestion,** not Dan's.
+- **The three hardly differ after `with` and `containing`:** `click every Section with at least 2 Checkboxes` stays the same in each.
+- **As built:** `click every Checkbox in every "Contact" Section` finds none, though the line with `the 1st` finds two. Of the lines already written, 12 in 7 files have `in every` in the middle of a phrase, and none has `with every`.
+- **Goes with it:** `every` in what an assertion says, `ensure "One, Go now" contains every Cell`; and whether a plural further along needs two, `click every Section with Checkboxes`.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
