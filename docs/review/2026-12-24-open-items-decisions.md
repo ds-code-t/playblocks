@@ -122,7 +122,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, generated docs, tests and examples: which words ask whether a thing is there, stated once on their definitions.
 - **Principle wording:** none changed. "An empty set is a value (false), never an error by itself. The step that uses it decides" (Never guess) fits it.
 
-**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10). Settled since: `any` does not stand in an assertion (part 27). `every` there, and both in an `if`, stay open.
+**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10). Settled since: `any` does not stand in an assertion (part 27). Nor in an `if`. `every` in both stays open.
 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
@@ -495,11 +495,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **With a number too:** `ensure any 3 Checkboxes are checked` is refused, and written `ensure at least 3 Checkboxes are checked`: 3 of them, wherever they stand on the page.
 - **Why not a plain number:** `ensure 3 Checkboxes are checked` could mean the first 3, or that 3 of them are. `ensure 3 Checkboxes are displayed` could mean at least 3, or exactly 3. The writer says which: `exactly 3` or `at least 3`.
 - **No exception, and one source** (Dan's condition): each word has its own list of the places it can stand in. The grammar, the editor and the messages all read that list, and no rule beside it refuses anything.
+- **An `if` is as an assertion** (Dan, by voice, 2026-12-28): neither stands in front of what is checked there.
+  - Refused: `if any Checkbox is checked, click the "Go" Button`, and `if 3 Checkboxes are checked, …`
+  - Written: `if at least 1 Checkbox is checked, click the "Go" Button`. Where none is checked, the click is skipped and nothing fails.
 - **A context phrase is not touched:** `in any "Contact" Section, ensure the Checkbox is checked`. The first how-many word there is of the context (part 15).
 - **Open, with Dan:**
-  - An `if`: `if any Checkbox is checked, click the "Go" Button`.
   - `any` later in an assertion: `ensure the Row contains any Link`, `ensure the "A" Dropdown is any of ("Red", and "Green")`.
-- **As built:** a plain number is refused in an assertion, and `any 3` everywhere. `ensure any Checkbox is checked` reads and means at least one: it fails with none checked, and with no Checkbox.
+- **As built:** a plain number is refused in an assertion, and `any 3` everywhere. `ensure any Checkbox is checked` reads and means at least one: it fails with none checked, and with no Checkbox. `if any Checkbox is checked, …` reads with the same meaning.
   - A word's forms in the grammar are the start of such a list: `exactly`, `any` and the others each say there which form they have for an action. But one form serves an assertion, a filter and a context phrase alike (`word` in `src/backbone/definitions.ts`, `Det` in the templates). Taking it from `any` would take `in any "Contact" Section, …` away too. The assertion needs a place of its own in that list.
   - A second list stands beside it, `test` and `act` in `src/lexicon/quantity.ts`.
 - **Follow-up work:** code: the assertion as a place of its own for how-many words, and `any` not in it; the message for a refused `any` offers `at least 1`. The rules for counting, which the check of the principles found in two places in the code, become one. The lines already written: at least 89 in 19 files have `any` in front of what an assertion is about. Generated docs, guide, and thorough tests once it is built (Dan).
@@ -650,7 +652,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure 3 Checkboxes are checked` and `ensure 3 Checkboxes are displayed` are refused, and the message offers `exactly 3` and `at least 3`.
   - `ensure at least 3 Checkboxes are displayed` passes, and `ensure exactly 3 Checkboxes are displayed` fails.
   - `ensure every Checkbox is checked` fails; with no Checkbox it fails.
-  - In the editor: the how-many words offered for a click have `any` and a plain number and no `exactly`; those offered for an assertion have `exactly`, `at least` and `at most`, and neither `any` nor a plain number.
+  - `if any Checkbox is checked, click the "Go" Button` is refused, and the message offers `at least 1`. `if 3 Checkboxes are checked, …` is refused as well.
+  - `if at least 1 Checkbox is checked, click the "Go" Button` clicks "Go". With none checked, and with no Checkbox, it clicks nothing and passes.
+  - `click any "Go" Button`, as the step under an `if`, reads: it is an action.
+  - In the editor: the how-many words offered for a click have `any` and a plain number and no `exactly`; those offered for an assertion have `exactly`, `at least` and `at most`, and neither `any` nor a plain number. An `if` offers the same as an assertion.
 - **`and` mixed with `or`** (part 25), on a page with three Cells: "A", "B" and "B C":
   - `click every Cell (containing "A", or (containing "B", and containing "C"))` clicks "A" and "B C".
   - `click every Cell ((containing "A", or containing "B"), and containing "C")` clicks "B C" only.
