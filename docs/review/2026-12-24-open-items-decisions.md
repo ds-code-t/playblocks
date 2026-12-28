@@ -182,9 +182,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Confirmed** (Dan, by voice, 2026-12-28): `ensure more than 3 Rows are displayed` is refused, and written `ensure at least 4 Rows are displayed`. `ensure fewer than 6 Rows are displayed` is refused, and written `ensure at most 5 Rows are displayed`. Things come in whole numbers, so the two can never differ.
 - **`greater than` and `less than` stay, for comparing a value** (Dan, by voice, 2026-12-28). A value can fall in between: with 9.5 in the Cell, `ensure the number in the Cell is greater than 9` passes and `… is at least 10` fails.
 - **To compare how many there are with a value, the member `count` is used** (Dan, by voice, 2026-12-28): `ensure the Cells' count is greater than {{n}}` takes the place of `more than {{n}} Cells`. How `count` itself is worded is still to be settled.
-- **As built:** that line runs, with `less than` as well. A saved value does not read in a how-many word. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value: `click every Row whose Cells' count is greater than {{n}}` does not read.
+- **With a saved number, a sum inside the reference says the same as well** (Dan, by voice, 2026-12-28), in an assertion and in a filter:
+  - more than `n`: `ensure at least {{(n + 1)}} Cells are displayed`, `click every Row with at least {{(n + 1)}} Cells`
+  - fewer than `n`: `ensure at most {{(n - 1)}} Cells are displayed`
+  - One reference inside another, as Dan put it: `{{({{n}} + 1)}}`
+  - It follows that the number of a how-many word takes a reference.
+- **A sum in a reference works as built:** `ensure {{(n + 1)}} is 4` and `ensure {{({{n}} + 1)}} is 4`, with 3 saved as `n`. It stands in parentheses; `{{n + 1}}` is refused, and the message says so. Where `n` is the text "3", `{{(n + 1)}}` fails and `{{({{n}} + 1)}}` works.
+- **As built:** the line with `count` runs, with `less than` as well. A saved value does not read in a how-many word. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value: `click every Row whose Cells' count is greater than {{n}}` does not read.
 - **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference: one place in the grammar (`order.count`), and it reads with no conflict (tried in a copy); running it needs the value looked up when the step runs, which was not tried.
+- **Open, with Dan:** a saved number where no such word stands in front. Right before an element type a reference is the name: `click {{n}} Cells` clicks the Cells called "3", and `click the first {{n}} Cells` and `click the only {{n}} Cells` read so too.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
@@ -694,10 +701,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
   - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
   - `click every Button containing "Save" in the "Contact" Section` is refused.
-- **Counting and comparing** (part 10), on a page with 5 Cells, the 1st with "9.5" in it, and "3" saved as `n`:
+- **Counting and comparing** (part 10), on a page with 5 Cells, the 1st with "9.5" in it, and the number 3 saved as `n`:
   - `ensure more than 3 Cells are displayed` is refused and the message offers `at least 4`; `ensure fewer than 6 Cells are displayed` is refused and the message offers `at most 5`. Both offered lines pass.
   - `ensure the number in the 1st Cell is greater than 9` and `… is less than 10` pass; `… is at least 10` fails.
   - `ensure the Cells' count is greater than {{n}}` passes; `ensure the Cells' count is less than {{n}}` fails.
+  - `ensure at least {{(n + 1)}} Cells are displayed` and `ensure at least {{({{n}} + 1)}} Cells are displayed` pass; `ensure at most {{(n - 1)}} Cells are displayed` fails.
+  - With 3 Cells in Row 1 and 2 in Row 2, and the number 2 saved as `m`, `click every Row with at least {{(m + 1)}} Cells` clicks Row 1 only, and `click every Row with at most {{(m - 1)}} Cells` fails, since there is none.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
