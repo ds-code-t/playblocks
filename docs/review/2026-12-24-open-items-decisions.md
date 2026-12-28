@@ -1020,16 +1020,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `ensure the "Blue" Option is selected` | fails |
 
 - This is the last word of the day on it. It replaces two earlier ones: that `active` is for the browser only, and that a Tab of the page has `selected` only.
-- `close the active $TAB` closes the browser's tab in front.
+- **The browser's tab with nothing else said is the 1st,** as with every other type (Dan). Three Tabs on the page and three tabs in the browser, the 3rd active in both:
+
+| Step | Takes |
+|---|---|
+| `click the Tab` | the 1st |
+| `close the $TAB` | the 1st |
+| `click the active Tab` | the 3rd |
+| `close the active $TAB` | the 3rd |
+
+  - **Dan's reason:** a tab can always be seen, active or not. What is hidden is what belongs to it: on the page the tab panel, in the browser the page of that tab. So a `$TAB` compares to a Tab on the page, and its page to the tab panel. Dan went back and forth on it, and agrees for this reason only: it is the same as on the page.
+  - The active tab is still the default context (part 44): it says where a thing is looked for, not which `$TAB` is meant.
 - **The name `$TAB`** is part 44.
 - **Still open with Dan:**
-  - Which tab `close the $TAB` means, with nothing else said: the 1st, as with every other type, or the active one. The same in a reference, `{{$TAB.title}}`. With three tabs, the 3rd in front:
-
-| | `close the $TAB` closes |
-|---|---|
-| no how-many word and no place is the 1st | the 1st |
-| the active one is the default | the 3rd |
-
+  - Which tab a reference reads with nothing else said, `{{$TAB.title}}`: the 1st, as in a step, or the active one.
   - What becomes of the type `Active Element`, which is the element that has the focus.
   - What `active` and `selected` mean by default for the types not named here.
   - Not asked: whether a browser and an app in front are `active` as well.
@@ -1040,7 +1044,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A state asks for a tag of the type: `selected` is refused for a type that is not `selectable`, also where the type defines `selected` for itself.
   - `the Tab` with no place is the browser's tab the steps are in, not the 1st: `close the Tab` closes the 3rd here.
   - **A bug:** a state said of the browser's tab is not looked at. `close the disabled Tab` closes the one in front, and `close the 2nd current Tab` closes the 2nd.
-- **Follow-up work:** code: the state `active`, with its default for the Tab of the page and for the browser's; which types take the three states; what `the $TAB` means once Dan has said it; a state said of it is used as a filter, or refused where it can't be asked of it. Generated docs and tests. How many lines already written say `the Tab` and mean the one in front is not counted.
+- **Follow-up work:** code: the state `active`, with its default for the Tab of the page and for the browser's; which types take the three states; `the $TAB` with nothing else said is the 1st; a state said of it is used as a filter, or refused where it can't be asked of it. Generated docs and tests. How many lines already written say `the Tab` and mean the one in front is not counted.
 - **Principle wording:** none changed.
 
 **Part 44, the built-ins `$BROWSER`, `$TAB` and `$URL` in a step: decided** (Dan, by voice, 2026-12-28)
@@ -1079,7 +1083,7 @@ for every Data Row in the "Users" Data Table:
 - **Follows from "one name", to be confirmed by Dan:**
   - The plain `Browser` goes: `in the "Alice" Browser, click the "Go" Button` becomes `in the "Alice" $BROWSER, click the "Go" Button`. So does `Tab` where it means the browser's.
   - `$APP` in the place of `App`, by the same rule.
-- **Not asked yet:** which tab `{{$TAB.title}}` reads when no place is said. The same is open for `the $TAB` in a step (part 43). As built `{{$BROWSER}}` in a reference is the one in focus.
+- **Not asked yet:** which tab `{{$TAB.title}}` reads when no place is said. In a step `the $TAB` is the 1st (part 43). As built `{{$BROWSER}}` in a reference is the one in focus.
 - **As built, what goes against it:**
   - A `$` in a step outside a reference is refused: `"$" cannot stand here`. `$TAB` and `$URL` exist in no reference either.
   - `Tab` has both meanings. After `in`, `switch to` and `close` it is the browser's, after `click` the page's.
@@ -1446,7 +1450,8 @@ for every Data Row in the "Users" Data Table:
   - `ensure the "Profile" Tab is active` passes, and `ensure the "Billing" Tab is active` fails.
   - With a profile that defines `active` for a Tab by a mark of its own, `active` goes by that mark, and `selected` stays as it was.
   - With an open Dropdown on the page, "Red" chosen and "Blue" highlighted with the arrow keys, `ensure the "Red" Option is selected` and `ensure the "Blue" Option is active` pass, and `ensure the "Blue" Option is selected` and `ensure the "Red" Option is active` fail.
-  - `close the $TAB` waits for Dan.
+  - `close the $TAB` closes the 1st tab.
+  - With three Tabs on the page, the 3rd active, `click the Tab` clicks the 1st and `click the active Tab` clicks the 3rd.
 - **The built-ins** (part 44), in a browser with two tabs, the 1st in front at "https://shop.com" and the 2nd at "https://bank.com". Each page has two Tabs of its own and a "Contact" Section with one Textbox, and the page in the 2nd has a Textbox before the Section too. "Users" is a Data Table with a "name" column that holds "Ann" and "Bob":
   - The nested example of part 44 types "Ann" and then "Bob" into the Textbox of the Section in the 2nd tab, and nothing anywhere else. Both assertions pass.
   - `ensure $URL is "https://shop.com"` passes with no place said, and `in the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
