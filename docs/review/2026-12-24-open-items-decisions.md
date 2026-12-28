@@ -511,8 +511,17 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **In an action, `exactly` is refused:** `click exactly 3 Checkboxes`. The plain number says it already, `click 3 Checkboxes`: three get the click, and it does not matter that there are more. So `exactly` would be a duplicate there (part 19), and it is not offered.
 - **A plain number does not stand in an assertion:** `ensure 3 Checkboxes are checked` is refused (part 27).
 - **As built:** simple, and there already. Each how-many word is one row of one table (`src/lexicon/quantity.ts`), which is given how many there are and how many passed. An assertion and an `if` with either word run as ruled, and `click exactly 3 …` is refused.
-- **Open, with Dan:** `exactly` where no check follows it, in a filter (`every Row with exactly 3 Cells`) and in a context phrase (`in exactly 3 Rows, …`). As built it counts the things there, as `the only 3` does.
-- **Follow-up work:** none in the code for the two words themselves; generated docs, and tests.
+- **`the only` is a first how-many word, and never one inside a filter** (Dan, by voice, 2026-12-28).
+  - Refused: `click every Row with the only 3 Cells`. Written: `click every Row with exactly 3 Cells`. Inside a filter the two say the same, so one of them would be a duplicate (part 19).
+  - `the only 3` stays where it is first: `click the only 3 Checkboxes`, `ensure the only 3 Checkboxes are checked`, and in a context phrase `in the only 3 Rows, click the "Go" Button`.
+  - It comes from the word's own list of the places it can stand in, as in part 27, and not from a rule beside it.
+- **Follows from the rule, not asked of Dan:**
+  - `in exactly 3 Rows, click the "Go" Button` is refused, and written `in the only 3 Rows, …`. Nothing passes or fails in the phrase itself, so `exactly` would be the duplicate there, as in an action.
+  - `the only` with no number goes from a filter too: `click every Row with the only Link` is written `with exactly 1 Link`.
+  - After the assertion's own word it is not first either: `ensure the Row has the only 3 Cells` is written `ensure the Row has exactly 3 Cells`.
+- **As built:** all of these read, with either word.
+- **Open:** `click the "Go" Button in the only Row`, a filter with `in`. By the rule it is refused, and `in exactly 1 Row` is what the rule offers in its place.
+- **Follow-up work:** code: the lists of `the only` and `exactly` as ruled, with an assertion, a filter and a context phrase as places of their own (part 27); the messages offer the other word. The lines already written with either in the refused place: a few, in tests (`src/lexicon/lexicon.test.ts`, `src/steps/placecount.test.ts`, `src/steps/placecount.e2e.ts`, `src/steps/themturns.e2e.ts`). Generated docs, and tests.
 - **Principle wording:** none changed.
 
 **Part 27, `any` and a plain number do not stand in an assertion: decided** (Dan, by voice, 2026-12-28)
@@ -755,6 +764,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the only 3 Checkboxes` fails and clicks nothing, and `click the only 3 checked Checkboxes` clicks 2, 3 and 4.
   - `click 3 Checkboxes` clicks 1, 2 and 3.
   - `click exactly 3 Checkboxes` is refused, and the message offers `click 3 Checkboxes` and `click the only 3 Checkboxes`.
+- **`the only` and `exactly` inside a filter and in a context phrase** (part 26), on a page with 3 Rows, of 2, 3 and 5 Cells, each with a "Go" Button:
+  - `click every Row with exactly 3 Cells` clicks the 2nd Row.
+  - `click every Row with the only 3 Cells` is refused, and the message offers `with exactly 3 Cells`.
+  - `in the only 3 Rows, click the "Go" Button` clicks all three. With a 4th Row it fails and clicks nothing.
+  - `in exactly 3 Rows, click the "Go" Button` is refused, and the message offers `in the only 3 Rows`.
+  - `ensure the 2nd Row has exactly 3 Cells` passes, and `ensure the 2nd Row has the only 3 Cells` is refused.
+  - The editor offers `the only` as the first how-many word, and not inside a filter.
 - **`any` and a plain number** (part 27), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked, and on a page with none:
   - `click any Checkbox` clicks all 5; with no Checkbox it passes and clicks nothing.
   - `ensure any Checkbox is checked` is refused, and the message offers `at least 1`. So is `ensure any 3 Checkboxes are checked`, and the message offers `at least 3`.
