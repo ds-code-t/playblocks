@@ -1056,9 +1056,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `$BROWSER` | a browser |
 | `$TAB` | a tab of the browser |
 | `$URL` | the address of a tab |
+| `$TITLE` | the title of a tab |
 | `Tab` | a Tab that the page draws |
 
   - `switch to the 2nd $TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks the 2nd on the page.
+- **Every built-in name is in capitals, all the way down a path** (Dan, by voice, 2026-12-28), the names after a dot too, so there is nothing to remember:
+  - `{{$BROWSER.TAB.TITLE}}`, `{{$BROWSER.NAME}}`, `{{$INITIATOR.OS.NAME}}`.
+  - What a project or a profile defines itself is no built-in, and keeps its own spelling. So does what comes from outside, such as the name of an environment variable under `$INITIATOR` (follows from this, not asked).
 - **They are types of a kind of their own,** built in, and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
 ```
@@ -1076,7 +1080,7 @@ for every Data Row in the "Users" Data Table:
 | `$URL` | built-in | the 2nd `$TAB` |
 
   - The one link between them: the Section is looked for on the page of the 2nd `$TAB`.
-- **With no place said,** `$URL` is the address of the active tab, since that is the default context for the built-ins. A project can set another default, as for the page (Dan).
+- **With no place said,** `$URL` is the address and `$TITLE` the title of the active tab, the page that can be seen, since that is the default context for the built-ins. A project can set another default, as for the page (Dan).
 - **In the workbench** such a word has a color of its own and does not show the `$` (Dan). The color comes from the grammar, not from a list of the editor's.
 - **It replaces** Dan's ruling of 2026-12-03 that there is no `tab` at the top level, only the one under the browser. The `$` and the capitals of that day stay.
 - **`the url` stays as it is** (part 35): `url` is a value type, found in the text of the context. `$URL` is the address.
@@ -1087,19 +1091,27 @@ for every Data Row in the "Users" Data Table:
 
 | Reference | Gives |
 |---|---|
-| `{{$TAB.title}}` | "Shop": the 1st tab, and then its title |
-| `{{$BROWSER.tab.title}}` | "Shop": the same tab, named from the browser down |
-| `{{$URL}}` | the address of "Mail", the page that can be seen |
+| `{{$TAB.TITLE}}` | "Shop": the 1st tab, and then its title |
+| `{{$BROWSER.TAB.TITLE}}` | "Shop": the same tab, named from the browser down |
+| `{{$TITLE}}` | "Mail": the page that can be seen |
+| `{{$URL}}` | the address of "Mail" |
 
   - It replaces the meaning of 2026-12-03, by which `$BROWSER.tab` is the tab in front.
-  - **Still open with Dan:** how a reference says the active tab, and whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
+- **Still open with Dan:**
+  - Whether the `$` stands only where a new lookup starts: on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`, and only at the start of a path, `{{$BROWSER.TAB.TITLE}}`.
+  - Whether two spellings stop with an error: small letters, `{{$BROWSER.tab.title}}`, and a `$` in the middle of a path, `{{$BROWSER.$TAB.TITLE}}`.
+  - What `$NAME` by itself is, since several built-ins have a name.
+  - How a reference says the active tab.
+  - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
+  - `$USER`: what is in it comes from the project.
 - **As built, what goes against it:**
-  - A `$` in a step outside a reference is refused: `"$" cannot stand here`. `$TAB` and `$URL` exist in no reference either.
+  - A `$` in a step outside a reference is refused: `"$" cannot stand here`. `$TAB`, `$URL` and `$TITLE` exist in no reference either.
+  - Only the first name of a path is in capitals. The names after it are small: `{{$BROWSER.tab.title}}`, `{{$INITIATOR.os.name}}`.
   - `Tab` has both meanings. After `in`, `switch to` and `close` it is the browser's, after `click` the page's.
   - In the workbench a thing takes the color of what its phrase does with it, so a color of its own is a new rule there.
   - `{{$BROWSER.tab.title}}` gives the tab in front.
 - **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
-- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.tab` as the 1st tab, and the lines that mean the one in front looked through; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1467,7 +1479,8 @@ for every Data Row in the "Users" Data Table:
   - `ensure $URL is "https://shop.com"` passes with no place said, and `in the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `switch to the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `click the 2nd Tab` clicks the page's own, and the browser stays in its 1st tab.
-  - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.title}}"` and `log "{{$BROWSER.tab.title}}"` both log "Shop", and `log "{{$URL}}"` logs the address of "Mail".
+  - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
+  - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
