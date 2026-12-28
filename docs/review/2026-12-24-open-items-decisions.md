@@ -282,7 +282,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Refused: `click the "Save" Button, and the "Cancel" Button`. One knows that it is a click only by looking back. In a list `click` carries forward (part 20), and the parentheses show how far.
   - Dan was shown why: `drag the "A" Row to the "B" Section, and the "C" Section` could mean either end of the drag.
   - Refused: `ensure the "A" Row is checked, and the "B" Row`. Written: `ensure (the "A" Row, and the "B" Row) are checked`.
-  - Stays: `ensure the "A" Row is checked, and the "B" Row is enabled`. The second part has its own thing and its own check. The same after `if`.
+  - Stays: `ensure the "A" Row is checked, and the "B" Row is enabled`. The second part has its own thing and its own check. The same after `if`. With `or` it is a list in parentheses: part 31.
   - Stays: `click the "Save" Button, click the "Cancel" Button`, and with `, and` between them.
   - As built the refused lines are refused, and those that stay read.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
@@ -453,8 +453,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A long run reads better as a list after the Cell: `click every Row with a Cell (containing "A", containing "B", or containing "C")`
 - **A comma after the `)`** starts the next phrase, as before: `if the Cell (is displayed, and is enabled), click the "Go" Button`.
 - **As built:** the first two of the three read and run as said; the third is refused at the `(`. The described Cell with three filters reads and runs as said, with `and` and with `or`. Two things without a comma, `with (a Cell containing "A" and a Link)`, read as a list today. A comma in a list is refused, and `("A" and "B")` reads. Tried in a copy of the grammar, the lists with commas read with no conflict.
-- **Open, with Dan:** a filter after the closing parenthesis: `click (the 2nd Row) containing "A"`, which part 24 keeps, and `click (every 2nd Row) containing "A"`.
-- **As built, one item in parentheses** reads everywhere a list does: `click (every 2nd Row)`, `ensure the Cell contains ("A")`, `ensure the Cell (is displayed)`. The grammar has one piece for both.
+- **A filter after the closing parenthesis,** and a how-many word inside: part 32.
+- **As built, one item in parentheses** reads everywhere a list does: `click (the 2nd Row)`, `ensure the Cell contains ("A")`, `ensure the Cell (is displayed)`. The grammar has one piece for both.
 - **Follow-up work:** the editor shows parentheses as a list, also with one item, and writes them back. Code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
 
@@ -520,7 +520,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A context phrase of its own needs none:** `in the "Contact" Section, click the Button containing "Save"`.
 - **With three nouns, one inside the other,** the parentheses are always required: part 29.
 - **It replaces** what part 17 had on leaving out `and` to keep two filters on the inner thing.
-- **Open, with Dan:** a filter after parentheses that already hold one, `click every Row with (a Cell containing "A") containing "B"`: a second filter on the same Cell with nothing between. `click (the 2nd Row) containing "A"` has to stay, since there the parentheses say what comes first.
+- **A filter after parentheses** is said of what they hold, with nothing between: `click (the 2nd Row) containing "A"` stays, since there the parentheses say what comes first (part 32). It follows that `click every Row with (a Cell containing "A") containing "B"` reads, with "B" said of the Cell; Dan was not asked about that line.
 - **As built:** the lines with nothing between read. The first line above reads and runs; `and that` is refused where no `that` stands before it.
 - **Follow-up work:** code: one check where a filter is given to its noun, the same for all of them (tried in a copy); and `and that` has to read with no `that` before it. Then the lines already written: about 35 in some 24 files, at least; some need parentheses as well. Generated docs and tests.
 - **Principle wording:** none changed.
@@ -611,7 +611,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The assertion shows by its form: `is checked` is the assertion, `that is checked` is a filter in the group (part 17).
 - **With parentheses:**
   - Reads: `click every (Row with at least 1 Cell)`
-  - Refused: `click (every Row) with at least 1 Cell`, since the first how-many word cannot be inside the group.
+  - Refused: `click (every Row) with at least 1 Cell`, since the first how-many word cannot be inside the group. Looked at again on 2026-12-28, and kept (part 32).
 - **As built** it behaves so (part 15), but is not made so. The how-many word is part of the noun, and in the editor a dropdown inside the element's block, so it moves along with the block. Of the two lines above, the first is refused and the second reads.
 - **Follow-up work:** code: the group as a piece of the grammar, the how-many word outside it, and the editor's blocks made from that; generated docs, guide, and tests.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
@@ -657,7 +657,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the grammar tells apart "wrong" and "not known yet" for a line with references, and `playblocks check` and the editor show the second as a warning; blocks for such a line; the message when it runs names what the reference held. Generated docs, guide, and tests.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
-**Part 31, `or` between steps is a list in parentheses: decided** (Dan, by voice, 2026-12-28)
+**Part 31, `or` between steps, and between assertions, is a list in parentheses: decided** (Dan, by voice, 2026-12-28; the assertions on the coordinating chat's recommendation, to be looked at again after the next build)
 
 - **Ruling:** steps to choose from are written as a list in parentheses, as every other list: a comma after each item but the last, and one `or` before the last.
   - `(click the "Save" Button, click the "OK" Button, or click the "Done" Button)`
@@ -667,13 +667,44 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **It moves on only where the thing to act on does not exist.** Any other error stops the step and is shown: with a "Save" Button that is there but disabled, the step fails, and "OK" is not tried.
 - **Where none exists, the step fails,** and the message names every missing thing: "Save", "OK" and "Done".
 - **`and` is allowed in such a list too:** `(click the "Save" Button, and click the "Close" Button)`. Dan sees no clear purpose for it yet, perhaps in a `try`, and keeps it since it is still a list.
-- **Open, with Dan:** `or` between assertions, and so an assertion as an item of such a list; what a step or a list of steps gives back.
+- **The same between assertions,** after `ensure`, `if` and `until`:
+  - `ensure (the "A" Row is checked, or the "B" Row is enabled)`
+  - `if (the "A" Row is checked, or the "B" Row is enabled), click the "Go" Button`
+  - `until (the "Done" Text is displayed, or the Step's round is greater than 5), click the "Add" Button`
+  - Refused: `ensure the "A" Row is checked, or the "B" Row is enabled`
+  - It moves on where an assertion is not true. A real error stops it.
+  - With `and` the line without parentheses stays: `ensure the "A" Row is checked, and the "B" Row is enabled` (part 14).
+- **What a step gives back** stays as Dan locked it on 2026-12-02 and 2026-12-03 (commits `e4294d10a`, `999a52a87` and `663a467d4`; no page holds it today): a check gives true or false, a save what it saved, a click the element. A step gives true or false for whether it worked only inside a `try` or an `if`, and there its error stays on its record. Elsewhere a click that fails stops the test.
+- **The coordinating chat's reading, not Dan's words:**
+  - An assertion in a list says something about its thing, so `ensure (the Row)` holds a thing and no assertion.
+  - In a mixed list, `(ensure the Row is checked, or click the "Go" Button)`, each item goes by its own rule: the assertion moves on where it is not true, the action where its thing does not exist.
 - **As built:** steps in parentheses are refused, and `or` between steps reads without them.
   - It moves on after nearly any failure: with "Save" disabled or covered it clicks "OK". It stops at a wrong count (`the only "Save" Button` where there are two).
   - It does wait for each in turn. Where none is there, the message names the last only.
+  - Assertions in parentheses are refused, and `or` between them reads without: after a comma, `ensure the "A" Row is checked, or the "B" Row is enabled`. It waits for the first in full before it looks at the second. In the copy a list of assertions read after `ensure`, `if` and `until`, with one conflict, at `ensure (the Row)`; the reading above should settle it, which was not tried.
   - A thing that is hidden, or whose Section is missing, counts as not there. Dan was not asked about these by themselves.
   - Tried in a copy of the grammar, lists of steps read with no conflict, with `or` and with `and`, also one in the other. After `try` and as the condition of an `if` they were still refused.
-- **Follow-up work:** code: the list of steps in the grammar, after `try` and `if` too, the refusal with its message, moving on only from a missing thing, and the message that names all. The editor: one list block with a step in each slot, its `or` or `and` set once. Then the lines already written, about 12 in 7 files of tests, some of which expect the next step after another failure than a missing thing. Generated docs, guide, and tests.
+- **Follow-up work:** code: the list of steps in the grammar, after `try` and `if` too, the refusal with its message, moving on only from a missing thing, and the message that names all. The editor: one list block with a step in each slot, its `or` or `and` set once. Then the lines already written, by a rough count about 12 with `or` between steps, some of which expect the next step after another failure than a missing thing, and about 12 with `or` between assertions, more than half of them after `until`. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
+
+**Part 32, a filter after a list, and no first how-many word inside: decided** (Dan, by voice, 2026-12-28, on the coordinating chat's recommendations, to be looked at again after the next build)
+
+- **A list of things may have a filter after it, and the filter applies to every item.** What does not fit is left out.
+  - `click (the "Save" Button, or the "OK" Button) containing "A"`: the first of the two that contains "A".
+  - `click (the 2nd Row, and the 7th Row) containing "A"`: each of the two that contains "A".
+  - `click (the 2nd Row) containing "A"`: fails where the 2nd Row does not contain "A", since nothing is left.
+- **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
+  - Refused: `(click the "Save" Button, or click the "OK" Button) containing "A"`
+- **No first how-many word inside a list of things** (part 28 stands):
+  - Refused: `click (every 2nd Row, and any 3rd Checkbox)`. Written as two steps: `click every 2nd Row, click any 3rd Checkbox`
+  - It follows for a list with one item: `click (every 2nd Row)` and `click (every 2nd Row) containing "A"` are refused. A place word is no how-many word, so `(the 2nd Row)` stays.
+  - It stays in front of a list: `at least 2 of (the "A" Row, the "B" Row, and the "C" Row)` (part 14).
+  - It is about the first one only. A later one, which filters (part 15), may stand in a list: `click every Row with (at least 2 Cells, and exactly 1 Link)`. In a list of steps or assertions each item has a first one of its own: `(click every Row, or click any Checkbox)`. Both are read from the ruling by this chat; Dan was not asked.
+- **Open, for when it is looked at again:**
+  - Whether a thing that is found twice in one list is used once. As built, `click (the 1st Checkbox and every Checkbox)` clicks the first twice, which leaves it not checked. By this part that line is refused, but two items can still name one thing: `click (the 1st Checkbox, and the "Terms" Checkbox)`.
+  - A list of things looks for all its items at once, and a list of steps for one after the other (part 31). So where "Save" comes later than "OK", `click (the "Save" Button, or the "OK" Button)` clicks "OK", and `(click the "Save" Button, or click the "OK" Button)` clicks "Save".
+- **As built:** the filter after a list of things reads and runs as said, without the comma of part 21. `click (every 2nd Row)` reads, with and without a filter after it.
+- **Follow-up work:** code: a how-many word is refused as the first of an item in a list of things, from the word's own list of places (part 27), with a message that says how to write it. Then the lines already written, not counted. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
@@ -818,6 +849,20 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the "Save" Button, or click the "OK" Button` is refused, and the message offers the parentheses.
   - With a "Save" Button that is disabled, `(click the "Save" Button, or click the "OK" Button)` fails with that error, and "OK" is not clicked. The same where it is covered.
   - With a "Save" Button that comes half a second later, the same line clicks "Save".
+- **`or` between assertions** (part 31), on a page where the "A" Row is not checked, the "B" Row is enabled, and there is no "C" Row:
+  - `ensure (the "A" Row is checked, or the "B" Row is enabled)` passes, and so does `ensure (the "C" Row is checked, or the "B" Row is enabled)`.
+  - `ensure (the "A" Row is checked, or the "B" Row is checked)` fails, and the message names both.
+  - `if (the "A" Row is checked, or the "B" Row is enabled), click the "Go" Button` clicks "Go". With `and` it is skipped.
+  - `until (the "Done" Text is displayed, or the Step's round is greater than 3), click the "Add" Button`, with no "Done" Text, ends by the round.
+  - `ensure the "A" Row is checked, or the "B" Row is enabled` is refused, and the message offers the parentheses.
+  - `ensure (the "A" Row, and the "B" Row) are displayed` is a list of things, and passes.
+- **A filter after a list** (part 32), on a page with a "Save" Button, an "OK A" Button, and 7 Rows of which 1, 4 and 7 contain "A":
+  - `click (the "Save" Button, or the "OK A" Button) containing "A"` clicks "OK A", and so does the line with `and`.
+  - `click (the 2nd Row, and the 7th Row) containing "A"` clicks Row 7; `click (the 4th Row, and the 7th Row) containing "A"` clicks both; `click (the 4th Row, or the 7th Row) containing "A"` clicks Row 4.
+  - `click (the 2nd Row) containing "A"` fails, and `click (the 4th Row) containing "A"` clicks Row 4.
+  - `(click the "Save" Button, or click the "OK A" Button) containing "A"` is refused.
+  - `click (every 2nd Row, and any 3rd Row)`, `click (every 2nd Row)` and `click (every 2nd Row) containing "A"` are refused.
+  - `click every 2nd Row, click any 3rd Row` clicks Rows 2, 4 and 6, then 3 and 6.
 - **One item and several** (part 21), on a page with two Tables. Table 1 has a Header, a Footer and a Caption, and one Row with a Cell and a Link. Table 2 has a Header, one Row with a Cell only, and one Row with a Link only:
   - `click every Table with (a Row with a Cell and with a Link)` clicks Table 1 only: in Table 2 no one Row has both.
   - `click every Table with (a Header, a Footer, and a Caption)` clicks Table 1 only.
