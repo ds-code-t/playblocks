@@ -664,7 +664,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:**
   - When it runs, it works that way in the main: a line that does not read has its bare references filled in and is read again (`readFilled` in `src/steps/slots.ts`). `ensure the 1st Row contains {{howMany}} ("A" and "B")` runs with `at least 2 of` saved as `howMany`, and `{{verb}} the 1st Row` with `click`.
   - Where the filled line does not read either, the message shows the line as written, and not what the reference held: `"{{bad}}" cannot stand here`.
-  - A reference that nothing saved is filled in as nothing. So `ensure the 1st Row contains {{nope}} ("A" and "B")` passes, as `contains ("A" and "B")`.
+  - A reference that nothing saved is filled in as nothing. So `ensure the 1st Row contains {{nope}} ("A" and "B")` passes, as `contains ("A" and "B")`. By part 36 it stops.
   - While writing, a line with a reference in a place that the grammar has none for is an error, the same as a misspelt word, in `playblocks check` and in the editor. In the editor it is one block of text.
   - There is a second, milder level already: hints (`src/steps/hints.ts`). `click {{which}} Row` reads, and has the hint that nothing saves `which`.
 - **Follow-up work:** code: the grammar tells apart "wrong" and "not known yet" for a line with references, and `playblocks check` and the editor show the second as a warning; blocks for such a line; the message when it runs names what the reference held. Generated docs, guide, and tests.
@@ -814,6 +814,35 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Tried in a copy:** the grammar takes `the emails' count` with one form more and no conflict, and all of some 9,100 lines already written still read. A quoted text before the comma does not clash with a quoted name, which always has its type after it (`in the "Contact" Section, …`). With a Row, a Section, a Cell in a Row, a text and no context the counts ran as ruled. Not tried: a default set by a profile, several places at once, and a desktop app.
 - **Follow-up work:** code: one current context that every phrase asks, whether it is an element or data; the default as its first value, from the profile, in place of the fixed one; then what becomes of `Main Area` beside it. Generated docs, guide, and tests, on a page, in an app and on data. The rule for `url` goes, and the 8 lines already written with a plain `the url`, which all mean the address, take `the Page's url`.
 - **Principle wording:** none changed. It follows `AGENTS.md` 22 and 25.
+
+**Part 36, a reference that nothing has saved: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** it is never a blank, and never disappears. It stays in place as it is written. What the step does then goes by the quotes around it:
+
+| Written | Is | The step |
+|---|---|---|
+| `{{nmae}}` | a piece of the grammar, with nothing there | stops with an error |
+| `'{{nmae}}'`, `'number: {{nmae}}'` | the same, with a label or without | stops with an error |
+| `"{{nmae}}"` | a text, the letters `{{nmae}}` | goes on |
+
+- **Dan's reason:** bare or in single quotes it is used as grammar, and is neither a keyword nor a spacer nor a thing, so it is syntax that does not exist. In double quotes it is a text, and one sometimes wants to save or use a reference that is not filled yet.
+- **It is so for every bare one,** also where the grammar has a place for a value: `enter {{nmae}} into the "Name" Textbox` stops. In an `if` as well: it does not count as "no".
+- **To ask whether something was saved,** the double quotes are written: `ensure "{{nmae}}" is not resolved`. Bare it stops, by the rule.
+- **Beside earlier rulings:**
+  - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references and those in single quotes. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
+  - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`. What stays of that lock: inside a text it stays as written, and is filled in later.
+  - It fits held call 27 (`'{{x}}'` is one sealed value), and parts 30 and 33: the editor's warning for a raw reference stays, and the step stops when it runs.
+- **Follows from the rule:** with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters.
+- **As built, what goes against it:**
+  - `click the {{pso}} "Go" Button` drops the reference and looks for `the "Go" Button`, by the filling in of part 30.
+  - `if {{nmae}} is "Total", …` is skipped without a word. `if 'text: {{nmae}}' is "Total", …` stops, as ruled.
+  - `enter {{nmae}} into the "Name" Textbox` types `{{nmae}}`, and `save {{nmae}} as "t"` saves it.
+  - `ensure the Row contains "{{nmae}}"` and `click the "{{pso}}" Button` stop. By the ruling they look for the letters.
+  - `ensure {{nmae}} is not resolved` passes.
+  - After `save "{{nmae}}" as "t"` and `save "Bob" as "nmae"`, `enter "{{t}}" into …` types `{{t}}`. With `save "Hi {{nmae}}" as "t"` it types "Hi Bob", as it should (Dan, 2026-12-07: a value saved with a reference in it is filled in when it is read).
+- **As built, what fits:** `'number: {{n}}'` and `'Button: {{x}}'` stop, and name the reference.
+- **Follow-up work:** code: the places above, and one message for all that stop, which names the reference and says that nothing has saved it; what the setting `unresolved` still covers, now that it is about double quotes only. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -1084,6 +1113,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the url is "https://shop.com"` fails, with a context and without one.
   - `ensure the Page's url is "https://shop.com"` passes, and so does the same after `in the 1st Row, …`.
   - `in "see https://b.com", ensure the url is "https://b.com"` passes.
+- **A reference that nothing has saved** (part 36), on a page with two "Go" Buttons, a "Name" Textbox and a Row that says "Total". Nothing is saved as `nmae`:
+  - `click the {{nmae}} "Go" Button` stops, clicks nothing, and the message names `{{nmae}}`.
+  - `click 'number: {{nmae}}' Buttons` and `click '{{nmae}}'` stop in the same way.
+  - `if {{nmae}} is "Total", click the "Go" Button` stops, and is not skipped.
+  - `enter {{nmae}} into the "Name" Textbox` stops and types nothing. `enter "{{nmae}}" into the "Name" Textbox` types `{{nmae}}`, with a warning in the log.
+  - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters. On a page whose Row says `{{nmae}}` it passes.
+  - `ensure "{{nmae}}" is not resolved` passes, and `ensure {{nmae}} is not resolved` stops.
+  - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
