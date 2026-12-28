@@ -784,6 +784,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 - **Ruling:** it looks in the current context. That is one rule, for value types as for element types.
   - `in the 1st Row, ensure the emails' count is 4` looks in the 1st Row, as `in the 1st Row, click the Cell` does.
+- **A value type is matched against the text value of the context** (Dan, 2026-12-28), whatever the context is: an element, a whole page or document, or a text. What counts as the text of an element belongs to 0.3.
 - **Data is a context as well,** also a text written on the spot. What follows is then looked for in that text:
   - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2`
   - `in "{{note}}", ensure the emails' count is 2`
@@ -796,6 +797,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - An element type stands in no text, so `in "{{note}}", click the Button` stops, as it does as built (`docs/principles.md`: an element type can only be found in a context). It does not go on to the page.
   - With a context of several, `in every Row, ensure the emails' count is 4` asks it of each Row in turn (part 11).
 - **Open, with Dan:** `the url` with no place is the Page's own address as built, also after `in the 1st Row, …`. By the rule it would be a url in the Row.
+  - `the Page's url` reads and runs as built, in a Row's context too. `url` is the only value type that is also a member said with nothing before it.
+  - By the rule `the url` with no context would be a url in the page's text as well. Of the lines already written, 8 have a plain `the url`, and all mean the address.
 - **As built, what goes against it:**
   - A value type with no place is refused when the step runs, in every context and in none: "nothing says what the email is looked for in" (`nowhere` in `src/steps/bind.ts`). `the emails' count` is refused by the grammar.
   - A value as a context stops the step: "a value is nothing on the page" (`elementsOf` in `src/steps/lexrun.ts`).
