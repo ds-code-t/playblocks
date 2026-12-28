@@ -38,11 +38,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `any`: all there are, and none is fine.
   - `the`: the first that fits (part 2).
 - **Place words are separate** (part 3): `the 2nd`, `the last`, `the first 2`.
-- **`a` is only a filler, as `the` is** (Dan, 2026-12-25): it has no meaning of its own, and whichever reads as good English is written. `a` as a word with a meaning ("any one") goes. This takes the place of held call 49's "`a` goes".
+- **`a` has a meaning of its own** (Dan, by voice, 2026-12-28): one that works, part 22. It takes the place of what Dan ruled on 2026-12-25, that `a` is only a filler as `the` is.
 - **A plain number** (`click the 2 Checkboxes`): see part 3.
 - **Why:** the Blockly editor offers the choices, so they can be few and fixed.
-- **Settles:** the half of L22 that gave `a` a meaning of its own, and the open question of L873. `the first 2` still wants two (L42, L376).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: the meaning of `a`.
+- **Settles:** the open question of L873. The half of L22 on `a` is settled by part 22. `the first 2` still wants two (L42, L376).
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples: the meaning of `a` (part 22).
 - **Principle wording:** none changed.
 
 **Part 2, what `the` does where two fit: decided** (Dan, by voice, 2026-12-25)
@@ -180,7 +180,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - for `more than 3`: `at least 4 Checkboxes`
   - for `fewer than 3`: `at most 2 Checkboxes`
 - **Read from it by the chat, for Dan to correct:** only the count of things goes. Comparing a value (`is more than 3`, `is less than 3`) stays.
-- **Open, with Dan:** the full list of how-many words, `a` as one of them, and the forms each takes in the middle of a longer line (`all`, `exactly 3`). A count in the middle only filters (part 15).
+- **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`). A count in the middle only filters (part 15).
 - **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
@@ -370,6 +370,21 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the grammar takes the comma in every list and refuses a list without it, and the editor writes it. Then the lines already written: at least 160 in some 37 files of tests, examples and the guide, each a comma more, with the grammar's own examples and the generated docs. `click every Row (containing "A" and with a Link)`, one item whose `and` goes back up to the Row, would still read without an extra rule, and means the same as the list.
 - **Principle wording:** none changed.
 
+**Part 22, `a` is one that works: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:**
+  - `the`, or no word: the first match. More than one is fine (part 2).
+  - `a`: one that works, and at least one has to be there. What does not work is passed over.
+  - `at least 1`: all of them, counted (part 9).
+- **In an action, one is taken:** `click a checked Checkbox` clicks the first that is checked, `click at least 1 checked Checkbox` clicks each that is.
+- **In an assertion, one has to pass:** in "3 apples and 15 pears", `ensure a number in "{{note}}" is greater than 9` passes: 3 does not work, 15 does.
+- **No duplicate of `at least 1`** (part 19): the two are different pieces, and meet only in an assertion, where the count is 1.
+- **It replaces** the ruling of 2026-12-25 in part 1, `a` as only a filler.
+- **As built:** `a` looks further for a value read from a text, in filters and inside an inner thing. In an assertion about an element it takes the first (`ensure a Checkbox is checked` fails where only the 2nd is), and so it does in a context phrase.
+- **Open, with Dan:** how `a` runs over two phrases, `in a "Contact" Section, click the "Go" Button`. Dan wants the Section that has the Button; how that goes with a phrase that never looks ahead (part 11) is not settled.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -462,6 +477,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
   - `click every Row with a Cell (containing "A", and containing "B")` clicks Row 1 only.
+- **`a`** (part 22), on a page with 3 Checkboxes where only 2 and 3 are checked, and `note` saved as "3 apples and 15 pears":
+  - `click a Checkbox` clicks 1, and `click a checked Checkbox` clicks 2 only.
+  - `click at least 1 checked Checkbox` clicks 2 and 3.
+  - `ensure a Checkbox is checked` passes, and `ensure the Checkbox is checked` fails: `the` is the first.
+  - `ensure a number in "{{note}}" is greater than 9` passes, and `ensure the number in "{{note}}" is greater than 9` fails.
+  - `ensure a number in "{{note}}" is greater than 20` fails.
+  - `click a Link` and `ensure a Link is displayed` fail: there is none.
 - **Tentative, not settled: filters with nothing between them** (part 17: each belongs to the nearest thing before it). Dan is weighing whether a second filter on the same thing always needs `and` or `or`; then both lines below would be refused. As built, on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
   - `click every Row with a Cell containing "A" containing "B" containing "C"` clicks Row 1 only: all three are said of the Cell.
   - `click every Row with a Cell containing "A" with a Link containing "B"` clicks Row 3 only: "B" is said of the Link.
