@@ -478,6 +478,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The same before `ensure`, `verify` and `if`** (Dan, by voice, 2026-12-28). In plain English each asks: is there a "Contact" Section where the Checkbox is checked? The first such Section is taken, and all that follows stays in it.
   - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks "Go" in the first Section whose Checkbox is checked, and only there.
   - They differ only where no Section fits: the `if` is skipped and nothing fails; `ensure` fails and stops the test; `verify` fails, the failure is noted and the test goes on.
+- **With no "Contact" Section on the page at all, the answer is no as well** (Dan, by voice, 2026-12-28). So the `if` is skipped and nothing fails, while `ensure` and `verify` fail.
 - **For a check, passing is enough** (Dan, by voice, 2026-12-28); that something is found is asked of an action only. So `no` needs no exception. `in a "Contact" Section, ensure no "Go" Button exists` asks: is there a "Contact" Section where there is no "Go" Button?
   - It takes the first Section with no "Go", and passes.
   - Where every Section has a "Go" it fails.
@@ -487,7 +488,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Beside the other words:** `in the …` takes the first Section, whatever is in it; `in every …` goes through all of them, one after the other (part 11).
 - **It is no exception to part 11:** the choice is part of what `a` means, one that works (part 22), and is made once, by the phrase right after it. No later phrase changes the place.
 - **Read from it by the chat, not asked of Dan:**
-  - With no Section at all the step fails, since `a` needs one. Whether that holds before an `if` too, or the step is skipped, was not said.
+  - With no Section at all an action fails, since `a` needs one.
+  - `in a "Contact" Section, ensure no "Go" Button exists`, with no Section at all, fails by the same question. Beside it stands 0.1 part 1: `ensure no Button in the "Contcat" Section` passes, with a warning, where the Section is missing. For Dan, not settled here.
   - Of Sections inside one another the outer comes first in page order, so it is the one picked.
   - A next phrase that looks for nothing (a key pressed) has nothing to pick by, and takes the first Section.
 - **As built:** `a` takes the first Section. Tried in a copy, not built.
@@ -641,7 +643,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:**
   - When it runs, it works that way in the main: a line that does not read has its bare references filled in and is read again (`readFilled` in `src/steps/slots.ts`). `ensure the 1st Row contains {{howMany}} ("A" and "B")` runs with `at least 2 of` saved as `howMany`, and `{{verb}} the 1st Row` with `click`.
   - Where the filled line does not read either, the message shows the line as written, and not what the reference held: `"{{bad}}" cannot stand here`.
-  - A reference that nothing saved is filled in as nothing. So `ensure the 1st Row contains {{nope}} ("A" and "B")` passes, as `contains ("A" and "B")`, and no message tells of the missing name.
+  - A reference that nothing saved is filled in as nothing. So `ensure the 1st Row contains {{nope}} ("A" and "B")` passes, as `contains ("A" and "B")`.
   - While writing, a line with a reference in a place that the grammar has none for is an error, the same as a misspelt word, in `playblocks check` and in the editor. In the editor it is one block of text.
   - There is a second, milder level already: hints (`src/steps/hints.ts`). `click {{which}} Row` reads, and has the hint that nothing saves `which`.
 - **Follow-up work:** code: the grammar tells apart "wrong" and "not known yet" for a line with references, and `playblocks check` and the editor show the second as a warning; blocks for such a line; the message when it runs names what the reference held. Generated docs, guide, and tests.
@@ -804,6 +806,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in a "Contact" Section, click any "Go" Button` clicks the "Go" of the 2nd.
   - `in a "Contact" Section, verify the Checkbox is checked` passes, on the 2nd.
   - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks the "Go" of the 2nd. With a 3rd Section that has a checked Checkbox and a "Go" too, only the 2nd is clicked in.
+  - On a page with no "Contact" Section, but with a checked Checkbox and a "Go" elsewhere, `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` is skipped: nothing is clicked and nothing fails. `in a "Contact" Section, ensure the Checkbox is checked` fails there, and so does `verify`.
   - `in the "Contact" Section, if the Checkbox is checked, click the "Go" Button` is skipped: the 1st is not checked.
   - With neither Checkbox checked, `in a "Contact" Section, ensure the Checkbox is checked` fails once, after both are tried. With `verify` the failure is noted once and the next step runs. With the `if` nothing is clicked and nothing fails.
 - **`a` in a context phrase before `no`** (part 23), on a page with three "Contact" Sections, of which the 1st and the 3rd have a "Go" Button:
