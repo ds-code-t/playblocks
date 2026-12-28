@@ -828,8 +828,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **It is so for every bare one,** also where the grammar has a place for a value (Dan, asked about this very line): `enter {{nmae}} into the "Name" Textbox` stops when it runs. Curly brackets are no part of the grammar, and what is no quoted value either is nothing. In an `if` as well: it does not count as "no".
 - **To ask whether something was saved,** the single quotes are written: `ensure '{{nmae}}' is not resolved` passes, and `if '{{nmae}}' is not resolved, …` goes on. Bare it stops, by the rule.
   - `is resolved` said of a text in double quotes stays (locked by Dan, 2026-12-05: `ensure "{{message}}" is fully resolved`). It asks whether every reference in the text is filled, so `ensure "{{nmae}}" is not resolved` passes too, as built. Dan finds the single quotes the better form here.
+- **A comparison with nothing stops,** in an `if` too (Dan): `if '{{nmae}}' is "Done", click the "Go" Button` fails and names `{{nmae}}`. If it only skipped the click, a mistyped name would never be noticed.
+- **It can be guarded** (Dan), since a condition stops at the first part that decides it: with `and` at the first that is false, with `or` at the first that is true. What comes after is not looked at, and cannot fail.
+  - `if '{{status}}' (is resolved, and is "Done") then click the "Go" Button` skips the click where nothing has saved `status`.
+  - The same with two whole assertions: `if '{{status}}' is resolved, and '{{status}}' is "Done" then click the "Go" Button`. With `or` they are a list in parentheses (part 31).
+  - `then` marks where the condition ends and what it does begins (Dan, 2026-12-11, 15:26). As built it is optional, a comma or a colon does the same, and a comma right before `then` is refused.
+  - As built, the line with two whole assertions does so, with `and` and with `or`. The list after one reference is refused: "resolved" is taken for a state of elements there, and with nothing saved the step stops before it asks.
 - **Open, with Dan:**
-  - A comparison with nothing, `if '{{nmae}}' is "Total", …`: as built it stops. The chat reads it so from the ruling, since a value is needed there. Suggested is the rule of part 6: what asks whether something is there takes `null` (`is resolved`, `exists`, `has a value`, `has no value`), and everything else needs a value and stops.
+  - Which questions besides `is resolved` take `null`. Suggested is the rule of part 6: what asks whether something is there does (`exists`, `has a value`, `has no value`).
   - Whether "never saved" and "saved as `null`" differ. As built only `is resolved` tells them apart: it holds for a saved `null`, and everything else stops on both.
 - **Beside earlier rulings:**
   - It replaces batch 14 (Dan, 2026-12-08: an unfilled reference that is used is a warning and a flag, not a failure) for bare references, which Dan confirmed, and for those in single quotes where a value is needed. In double quotes batch 14 stays: the step goes on, the log has the warning, and a later failure names the step.
@@ -1202,6 +1208,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the {{nmae}} "Go" Button` stops, clicks nothing, and the message names `{{nmae}}`.
   - `click 'number: {{nmae}}' Buttons` and `click '{{nmae}}'` stop in the same way.
   - `if {{nmae}} is "Total", click the "Go" Button` stops, and is not skipped.
+  - `if '{{nmae}}' is "Done", click the "Go" Button` stops too, and the message names `{{nmae}}`.
+  - `if '{{nmae}}' (is resolved, and is "Done") then click the "Go" Button` clicks nothing and does not fail. With "Done" saved as `nmae` it clicks "Go", and with "Open" it does not.
+  - `if '{{nmae}}' (is not resolved, or is "Done") then click the "Go" Button` clicks "Go" with nothing saved, and with "Done". With "Open" it does not.
   - `enter {{nmae}} into the "Name" Textbox` stops and types nothing. `enter "{{nmae}}" into the "Name" Textbox` types `{{nmae}}`, with a warning in the log.
   - `ensure the Row does not contain "{{nmae}}"` passes, with a warning in the log.
   - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters, and the message says that `{{nmae}}` is not resolved. On a page whose Row says `{{nmae}}` it passes.
