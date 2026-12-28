@@ -105,7 +105,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - No form is marked as preferred. Before the noun it reads `checked`, after it `that is checked`. The person picks the state and where it goes; the editor writes `that is` (part 13).
   - Why: `that` turns any check into a filter, so refusing a single state after it would be the exception. `that is checked or disabled` and `that is not checked` have no form before the noun.
 - **A state after `that`, with a place word** (Dan, 2026-12-27): `the 4th Checkbox that is checked` is the 4th of the checked ones, the same as `the 4th checked Checkbox`. So it is as built. The 4th only if it is checked is `the checked 4th Checkbox`.
-- **Not covered yet:** whether everything else after the noun narrows before the place word picks (`the 4th Button that contains "Save"`, `the 4th Checkbox in the "A" Section`), as it does as built; and which noun `that` belongs to where nobody nested blocks (a typed line).
+- **Not covered yet:** whether everything else after the noun narrows before the place word picks (`the 4th Button containing "Save"`, `the 4th Checkbox in the "A" Section`), as it does as built; and which noun `that` belongs to where nobody nested blocks (a typed line).
 - **Follow-up work:** code: the grammar takes a state after a place word but not before it (`noun.core`), and the reading keeps the states and the place apart, without their order. Then the editor: each word in front of the noun a piece of its own (a state shares the type's menu as built), the right-click menu on each, generated docs, tests and examples.
 - **Principle wording:** none changed. The editor half follows `AGENTS.md` 13, 14 and 25; the two places of a state follow "A form is the same word in another position" (`docs/principles.md`).
 
@@ -221,27 +221,27 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 13, `that` and parentheses are written by the editor, from the grammar: decided** (Dan, by voice, 2026-12-27)
 
 - **`that` is never picked by a person.** They pick the check, and the grammar gives its form for the place it is put in, in the same way that `contains` becomes `containing`.
-  - In a filter, `that` is written: `click the Checkbox that is checked`, `click the Cell that contains "A"`
+  - In a filter, `that` is written: `click the Checkbox that is checked`. A check with a filter form of its own takes that form, `click the Cell containing "A"` (part 17).
   - At the end, as an assertion, it is not: `ensure the Checkbox is checked`, `ensure the Cell contains "A"`
 - **Nesting blocks sets the grouping,** and the text must mean what the blocks show. The line is written as plain text and read back; where it means something else than the blocks show, parentheses are written (part 17). A list always has them (part 14). The grammar tells whether it is, never the editor.
 - **Example:** a Cell block with `contains "A"` and `contains "B"`, put inside a Row block.
-  - Written as a list, since both are values of one check (part 14): `click the Row with a Cell that contains ("A", and "B")`
-  - Where the checks differ, parentheses go around the Cell and all that belongs to it: `click the Row with (a Cell that contains "A" and that is enabled)`
-  - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row. `… that contains "A" and that contains "B"` is wrong here for the same reason (part 17).
+  - Written as a list, since both are values of one check (part 14): `click the Row with a Cell containing ("A", and "B")`
+  - Where the checks differ, parentheses go around the Cell and all that belongs to it: `click the Row with (a Cell containing "A" and that is enabled)`
+  - Wrong: `click the Row with a Cell containing "A" and containing "B"`. After `and`, a filter goes back to the Row, so "B" is said of the Row.
 - **It agrees, but for `and that`** (part 17), **with** what Dan held on 2026-12-11 (in the design notes of commits `8bdc2fc38` and `4d2f66027`, a page since deleted): a filter belongs to the nearest thing, `and` goes back up, `that` and parentheses are written by the blocks, and parentheses only where the meaning is otherwise.
 - **Second major violation, as built** (`src/workbench/site/sentence.js`, lines at `ccff8bccf`):
   - The texts of the blocks are joined end to end (147-173), and no parentheses or `that` are ever added. The example above, made in the editor, gives the wrong line. It gives no warning, and the blocks go on showing "B" on the Cell.
   - The line is sent to the grammar only to ask whether it reads (1695-1723), not whether it means what the blocks show.
   - Read in the code, not clicked: what is added to a thing goes at the end of its text (1872). `containing …` added to the Button of `the Button in the "Main" Section` gives `the Button in the "Main" Section containing the "…" Text`, where it is said of the Section.
 - **What is there to build on:** the grammar's own writer (`src/backbone/write.ts` 742) writes a reading as text, reads it back and refuses a line that means something else. It does not then try parentheses, and the editor does not use it.
-- **Open:** which form a single filter takes after the noun, `the Cell containing "A"` or `the Cell that contains "A"`. Both read and mean the same, and the editor may not choose by itself.
+- **Which form a filter takes after the noun** is said by part 17: `the Cell containing "A"`. The editor has nothing to choose.
 - **Follow-up work:** with the editor work of part 12, later: code, tests and generated docs.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Part 14, a list is written in parentheses: decided** (Dan, by voice, 2026-12-27)
 
 - **Ruling:** a list has parentheses of its own, in general and not only inside a filter. Saying it outright comes before working around an ambiguity. The editor writes them. Each item but the last has a comma after it (part 21).
-  - Values: `click the Row with a Cell that contains ("A", and "B")`
+  - Values: `click the Row with a Cell containing ("A", and "B")`
   - With a thing in it: `click the Row containing ("A", and the Checkbox)`
 - **A list can be a whole selection by itself,** as what a step acts on.
 - **The long way stays too** (Dan, by voice, 2026-12-27): the comparing word may be written again for each value, also where a list would be shorter. These two mean the same, and both are allowed:
@@ -281,20 +281,33 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`that is in` is refused, also when typed** (Dan, by voice, 2026-12-28): `is in` is the assertion, and `in` is its filter form, as `with` is of `has`.
   - Reads: `click any Checkbox in the "Contact" Section`, `click any Checkbox not in the "Contact" Section`, `ensure the Checkbox is in the "Contact" Section`
   - To be refused, and read as built: `click any Checkbox that is in the "Contact" Section`, `click any Checkbox that is not in the "Contact" Section`
+- **The rule behind both** is what `that` is for: see part 17. By it `that contains` goes too, and `that` before every other check that has a filter form.
 - **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A", and "B")`.
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
-  - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
-  - The other place and order words, which have the same two forms as `in`: `the Checkbox below the "Contact" Heading` and `the Checkbox that is below the "Contact" Heading`, and so with `of`, `from`, `for`, `near`, `above`, `left of`, `right of`, `before`, `after` and `between`. Dan ruled on `in` only.
   - `every Checkbox` and `all of the Checkboxes`.
   - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
   - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
-- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; what `in` has no form for as built is the past, `that was in`, and `that is immediately in`. Three lines in the tests are written with `that is in` or `that is not in`. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
+- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; what `in` has no form for as built is the past, `that was in`, and `that is immediately in`. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
 - **Principle wording:** none changed. It applies "There is one way to write each thing".
 
 **Part 17, `that` only marks a filter, and `and` sets the level: decided** (Dan, by voice, 2026-12-27)
 
-- **`that` has one purpose:** what follows it is part of the filter group. It never says which thing the filter belongs to.
+- **What `that` is** (Dan, by voice, 2026-12-28, who wants it stressed): **`that` marks a check as a filter. It is written only where the check would otherwise look the same as an assertion, and there it is always written.**
+
+| The check | As an assertion | As a filter | Refused, also when typed |
+|---|---|---|---|
+| a state | `is checked` | `that is checked` | `is checked`, `checked` after the noun |
+| a comparison | `is greater than 9` | `that is greater than 9` | `is greater than 9` |
+| `contains` | `contains "A"` | `containing "A"` | `that contains "A"` |
+| `is in` | `is in the "Contact" Section` | `in the "Contact" Section` | `that is in the "Contact" Section` |
+| `has` | `has a Link` | `with a Link` | `that has a Link` |
+
+  - A check with a filter form of its own uses that form, and `that` in front of it is refused. The same goes for `equaling`, `starting with`, `ending with`, `overlapping` and `existing`, and for the place and order words: `near`, `above`, `below`, `left of`, `right of`, `before`, `after`, `between`, `of`, `from`, `for`.
+  - With `not` as well: `click every Cell not containing "A"`, and `that does not contain "A"` is refused. `click every Checkbox that is not checked` stays.
+  - It goes by the word, not by the step: `click the Checkbox that is checked` has its `that`, though a click has no assertion to mix it up with.
+  - A how-many word needs no `that`: `click any Row with at least 3 Cells`. Its place says which one is the first (part 15).
+- **`that` never says which thing the filter belongs to.** What follows it is part of the filter group, and no more.
 - **`and` before a filter always goes back up,** also before `that`. Without `and`, a filter belongs to the nearest thing, and may only be its first (part 24).
   - `click the Row with a Cell that is enabled and that is displayed`: the Cell is enabled, the Row is displayed.
   - `click the Row with a Cell with a Link`: the Link is in the Cell.
@@ -306,10 +319,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **With one thing there is nothing to go up to,** so `click the Checkbox that is checked and that is enabled` keeps its meaning.
 - **It replaces** the point held on 2026-12-11 that `and that` stays on the inner thing, and the use of `that … and that …` to do without parentheses.
 - **As built:** `and that` and `or that` stay on the thing the `that` before it describes (`link.andthat` in `src/backbone/definitions.ts`); in every other place `or` goes back up as `and` does. The two joiners side by side in what describes one thing are refused (`containing "A" and containing "B" or containing "C"`): parentheses say which belong together. The line with parentheses already reads as ruled.
+  - A check with `that` in front reads for each of the words refused above.
 - **Open:**
+  - The past in a filter, where the filter form has none: `that contained "A"`, `that was in the "Contact" Section`, `that had a Link`. `that was checked` is clear: it looks the same as the assertion.
+  - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
+  - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
   - How far `and` goes back with three things in a row.
   - `and` before a state alone, `the Row with a Cell that is enabled and displayed`: a list of two states under one `that is`, or back up to the Row. Part 14 leaves lists of states open.
-- **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing.
+- **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes.
 - **Principle wording:** none changed.
 
 **Part 18, `not` and lists: decided** (Dan, by voice, 2026-12-27)
@@ -496,12 +513,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Two that need more on the page:** of 8 Checkboxes where 2, 4, 5, 6 and 8 are checked, `click the 4th checked Checkbox` clicks 6, and `click the checked 4th Checkbox` clicks 4; where 4 is not checked, the second fails. `click the 4th Checkbox that is checked` clicks 6, as the first does.
 - **One state, two places:** on the same page, `click the checked Checkbox` and `click the Checkbox that is checked` both click 2.
 - **Nested blocks** (part 13), on a page where Row 1 has the Cells "A" and "B", and Row 2 has one Cell "A B":
-  - `click every Row with (a Cell that contains "A" and that contains "B")` clicks Row 2 only.
-  - `click every Row with a Cell that contains "A" and that contains "B"` clicks Rows 1 and 2: `and` goes back up to the Row (part 17).
-  - `click every Row with a Cell that contains ("A", and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
-  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 2 only, the same as `click every Row with a Cell containing ("A", and "B")`.
-  - `click every Row with a Cell that contains ("A", or "B")` clicks both.
-  - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
+  - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 2 only.
+  - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2: `and` goes back up to the Row (part 17).
+  - `click every Row with a Cell containing ("A", and "B")` clicks Row 2 only, and so it does where that Cell says "B A".
+  - `click every Row with a Cell containing ("A", or "B")` clicks both.
   - In the editor: a Cell block with both in one list, put inside `every Row with …`, writes the line with the list; with two checks of its own, the first line, with its parentheses. Each time the blocks and the grammar's reading agree.
   - In the editor: `contains "Total"` added to the Button of `the Button in the "Main" Section` is said of the Button, not the Section.
   - In the editor: `checked` picked for a Checkbox after its noun writes `that is checked`; picked as the check of an `ensure`, it writes `is checked`.
@@ -513,8 +528,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`that` and the level** (part 17), on a page where Row 1 is displayed and has one Cell, enabled but hidden, and Row 2 is displayed and has one Cell, enabled and displayed:
   - `click every Row with a Cell that is enabled and that is displayed` clicks Rows 1 and 2.
   - `click every Row with (a Cell that is enabled and that is displayed)` clicks Row 2 only.
-  - With `or`, where Section 1 has the Button "A", Section 2 has the Button "z" and the Text "B", and Section 3 has neither: `click every Section with a Button containing "A" or containing "B"` clicks Sections 1 and 2, and `click every Section with (a Button containing "A" or containing "B")` clicks Section 1 only. `click every Section with a Button that contains "A" or that contains "B"` clicks Sections 1 and 2.
+  - With `or`, where Section 1 has the Button "A", Section 2 has the Button "z" and the Text "B", and Section 3 has neither: `click every Section with a Button containing "A" or containing "B"` clicks Sections 1 and 2, and `click every Section with (a Button containing "A" or containing "B")` clicks Section 1 only.
   - With one thing: of 4 Checkboxes where 2, 3 and 4 are checked and 3 is disabled, `click every Checkbox that is checked and that is enabled` clicks 2 and 4.
+- **What `that` is for** (part 17), on a page with the Cells "A", "a" and "12", and one checked Checkbox:
+  - `click the Checkbox that is checked` clicks it. `click the Checkbox is checked` is refused, and the message offers `that is checked`.
+  - `click every Cell that is greater than 9` clicks "12" only, and `click every Cell greater than 9` is refused.
+  - `click every Cell containing "A"` clicks "A" only. `click every Cell that contains "A"` is refused, and the message offers `containing`.
+  - `click every Cell not containing "A"` clicks "a" and "12". `click every Cell that does not contain "A"` is refused, and the message offers `not containing`.
+  - `click every Cell equaling 12` clicks "12", and `click every Cell that equals 12` is refused.
+  - `click every Cell between 9 and 20` clicks "12", and `click every Cell that is between 9 and 20` is refused.
+  - `ensure the 1st Cell contains "A"` passes.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
   - `ensure the Cell is not (displayed, and checked)` passes.
   - `ensure the Cell is not (displayed, or checked)` fails.
