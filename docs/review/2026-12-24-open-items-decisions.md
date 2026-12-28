@@ -999,6 +999,29 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: `is a` with an element type goes up the line of variants, from the type the element was found as, and one that no type was said of is asked by the queries. Tests.
 - **Principle wording:** none changed.
 
+**Part 43, `active` and `focused` are two states: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** both are states, of the same kind as `checked`, so each stands in front of a type as a filter and after `is` as an assertion. They are no part of a name.
+  - They are two words, not two spellings of one. By default they may come to the same for most things, and each type can define each of them for itself. Dan: "I can see in the future they might need to be different".
+- **The browser's tab,** with three tabs of which the 3rd is in front:
+
+| Step | Result |
+|---|---|
+| `close the $TAB` | closes the 1st: with no how-many word and no place it is the 1st, as with every type |
+| `close the active $TAB` | closes the 3rd |
+
+- **The `$` in these names is not decided yet** (`$TAB`, `$BROWSER` and the like in a step). The ruling is about the state, whatever the name becomes.
+- **Still open with Dan:**
+  - What `active` means for a thing on the page, such as a Tab that the page draws, where `selected` already says which one is open.
+  - What becomes of the type `Active Element`, which is the element that has the focus.
+- **As built:**
+  - `focused` is a state: it has the keyboard focus. It works for a Textbox, a Button and a Tab on the page, and a type can define it for itself.
+  - `active` is not a known word: `ensure the "Name" Textbox is active` is refused.
+  - `the Tab` with no place is the browser's tab the steps are in, not the 1st: `close the Tab` closes the 3rd here.
+  - **A bug:** a state said of the browser's tab is not looked at. `close the disabled Tab` closes the one in front, and `close the 2nd current Tab` closes the 2nd.
+- **Follow-up work:** code: the state `active`, which a type can define; the browser's tab with no place is the 1st; a state said of it is used as a filter, or refused where it can't be asked of it. Generated docs and tests. How many lines already written say `the Tab` and mean the one in front is not counted.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -1347,6 +1370,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the 2nd Dropdown is a Country Dropdown` fails.
   - `ensure the Star Dropdown is a Dropdown` passes.
   - With a Status type whose `equals` goes by the stored value "done_1", `ensure the Status is "Done"` and `ensure the Status equals "done_1"` pass, and `ensure the Status equals "Done"` fails.
+- **`active` and `focused`** (part 43), in a browser with three tabs, the 3rd in front. Its page has the Textboxes "Name" and "City", with the cursor in "City". The name `$TAB` is still to be confirmed:
+  - `close the $TAB` closes the 1st tab.
+  - `close the active $TAB` closes the 3rd.
+  - `switch to the 1st $TAB, close the active $TAB` closes the 1st.
+  - `ensure the 3rd $TAB is active` passes, and `ensure the 1st $TAB is active` fails.
+  - `close the disabled $TAB` closes nothing.
+  - `ensure the "City" Textbox is focused` passes, and `ensure the "Name" Textbox is focused` fails.
+  - With a type of the project's own that defines `focused` and `active` by two different marks, each goes by its own mark.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
