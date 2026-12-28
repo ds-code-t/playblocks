@@ -278,15 +278,18 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Reads: `click any Row with at least 3 Cells`, `ensure the Row has at least 3 Cells`
   - To be refused: `click any Row that has at least 3 Cells`, which reads as built; `click any Row has at least 3 Cells`, which is refused as built, but the message offers the line with `that has`.
   - A state has no form of its own after the noun, so `the Checkbox that is checked` stays (part 5).
+- **`that is in` is refused, also when typed** (Dan, by voice, 2026-12-28): `is in` is the assertion, and `in` is its filter form, as `with` is of `has`.
+  - Reads: `click any Checkbox in the "Contact" Section`, `click any Checkbox not in the "Contact" Section`, `ensure the Checkbox is in the "Contact" Section`
+  - To be refused, and read as built: `click any Checkbox that is in the "Contact" Section`, `click any Checkbox that is not in the "Contact" Section`
 - **What stays: a comparing word written twice** (Dan, part 14), `(a Cell containing "A" and containing "B")` beside `containing ("A", and "B")`.
 - **The test for the whole review** (part 19): a second word for the same piece in the same place, with the rest of the line built alike, is unnecessary. Another way of building the step is not, even where the two always mean the same.
 - **Found so far, for the review** (each pair reads the same as built, but where said):
   - `the Cell containing "A"` and `the Cell that contains "A"`, and so with the other checks that have a filter form: `equaling`, `starting with`, `ending with`, `overlapping`, `existing`. Whether the forms with `that` go as `that has` does is open. Part 17 takes away one reason to keep them: `and that` does not hold a check on the inner thing.
-  - `the Checkbox in the "Contact" Section` and `the Checkbox that is in the "Contact" Section`. Not a pair if the two come to mean different things, which is open.
+  - The other place and order words, which have the same two forms as `in`: `the Checkbox below the "Contact" Heading` and `the Checkbox that is below the "Contact" Heading`, and so with `of`, `from`, `for`, `near`, `above`, `left of`, `right of`, `before`, `after` and `between`. Dan ruled on `in` only.
   - `every Checkbox` and `all of the Checkboxes`.
   - `the Checkbox in the 2nd Section` and `the Checkbox in (the 2nd Section)`: parentheses that change nothing.
   - `the unchecked Checkbox` and `the Checkbox that is not checked`: two states to the grammar, so whether they always find the same is to be checked.
-- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
+- **Follow-up work:** code: the grammar refuses `has`, `have` and `does not have` after `that`, and its message offers `with`; what then says the past in a filter (`that had`) is to be looked at. The same for `that is in` and `that is not in`, where the message offers `in` and `not in`; what `in` has no form for as built is the past, `that was in`, and `that is immediately in`. Three lines in the tests are written with `that is in` or `that is not in`. At the end the review, then code, generated docs, examples, guide and tests for each form that goes.
 - **Principle wording:** none changed. It applies "There is one way to write each thing".
 
 **Part 17, `that` only marks a filter, and `and` sets the level: decided** (Dan, by voice, 2026-12-27)
@@ -577,6 +580,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`has` and `with`** (part 16):
   - `click any Row with at least 3 Cells` reads, and `ensure the Row has at least 3 Cells` reads.
   - `click any Row that has at least 3 Cells` and `click any Row has at least 3 Cells` are refused, and the message offers `with`.
+- **`is in` and `in`** (part 16), on a page with one Checkbox in the "Contact" Section and one outside it:
+  - `click any Checkbox in the "Contact" Section` clicks the first, and `click any Checkbox not in the "Contact" Section` the other.
+  - `ensure the 1st Checkbox is in the "Contact" Section` passes.
+  - `click any Checkbox that is in the "Contact" Section` and `click any Checkbox that is not in the "Contact" Section` are refused, and the message offers `in` and `not in`.
 - **With a context in front** (part 11): `in every 3rd "Contact" Section, click at least 3 Checkboxes`; the same with `any` is parked
 
 | "Contact" Sections | Checkboxes in them | With `every` | With `any` (parked) |
