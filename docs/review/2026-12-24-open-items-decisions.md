@@ -836,6 +836,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - It replaces the lock of 2026-12-05 that a reference which is the whole value reads as `null`, for bare ones. In single quotes that lock stays, so that a step can ask whether it is there. What else stays of it: inside a text it stays as written, and is filled in later.
   - It fits held call 27 (`'{{x}}'` is one sealed value), and parts 30 and 33: the editor's warning for a raw reference stays, and the step stops when it runs.
 - **It does not guess what was meant** (Dan): with `nmae` never saved, `ensure the Row does not contain "{{nmae}}"` passes, since the Row does not say those letters. The log has the warning.
+- **Inside a longer text it is the same** (Dan, on examples): a reference is filled in, one that nothing has saved stays as written, and the step goes on with a warning in the log, no error. It may be meant so, and the step does not guess.
+  - Saving such a text goes on too, and the reference is filled in later. Dan spoke of a warning for the save as well; that is to be confirmed with Dan.
+  - **To come back to after the build** (Dan's idea, not ruled): a setting for a step that allows unresolved references, or makes them an error. The setting `unresolved` (`error` or `allow`) is the place to start from.
 - **Where a step fails with one in double quotes,** its message says plainly that the reference is not resolved (Dan).
 - **As built, what goes against it:**
   - `click the {{pso}} "Go" Button` drops the reference and looks for `the "Go" Button`, by the filling in of part 30.
@@ -1193,6 +1196,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `enter {{nmae}} into the "Name" Textbox` stops and types nothing. `enter "{{nmae}}" into the "Name" Textbox` types `{{nmae}}`, with a warning in the log.
   - `ensure the Row does not contain "{{nmae}}"` passes, with a warning in the log.
   - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters, and the message says that `{{nmae}}` is not resolved. On a page whose Row says `{{nmae}}` it passes.
+  - With "Bob" saved as `name`, `enter "Hi {{name}}, welcome" into the "Name" Textbox` types "Hi Bob, welcome".
+  - `enter "Hi {{nmae}}, welcome" into the "Name" Textbox` types `Hi {{nmae}}, welcome`, with a warning in the log.
+  - `enter "Hi \{{name}}, welcome" into the "Name" Textbox` types `Hi {{name}}, welcome`, without a warning.
+  - `save "Hi {{nmae}}" as "note"`, then `save "Ann" as "nmae"`, then `enter "{{note}}" into the "Name" Textbox` types "Hi Ann".
   - `ensure '{{nmae}}' is not resolved` passes, and so does it with double quotes. `ensure {{nmae}} is not resolved` stops.
   - `if '{{nmae}}' is not resolved, click the "Go" Button` clicks "Go".
   - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
