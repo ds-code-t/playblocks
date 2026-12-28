@@ -914,7 +914,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. Which Label elements `with a Label` finds is in part 40.
 - **Beside earlier rulings:** the same as Dan's lock of 2026-12-08 (no built-in `whose`; a project may define it). `whose` came back with the build of 2026-12-22, and no ruling was found behind that. It closes the open point on `whose` in part 17.
 - **As built:** `with a label containing "A"` is refused: "label" is a member, and the line has to say whose it is. The grammar has the form; a later check (`memberMisfit` in `src/backbone/fits.ts`) stops it. With that check off, in a copy, the line reads and then stops when it runs, since `with` does not hand the Row on to its label.
-- **Not asked of Dan:** whether `with a label not containing "A"` also finds a Row that has no label at all.
+- **`not` after the label, or in front** (Dan, by voice, 2026-12-28). `a label not containing "Apple"` is a group of its own and says two things: there is a label, and it does not contain "Apple". Of three Rows, the 1st has the label "Apple", the 2nd "Banana" and the 3rd none:
+
+| Step | Clicks |
+|---|---|
+| `click every Row with a label not containing "Apple"` | the 2nd Row |
+| `click every Row not (with a label containing "Apple")` | the 2nd and the 3rd Row |
+
+  - This is ordinary filtering, with no rule of its own. As built it works so with an element: on Rows that hold a Label element, `with a Label not containing "Apple"` clicks the 2nd, and `not with a Label containing "Apple"` the 2nd and the 3rd. With parentheses after `not` the line is refused as built.
+  - `whose label does not contain "Apple"` clicks the 2nd and the 3rd as built. So a line that has it becomes the one with `not` in front, to keep its meaning.
 - **Follow-up work:** code: `with` takes a member of the thing before it, for every member and in one general way, and `whose` is taken out; the message for a typed `whose` is to be settled with the build. The editor writes `whose` itself (part 12). Of the lines already written, 72 in 23 files use it. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
@@ -1310,6 +1318,9 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Fewer done than the line says** (part 39), on a page with three "Pick" Buttons, where a click on the 1st takes the 2nd off the page:
   - `click 3 "Pick" Buttons` clicks the 1st and the 3rd, then fails, and the message says "2 done, and it needs 3".
   - The same with a 4th "Pick" Button on the page, which is not clicked.
+- **`not` and a member** (part 38), on a page with three Rows, the 1st with the label "Apple", the 2nd with "Banana", the 3rd with none:
+  - `click every Row with a label not containing "Apple"` clicks the 2nd.
+  - `click every Row not (with a label containing "Apple")` clicks the 2nd and the 3rd.
 - **The two pairs** (part 40), on a page with a Label "Name" beside its Textbox, a Textbox "Mail" inside its Label, and a Row with a labelled Textbox and a "Go" Button in it, where no Label belongs to the Row:
   - `click the Label of the "Name" Textbox` clicks the Label, and `click the Textbox with a Label containing "Name"` clicks that Textbox.
   - `ensure the "Name" Textbox has a Label` passes, and `ensure the "Name" Textbox contains a Label` fails.
