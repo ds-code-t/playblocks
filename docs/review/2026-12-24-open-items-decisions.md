@@ -287,7 +287,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - As built the refused lines are refused, and those that stay read.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
   - Two checks on one thing: `ensure the Cell is displayed and contains "A"`. The same can be written as a list, `ensure the Cell (is displayed, and contains "A")` (part 20).
-  - Whole steps: `click the "Go" Button and click the Checkbox`
+  - Whole steps joined by `and`: `click the "Go" Button and click the Checkbox`. With `or` they are always a list in parentheses: part 31.
   - What a step is given: `open a new Browser having "Device" set to "iPhone 13" and "Locale" set to "fr-FR"`
 - **A how-many word with `of` in front of a list** (Dan, by voice, 2026-12-28): `at least`, `at most` and `exactly`, for values and for things.
   - `ensure the Row contains at least 2 of ("A", "B", and "C")`
@@ -657,6 +657,25 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the grammar tells apart "wrong" and "not known yet" for a line with references, and `playblocks check` and the editor show the second as a warning; blocks for such a line; the message when it runs names what the reference held. Generated docs, guide, and tests.
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
+**Part 31, `or` between steps is a list in parentheses: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** steps to choose from are written as a list in parentheses, as every other list: a comma after each item but the last, and one `or` before the last.
+  - `(click the "Save" Button, click the "OK" Button, or click the "Done" Button)`
+  - Among other steps, the parentheses show where the choice begins and ends: `click the "Edit" Button, (click the "Save" Button, or click the "OK" Button), click the "Close" Button`
+  - Refused: `click the "Save" Button, or click the "OK" Button`, and the same without the comma. The message says to put the steps in parentheses.
+- **The items are tried one after the other,** each with the normal wait. They are not looked for all at once. The first that is found is done, and the rest are left out.
+- **It moves on only where the thing to act on does not exist.** Any other error stops the step and is shown: with a "Save" Button that is there but disabled, the step fails, and "OK" is not tried.
+- **Where none exists, the step fails,** and the message names every missing thing: "Save", "OK" and "Done".
+- **`and` is allowed in such a list too:** `(click the "Save" Button, and click the "Close" Button)`. Dan sees no clear purpose for it yet, perhaps in a `try`, and keeps it since it is still a list.
+- **Open, with Dan:** `or` between assertions, and so an assertion as an item of such a list; what a step or a list of steps gives back.
+- **As built:** steps in parentheses are refused, and `or` between steps reads without them.
+  - It moves on after nearly any failure: with "Save" disabled or covered it clicks "OK". It stops at a wrong count (`the only "Save" Button` where there are two).
+  - It does wait for each in turn. Where none is there, the message names the last only.
+  - A thing that is hidden, or whose Section is missing, counts as not there. Dan was not asked about these by themselves.
+  - Tried in a copy of the grammar, lists of steps read with no conflict, with `or` and with `and`, also one in the other. After `try` and as the condition of an `if` they were still refused.
+- **Follow-up work:** code: the list of steps in the grammar, after `try` and `if` too, the refusal with its message, moving on only from a missing thing, and the message that names all. The editor: one list block with a step in each slot, its `or` or `and` set once. Then the lines already written, about 12 in 7 files of tests, some of which expect the next step after another failure than a missing thing. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -789,6 +808,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the "A" Row is checked, and the "B" Row` is refused, and the message offers `(the "A" Row, and the "B" Row) are checked`.
   - `ensure (the "A" Row, and the "B" Row) are enabled` passes, and `ensure the "A" Row and the "B" Row are enabled` is refused.
   - `drag the "A" Row to the "B" Section, and the "C" Section` is refused.
+- **A list of steps** (part 31), on a page with an "Edit", an "OK" and a "Close" Button, and no "Save":
+  - `(click the "Save" Button, or click the "OK" Button)` clicks "OK", after the normal wait for "Save".
+  - `(click the "Save" Button, click the "Done" Button, or click the "OK" Button)` clicks "OK".
+  - `(click the "OK" Button, or click the "Close" Button)` clicks "OK" only.
+  - `(click the "Save" Button, or click the "Done" Button)` fails, and the message names "Save" and "Done".
+  - `click the "Edit" Button, (click the "Save" Button, or click the "OK" Button), click the "Close" Button` clicks "Edit", "OK", "Close".
+  - `(click the "OK" Button, and click the "Close" Button)` clicks both, in that order.
+  - `click the "Save" Button, or click the "OK" Button` is refused, and the message offers the parentheses.
+  - With a "Save" Button that is disabled, `(click the "Save" Button, or click the "OK" Button)` fails with that error, and "OK" is not clicked. The same where it is covered.
+  - With a "Save" Button that comes half a second later, the same line clicks "Save".
 - **One item and several** (part 21), on a page with two Tables. Table 1 has a Header, a Footer and a Caption, and one Row with a Cell and a Link. Table 2 has a Header, one Row with a Cell only, and one Row with a Link only:
   - `click every Table with (a Row with a Cell and with a Link)` clicks Table 1 only: in Table 2 no one Row has both.
   - `click every Table with (a Header, a Footer, and a Caption)` clicks Table 1 only.
