@@ -845,6 +845,28 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: the places above, and one message for all that stop, which names the reference and says that nothing has saved it; what the setting `unresolved` still covers, now that it is about double quotes only. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
+**Part 37, what is a reference, and what is only curly brackets: decided** (Dan, by voice, 2026-12-28)
+
+- **In a written step:** `{{name}}` is a reference, and `\{{name}}` is the letters `{{name}}`. With "Bob" saved as `name`:
+
+| Step | Types |
+|---|---|
+| `enter "Hi {{name}}" into the "Name" Textbox` | `Hi Bob` |
+| `enter "Hi \{{name}}" into the "Name" Textbox` | `Hi {{name}}` |
+
+- **In the editor a reference is a pill of its own.** It is added by picking it, and only its name is typed into it, never the brackets.
+- **What is typed into a text, or into any other value, is that value and never a reference.** Curly brackets typed there are escaped by the editor: it shows `Hi {{name}}` as plain text, and the written step has `Hi \{{name}}`. Nobody has to type the escape.
+- **Text that comes from the page or from data is never a reference** (locked by Dan, 2026-12-05: double braces that arrive in data, a payload or page text are never taken for templates). It stays text when it is saved and read again.
+- **Beside earlier rulings:** a saved text is still filled in when it is read (Dan, 2026-12-07) where somebody wrote a reference in the step: `save "Hi {{name}}" as "t"`. Part 36 is about such a reference too, where nothing has saved the name.
+- **Not asked of Dan:** a reference somebody writes in a data file on purpose (`greeting: "Hi {{name}}"`). As built it is filled in when it is read. The lock is about brackets that only happen to be in the data; how the two are told apart in a file is to be settled.
+- **As built, what goes against it:**
+  - With a Cell that says `Hi {{name}}`, `save the Cell text as "t"` and then `enter "{{t}}" into the "Name" Textbox` types "Hi Bob". A value saved from code does the same.
+  - The escape is lost in a save: after `save "Hi \{{name}}" as "t"`, `enter "{{t}}" into …` types "Hi Bob". `[~raw: {{name}}~]` is kept.
+  - In the editor `{{name}}` typed into a text becomes a reference, and a text with a backslash in it is shown as it is written, escape and all (`segmentsOf` in `src/workbench/site/sentence.js`; read in the code, not tried).
+- **Follow-up work:** code: a saved value remembers which references were written in the step, and nothing else in it is ever filled in; the escape kept through a save. Generated docs, guide, and tests. With the editor investigation of part 12: the pill, the escaping both ways, also of a backslash that is itself typed before a bracket, and pasted text.
+- **Dan's idea for later, not ruled:** the editor keeps track of the references, points out one that nothing saves, and offers a library of them, in the toolbox or beside it.
+- **Principle wording:** none changed.
+
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
 | Step | Checkboxes | Expected |
@@ -1123,6 +1145,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Row contains "{{nmae}}"` fails, since the Row does not say those letters, and the message says that `{{nmae}}` is not resolved. On a page whose Row says `{{nmae}}` it passes.
   - `ensure "{{nmae}}" is not resolved` passes, and `ensure {{nmae}} is not resolved` stops.
   - `save "{{nmae}}" as "t"`, then `save "Bob" as "nmae"`, then `enter "{{t}}" into the "Name" Textbox` types "Bob". With `save "Hi {{nmae}}" as "t"` it types "Hi Bob".
+- **Curly brackets that are only text** (part 37), on a page with a "Name" Textbox and one Cell that says `Hi {{name}}`, with "Bob" saved as `name`:
+  - `enter "Hi {{name}}" into the "Name" Textbox` types "Hi Bob", and `enter "Hi \{{name}}" into the "Name" Textbox` types `Hi {{name}}`.
+  - `save the Cell text as "t"`, then `enter "{{t}}" into the "Name" Textbox` types `Hi {{name}}`. So does the same text from a response.
+  - `save "Hi \{{name}}" as "t"`, then `enter "{{t}}" into the "Name" Textbox` types `Hi {{name}}`. With `save "Hi {{name}}" as "t"` it types "Hi Bob".
+  - `ensure the Cell is "Hi \{{name}}"` passes.
+  - In the editor: `Hi {{name}}` typed or pasted into a text stays plain text, is written `Hi \{{name}}`, and shows as `Hi {{name}}` again when the step is opened. A pill with `name` typed into it is written `{{name}}`.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
