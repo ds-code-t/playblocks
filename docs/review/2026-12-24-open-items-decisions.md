@@ -186,12 +186,17 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - more than `n`: `ensure at least {{(n + 1)}} Cells are displayed`, `click every Row with at least {{(n + 1)}} Cells`
   - fewer than `n`: `ensure at most {{(n - 1)}} Cells are displayed`
   - One reference inside another, as Dan put it: `{{({{n}} + 1)}}`
-  - It follows that the number of a how-many word takes a reference.
+- **A reference is resolved in place** (Dan, by voice, 2026-12-28): with 3 saved as `n`, `at least {{n}}` sees only the number 3, and works as `at least 3` does.
 - **A sum in a reference works as built:** `ensure {{(n + 1)}} is 4` and `ensure {{({{n}} + 1)}} is 4`, with 3 saved as `n`. It stands in parentheses; `{{n + 1}}` is refused, and the message says so. Where `n` is the text "3", `{{(n + 1)}}` fails and `{{({{n}} + 1)}}` works.
-- **As built:** the line with `count` runs, with `less than` as well. A saved value does not read in a how-many word. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value: `click every Row whose Cells' count is greater than {{n}}` does not read.
+- **As built:** the line with `count` runs, with `less than` as well. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value by its member: `click every Row whose Cells' count is greater than {{n}}` does not read.
+- **As built, `at least {{n}}`** works in part. The grammar has no place for a reference after `at least`, `at most` or `exactly`. When a line does not read, its bare references are filled in and it is read again (`readFilled` in `src/steps/slots.ts`), before any of its phrases runs.
+  - Saved by an earlier step, it works: `ensure at least {{n}} Cells are displayed`, the same with a sum, and in a filter.
+  - Saved earlier in the same line, it is refused: `save 3 as "n", ensure at least {{n}} Cells are displayed`
+  - Where `n` already holds 3, `save 9 as "n", ensure at least {{n}} Cells are displayed` passes with 5 Cells: it takes the old 3, and says nothing.
+  - The check before a run (`playblocks check`) refuses it always, since nothing is filled in there.
 - **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference: one place in the grammar (`order.count`), and it reads with no conflict (tried in a copy); running it needs the value looked up when the step runs, which was not tried.
-- **Open, with Dan:** a saved number where no such word stands in front. Right before an element type a reference is the name: `click {{n}} Cells` clicks the Cells called "3", and `click the first {{n}} Cells` and `click the only {{n}} Cells` read so too.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`. The number after `at least`, `at most` and `exactly` takes a reference in the grammar itself: one place (`order.count`), and it reads with no conflict (tried in a copy). The value is then looked up when its phrase runs, which was not tried.
+- **Open, with Dan:** a saved number where no such word stands in front. As built, right before an element type a reference is the name: `click {{n}} Cells` clicks the Cells called "3", and `click the first {{n}} Cells` and `click the only {{n}} Cells` read so too.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
@@ -706,6 +711,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the number in the 1st Cell is greater than 9` and `… is less than 10` pass; `… is at least 10` fails.
   - `ensure the Cells' count is greater than {{n}}` passes; `ensure the Cells' count is less than {{n}}` fails.
   - `ensure at least {{(n + 1)}} Cells are displayed` and `ensure at least {{({{n}} + 1)}} Cells are displayed` pass; `ensure at most {{(n - 1)}} Cells are displayed` fails.
+  - `n` saved earlier in the same line gives the same: `save 3 as "n", ensure at least {{n}} Cells are displayed` passes. With 3 in `n` before, `save 9 as "n", ensure at least {{n}} Cells are displayed` fails.
   - With 3 Cells in Row 1 and 2 in Row 2, and the number 2 saved as `m`, `click every Row with at least {{(m + 1)}} Cells` clicks Row 1 only, and `click every Row with at most {{(m - 1)}} Cells` fails, since there is none.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
