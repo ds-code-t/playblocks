@@ -939,6 +939,24 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code: `with` and `has` read the `of` part of the owner's type, by the same code as `of`; a query in `of` works or is refused with a message. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
+**Part 41, members, and one root above things and values: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** one root stands above the element types and the value types, and holds what works on everything, such as `count`.
+
+| Level | Holds | Example |
+|---|---|---|
+| The shared root | what works on everything, such as `count` | `the Rows' count`, `the emails' count` |
+| `Thing`, the root of the element types | what only things have, such as `label` | `the Row's label` |
+| The value types | no `label`, unless one is defined for a type | an address has none |
+
+- **A member is inherited,** and any type can define its own. `label` is a default on `Thing`, so every thing has it, on a page, on a desktop or in data.
+- **Locked with it,** of the calls held on 2026-12-18: 32 (a variant, a member and a conversion are three things; a member is read with a possessive), 36 (members are views of the whole, read only when asked), 39 (a label is a member: the tied label, then the name for screen readers, then a placeholder), 40 (label, error, options and the like are members; a capital and a small letter of the same spelling are two definitions).
+- **Left as it was, held and not locked:** 37, that text and `value` are conversions and no members. Dan spoke of text as something at the highest level, so where the two stand under the shared root is to be settled with it.
+- **Open:** what the shared root is called, and what else stands on it.
+- **As built:** `Thing` and `data` are two roots with nothing above them. `count` is a member of `Thing`, and `the emails' count` is refused (part 35). `label` is a member of `Element`, one level below `Thing`, so what is not on a screen has none.
+- **Follow-up work:** code: the shared root with `count` on it, once, and `label` on `Thing`. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -955,6 +973,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The three hardly differ after `with` and `containing`:** `click every Section with at least 2 Checkboxes` stays the same in each.
 - **As built:** `click every Checkbox in every "Contact" Section` finds none, though the line with `the 1st` finds two. Of the lines already written, 12 in 7 files have `in every` in the middle of a phrase, and none has `with every`.
 - **Goes with it:** `every` in what an assertion says, `ensure "One, Go now" contains every Cell`; and whether a plural further along needs two, `click every Section with Checkboxes`.
+
+**To come back to at the end: members of the whole set** (Dan, by voice, 2026-12-28). Parked, nothing decided.
+
+- **What it is about:** a member such as `count` says something of all that is found together, and not of each one. Dan calls these static, or set, members.
+- **The question:** does such a member go before what the line otherwise takes for granted? With no Button on the page, does `every Button's count` give 0, or does it fail, as `every` by itself does where there is none?
+- **As built:** it gives 0. On a page with no Checkbox `ensure the Checkboxes' count is 0` passes, and so it does with `every Checkbox's count`, `the Checkbox's count` and `the only Checkbox's count`. With two Rows `every Row's count` is 2, and `the 1st Row's count` is 1.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -1263,6 +1287,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click the Row containing a Label` clicks the Row, and `click the Row with a Label` finds none.
   - `click the Row with a Button` and `click the Row containing a Button` click the Row.
   - With a type of the project's own that says which Label belongs to it, `with` and `of` both go by that.
+- **Members, and the shared root** (part 41), on a page with a Row labelled "Total" that has 2 email addresses in it, the only ones on the page:
+  - `ensure the Rows' count is 1` and `ensure the emails' count is 2` pass.
+  - `ensure the Row's label is "Total"` passes. With a type of the project's own that defines its `label`, that one is read.
+  - A value type has no `label`: `ensure "{{home}}" address's label is "Home"` is refused, until the project defines one for it.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
