@@ -351,6 +351,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A check with `that` in front reads for each of the words refused above.
 - **Open:**
   - The past in a filter, where the filter form has none: `that contained "A"`, `that was in the "Contact" Section`, `that had a Link`. `that was checked` is clear: it looks the same as the assertion.
+    - As built such a filter reads, and is asked of the page as it is now: where the 2nd Row said "A" and says "B" now, `click the Row that contained "A"` finds nothing. `ensure the 2nd Row contained "A"` does look back, to the start of the step before, or over the time it names (`in the last 1 minute`).
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
   - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes.
@@ -433,7 +434,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 23, `a` in a context phrase: decided** (Dan, by voice, 2026-12-28)
 
-- **Ruling:** `in a "Contact" Section, …` picks the first Section, in page order, in which the next phrase finds something and, where that phrase is an assertion, passes. It is picked before anything is clicked, and all that follows stays in it.
+- **Ruling:** `in a "Contact" Section, …` picks the first Section, in page order, in which the next phrase finds something or, where that phrase is a check (`ensure`, `verify` or `if`), in which the check passes. It is picked before anything is clicked, and all that follows stays in it.
   - `in a "Contact" Section, click the "Go" Button`: the first Section that has a "Go".
   - `in a "Contact" Section, click any "Go" Button`: each "Go" in that one Section, and none in the others. Finding none does not count as finding, with `any` too.
   - `in a "Contact" Section, click the "Go" Button, click the "Save" Button`: "Go" picks the Section, and "Save" is looked for only there.
@@ -444,11 +445,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **The same before `ensure`, `verify` and `if`** (Dan, by voice, 2026-12-28). In plain English each asks: is there a "Contact" Section where the Checkbox is checked? The first such Section is taken, and all that follows stays in it.
   - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks "Go" in the first Section whose Checkbox is checked, and only there.
   - They differ only where no Section fits: the `if` is skipped and nothing fails; `ensure` fails and stops the test; `verify` fails, the failure is noted and the test goes on.
+- **For a check, passing is enough** (Dan, by voice, 2026-12-28); that something is found is asked of an action only. So `no` needs no exception. `in a "Contact" Section, ensure no "Go" Button exists` asks: is there a "Contact" Section where there is no "Go" Button?
+  - It takes the first Section with no "Go", and passes.
+  - Where every Section has a "Go" it fails.
+  - To say that none of them may have it: `in every "Contact" Section, ensure no "Go" Button exists`
 - **`ensure`, `verify` and `if` are consistent with each other in almost all things,** since each one checks something (Dan's general rule, 2026-12-28). Part 27 already treats an `if` as an assertion.
 - **To mean the first Section that has a Checkbox,** the filter goes in the first phrase, with `the`: `in the "Contact" Section with a Checkbox, ensure the Checkbox is checked` fails where that Checkbox is not checked.
 - **Beside the other words:** `in the …` takes the first Section, whatever is in it; `in every …` goes through all of them, one after the other (part 11).
 - **It is no exception to part 11:** the choice is part of what `a` means, one that works (part 22), and is made once, by the phrase right after it. No later phrase changes the place.
-- **Open, with Dan:** `no`, as in `in a "Contact" Section, ensure no "Go" Button exists`.
 - **Read from it by the chat, not asked of Dan:**
   - With no Section at all the step fails, since `a` needs one. Whether that holds before an `if` too, or the step is skipped, was not said.
   - Of Sections inside one another the outer comes first in page order, so it is the one picked.
@@ -698,6 +702,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in a "Contact" Section, if the Checkbox is checked, click the "Go" Button` clicks the "Go" of the 2nd. With a 3rd Section that has a checked Checkbox and a "Go" too, only the 2nd is clicked in.
   - `in the "Contact" Section, if the Checkbox is checked, click the "Go" Button` is skipped: the 1st is not checked.
   - With neither Checkbox checked, `in a "Contact" Section, ensure the Checkbox is checked` fails once, after both are tried. With `verify` the failure is noted once and the next step runs. With the `if` nothing is clicked and nothing fails.
+- **`a` in a context phrase before `no`** (part 23), on a page with three "Contact" Sections, of which the 1st and the 3rd have a "Go" Button:
+  - `in a "Contact" Section, ensure no "Go" Button exists` passes, on the 2nd, and so does `verify`.
+  - `in a "Contact" Section, if no "Go" Button exists, press "a"` presses the key once.
+  - `in every "Contact" Section, ensure no "Go" Button exists` fails, on the 1st.
+  - With a "Go" in the 2nd too, the `ensure` with `a` fails once, after all three are tried; `verify` notes one failure and the test goes on; the `if` is skipped.
 - **A second filter on the same thing** (part 24), on a page where Row 1 has one Cell "A B C", Row 2 has the Cells "A", "B" and "C", Row 3 has one Cell "A" with a Link "B" in it, and Row 4 has one Cell "A B" with a Link "k" in it:
   - `click every Row with a Cell containing "A" containing "B" containing "C"` is refused, and the message offers `and`.
   - `click every Row with a Cell containing "A" with a Link containing "B"` is refused: the Link is a second filter on the Cell.
