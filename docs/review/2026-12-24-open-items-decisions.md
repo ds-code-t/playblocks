@@ -903,7 +903,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `ensure the Row whose label contains "A" contains "B"` | `ensure the Row with a label containing "A" contains "B"` |
 
 - **A small letter is a member, a capital is an element:** `with a label` asks the thing's own label, and `with a Label` is about a Label element. That is Dan's call of 2026-12-13 (01:09, held with a doubt).
-- **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. How `with`, `of`, `containing` and `in` go together is being looked at and is not settled here, and neither is which Label elements `with a Label` finds.
+- **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. Which Label elements `with a Label` finds is in part 40.
 - **Beside earlier rulings:** the same as Dan's lock of 2026-12-08 (no built-in `whose`; a project may define it). `whose` came back with the build of 2026-12-22, and no ruling was found behind that. It closes the open point on `whose` in part 17.
 - **As built:** `with a label containing "A"` is refused: "label" is a member, and the line has to say whose it is. The grammar has the form; a later check (`memberMisfit` in `src/backbone/fits.ts`) stops it. With that check off, in a copy, the line reads and then stops when it runs, since `with` does not hand the Row on to its label.
 - **Not asked of Dan:** whether `with a label not containing "A"` also finds a Row that has no label at all.
@@ -916,6 +916,27 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **As built:** it does so where the page has just the three, and with `the only 3` too. `every` and a plural with `any` click what is left and pass; Dan was not asked about these two.
 - **As built, not so:** with a 4th "Pick" Button on the page, `click 3 "Pick" Buttons` clicks the 1st and then stops, since "element 2 of 3 cannot be told apart since the page changed". The 3rd is not clicked.
 - **Follow-up work:** code: the case with a 4th Button. Tests.
+- **Principle wording:** none changed.
+
+**Part 40, two pairs of opposites, `containing` and `in`, `with` and `of`: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** `containing` and `in` are about nesting, one thing inside the other, seen from each side. `with` and `of` are about belonging, seen from each side, and what belongs to a thing need not be inside it.
+- **What belongs to what is said once,** in the definition of the owner's type, and both words read it, from opposite ends. `of` goes from the owner to the part, `with` from the part to the owner. A Label "Name" stands beside a Textbox:
+
+| Step | Clicks |
+|---|---|
+| `click the Label of the "Name" Textbox` | the Label |
+| `click the Textbox with a Label` | the Textbox |
+
+- **A Label that is only somewhere inside** is not the thing's own. A Row holds a Textbox with a Label: `the Row containing a Label` finds the Row, and `the Row with a Label` does not.
+- **Where a type says nothing about a part,** it belongs by being inside, as for `of` today (Dan, 2026-12-09). So `the Row with a Button` and `with at least 3 Cells` stay as they are.
+- **`has` goes with `with`,** as its assertion form (part 16): `ensure the "Name" Textbox has a Label` passes.
+- **Beside earlier rulings:** it is what Dan locked on 2026-12-09 ("`of` and `with` are inverses … `in` is plain containment") and 2026-12-12 (`with` for a part "such as its label, which need not be inside it; `containing` is only what is inside").
+- **`Label` and `label`** have a default each, and a type can set its own (Dan; held calls 39 and 40): `of` for which Label elements belong to it, `members` for the text of its label.
+- **As built, what goes against it:**
+  - `with` and `has` look only inside. `click the Textbox with a Label` finds nothing where the Label stands beside it, and `the Row with a Label` finds a Row for any Label in it.
+  - A type can only choose among a few built-in ways for `of`. A query of its own (`of: { Label: 'css=.title' }`) is taken without a word and then means "inside". That a type cannot define it freely goes against Dan's rule that everything can be overridden, and is for the talk on overriding that Dan parked.
+- **Follow-up work:** code: `with` and `has` read the `of` part of the owner's type, by the same code as `of`; a query in `of` works or is refused with a message. Generated docs, guide, and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1235,6 +1256,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Fewer done than the line says** (part 39), on a page with three "Pick" Buttons, where a click on the 1st takes the 2nd off the page:
   - `click 3 "Pick" Buttons` clicks the 1st and the 3rd, then fails, and the message says "2 done, and it needs 3".
   - The same with a 4th "Pick" Button on the page, which is not clicked.
+- **The two pairs** (part 40), on a page with a Label "Name" beside its Textbox, a Textbox "Mail" inside its Label, and a Row with a labelled Textbox and a "Go" Button in it, where no Label belongs to the Row:
+  - `click the Label of the "Name" Textbox` clicks the Label, and `click the Textbox with a Label containing "Name"` clicks that Textbox.
+  - `ensure the "Name" Textbox has a Label` passes, and `ensure the "Name" Textbox contains a Label` fails.
+  - `click the Label in the "Name" Textbox` finds nothing. `click the Textbox in the "Mail" Label` clicks "Mail", and `click the Label containing a Textbox` clicks the Label of "Mail".
+  - `click the Row containing a Label` clicks the Row, and `click the Row with a Label` finds none.
+  - `click the Row with a Button` and `click the Row containing a Button` click the Row.
+  - With a type of the project's own that says which Label belongs to it, `with` and `of` both go by that.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
