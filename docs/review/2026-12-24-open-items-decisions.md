@@ -179,9 +179,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - for `some`: `at least 1 Checkbox`
   - for `more than 3`: `at least 4 Checkboxes`
   - for `fewer than 3`: `at most 2 Checkboxes`
-- **Read from it by the chat, for Dan to correct:** only the count of things goes. Comparing a value (`is more than 3`, `is less than 3`) stays.
+- **Confirmed** (Dan, by voice, 2026-12-28): `ensure more than 3 Rows are displayed` is refused, and written `ensure at least 4 Rows are displayed`. `ensure fewer than 6 Rows are displayed` is refused, and written `ensure at most 5 Rows are displayed`. Things come in whole numbers, so the two can never differ.
+- **`greater than` and `less than` stay, for comparing a value** (Dan, by voice, 2026-12-28). A value can fall in between: with 9.5 in the Cell, `ensure the number in the Cell is greater than 9` passes and `… is at least 10` fails.
+- **To compare how many there are with a value, the member `count` is used** (Dan, by voice, 2026-12-28): `ensure the Cells' count is greater than {{n}}` takes the place of `more than {{n}} Cells`. How `count` itself is worded is still to be settled.
+- **As built:** that line runs, with `less than` as well. A saved value does not read in a how-many word. `is more than 3` and `is fewer than 3` are refused already. In a filter no way was found to compare a count with a value: `click every Row whose Cells' count is greater than {{n}}` does not read.
 - **Open, with Dan:** the full list of how-many words, and the forms each takes in the middle of a longer line (`all`, `exactly 3`; part 26 has `exactly` in an assertion and in an action). A count in the middle only filters (part 15).
-- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples.
+- **Follow-up work:** code, the grammar's definitions, generated docs, tests and examples. The message for a refused `more than 3` offers `at least 4`, and for `fewer than 6` offers `at most 5`.
 - **Principle wording:** none changed. It follows "There is one way to write each thing".
 
 **Part 11, a context phrase in front: decided** (Dan, by voice, 2026-12-27)
@@ -691,6 +694,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **`in` as a second filter** (part 24), on a page where the "Contact" Section has the Buttons "Save" and "Other", and a "Save" Button stands outside it:
   - `click every Button containing "Save" and in the "Contact" Section` clicks the "Save" in the Section only, and so does `click every "Save" Button in the "Contact" Section`.
   - `click every Button containing "Save" in the "Contact" Section` is refused.
+- **Counting and comparing** (part 10), on a page with 5 Cells, the 1st with "9.5" in it, and "3" saved as `n`:
+  - `ensure more than 3 Cells are displayed` is refused and the message offers `at least 4`; `ensure fewer than 6 Cells are displayed` is refused and the message offers `at most 5`. Both offered lines pass.
+  - `ensure the number in the 1st Cell is greater than 9` and `… is less than 10` pass; `… is at least 10` fails.
+  - `ensure the Cells' count is greater than {{n}}` passes; `ensure the Cells' count is less than {{n}}` fails.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
