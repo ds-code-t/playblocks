@@ -393,7 +393,6 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A filter about the past looks as far back as the assertion, by the same ruling as above.
 - **Open:**
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
-  - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes. A filter about the past has to look at the past, from the record of the page that the assertion uses; until it does, it clicks the wrong thing without a word.
 - **Principle wording:** none changed.
 
@@ -870,6 +869,24 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
 
+**Part 38, no `whose`: decided** (Dan, by voice, 2026-12-28)
+
+- **`whose` goes.** A member of a thing is asked of with `with`, in the same filter forms as everywhere else, so `containing` is always the filter and `contains` always the assertion. A Row has the label "Tax A" and says "B one":
+
+| As built | As ruled |
+|---|---|
+| `click the Row whose label contains "A"` | `click the Row with a label containing "A"` |
+| `click the Row whose label is "Tax A"` | `click the Row with a label that is "Tax A"` |
+| `ensure the Row whose label contains "A" contains "B"` | `ensure the Row with a label containing "A" contains "B"` |
+
+- **A small letter is a member, a capital is an element:** `with a label` asks the thing's own label, and `with a Label` asks for a Label element. That is Dan's call of 2026-12-13 (01:09, held with a doubt).
+- **`with` does not mean "inside"** (Dan): a label may stand outside the thing it names. How `with`, `of`, `containing` and `in` go together is being looked at and is not settled here.
+- **Beside earlier rulings:** the same as Dan's lock of 2026-12-08 (no built-in `whose`; a project may define it). `whose` came back with the build of 2026-12-22, and no ruling was found behind that. It closes the open point on `whose` in part 17.
+- **As built:** `with a label containing "A"` is refused: "label" is a member, and the line has to say whose it is. The grammar has the form; a later check (`memberMisfit` in `src/backbone/fits.ts`) stops it. With that check off, in a copy, the line reads and then stops when it runs, since `with` does not hand the Row on to its label.
+- **Not asked of Dan:** whether `with a label not containing "A"` also finds a Row that has no label at all.
+- **Follow-up work:** code: `with` takes a member of the thing before it, for every member and in one general way, and `whose` is taken out; the message for a typed `whose` is to be settled with the build. The editor writes `whose` itself (part 12). Of the lines already written, 72 in 23 files use it. Generated docs, guide, and tests.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -1171,6 +1188,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `save "Hi \{{name}}" as "t"`, then `enter "{{t}}" into the "Name" Textbox` types `Hi {{name}}`. With `save "Hi {{name}}" as "t"` it types "Hi Bob".
   - `ensure the Cell is "Hi \{{name}}"` passes.
   - In the editor: `Hi {{name}}` typed or pasted into a text stays plain text, is written `Hi \{{name}}`, and shows as `Hi {{name}}` again when the step is opened. A pill with `name` typed into it is written `{{name}}`.
+- **No `whose`** (part 38), on a page with a Row labelled "Tax A" that says "B one", a Row labelled "Total" that says "A two", and a Row labelled "Other" with a Label element "A three" in it:
+  - `click the Row with a label containing "A"` clicks the 1st Row, and `click the Row with a Label containing "A"` clicks the 3rd.
+  - `click the Row with a label that is "Total"` clicks the 2nd Row.
+  - `ensure the Row with a label containing "A" contains "B"` passes, and with `contains "two"` it fails.
+  - `click the Row whose label contains "A"` is refused.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
