@@ -269,10 +269,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the Row is (checked, and enabled)`, and `is checked and enabled` is refused.
   - In a filter: `click the Row with a Cell that is (enabled, and displayed)`, and `that is enabled and displayed` is refused.
 - **A list can be a whole selection by itself,** as what a step acts on.
+- **What a step acts on is written as a list too** (Dan, by voice, 2026-12-28): `click (the "Save" Button, and the "Cancel" Button)`.
+  - `click the "Save" Button and the "Cancel" Button` is refused: it looks like two phrases.
+  - Two actions are no list: `click the "Save" Button, click the "Cancel" Button`. Each has its own `click`.
+  - It follows for `or`, and for each thing an action takes: `drag the "A" Row to (the "B" Section, and the "C" Section)`.
 - **The long way stays too** (Dan, by voice, 2026-12-27): the comparing word may be written again for each value, also where a list would be shorter. These two mean the same, and both are allowed:
   - `click every Row with a Cell containing ("A", and "B")`
   - `click every Row with (a Cell containing "A" and containing "B")`
   - Dan's reason: any word can be a template reference, so whoever writes the line cannot know whether it comes out as `containing` twice, or as `containing` and `starting with`, which no list can say.
+- **Open, with Dan:** whether a comma alone carries the action forward, with no parentheses: `click the "Save" Button, and the "Cancel" Button`. As built it is refused, with `and` and without.
 - **Open, with Dan:** what else is joined by `and` or `or` with no parentheses.
   - Two checks on one thing: `ensure the Cell is displayed and contains "A"`. The same can be written as a list, `ensure the Cell (is displayed, and contains "A")` (part 20).
   - Whole assertions, each with its own thing: `ensure the "A" Row is checked, and the "B" Row is enabled`. As built no parentheses can stand around them.
@@ -699,6 +704,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the 1st Cell contains "A" and "B"` is refused, and the message offers `contains ("A", and "B")` (part 14).
   - `ensure the 1st Cell is (displayed, and enabled)` passes, and `ensure the 1st Cell is displayed and enabled` is refused.
   - `click every Row with a Cell that is (displayed, and enabled)` clicks both Rows, and `click every Row with a Cell that is displayed and enabled` is refused.
+- **A list as what a step acts on** (part 14), on a page with a "Save", a "Cancel" and a "Go" Button:
+  - `click (the "Save" Button, and the "Cancel" Button)` clicks "Save", then "Cancel".
+  - `click (the "Save" Button, the "Cancel" Button, and the "Go" Button)` clicks all three, in that order.
+  - `click the "Save" Button and the "Cancel" Button` is refused, and the message offers the list.
+  - `click (the "Save" Button and the "Cancel" Button)` is refused, and the message offers the line with the comma.
+  - `click the "Save" Button, click the "Cancel" Button` clicks "Save", then "Cancel".
 - **The three side by side** (parts 17 and 21), on a page where Row 1 has one Cell "A B", and Row 2 has the Cells "A" and "B":
   - `click every Row with a Cell containing "A" and containing "B"` clicks Rows 1 and 2.
   - `click every Row with (a Cell containing "A" and containing "B")` clicks Row 1 only.
