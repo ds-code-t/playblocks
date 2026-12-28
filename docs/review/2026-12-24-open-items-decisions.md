@@ -386,10 +386,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - A check with `that` in front reads for each of the words refused above.
 - **Now is part of the past** (Dan, by voice, 2026-12-28). A Cell says "Pending", and a click on "Pay" turns it to "Paid". Right after that click `ensure the Cell contained "Paid"` passes, though the Cell says it only now. It is how the assertion works as built.
   - Dan was asked of the assertion. That it holds for a filter about the past too follows from the ruling above, that the filter asks what the assertion asks.
+- **How far back the past looks** (Dan, by voice, 2026-12-28): to the start of the step before, whatever that step was, a click or an assertion. It is how the assertion works as built.
+  - With one more step between, `ensure the Cell contained "Pending"` fails. So an old value from much earlier does not make a step pass by accident.
+  - `in the last 1 minute` looks further back: `ensure the Cell contained "Pending" in the last 1 minute`. That goes over a page load too.
+  - A step with several phrases counts as one, and the phrases before the assertion in its own step are looked at as well: `click the "Pay" Button, ensure the Cell contained "Pending"` passes. In the first step of a test, which has none before it, it looks back to the start of that step.
+  - A filter about the past looks as far back as the assertion, by the same ruling as above.
 - **Open:**
-  - How far back the past looks, in an assertion and in a filter. As built, for an assertion:
-    - It looks back to the start of the step before, whatever that step was: a click, or an assertion. With one more step between, `ensure the 2nd Row contained "Pending"` fails. A step with several phrases counts as one.
-    - With `in the last 1 minute` it looks back over that time, over a page load too.
   - An adverb in a filter: `that immediately contains "A"` reads as built, and `immediately containing "A"` does not.
   - After `whose` a check stands as in an assertion, `the Row whose label contains "A"`. The rule speaks of `that` only.
 - **Follow-up work:** code, tests, generated docs, and every step that counts on `and that` staying on the inner thing. The message for a refused `that` offers the filter form. Of the lines already written, at least 27 in some 16 files have a `that` that goes. A filter about the past has to look at the past, from the record of the page that the assertion uses; until it does, it clicks the wrong thing without a word.
@@ -899,6 +901,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure the 2nd Row contained "Pending"` passes.
   - `ensure the 2nd Row contained "Paid"` passes: it says so now, and now counts.
   - `click the Row contained "New"` is refused, and the message offers `that contained`.
+- **How far back the past looks** (part 17), on a page where a click on "Pay" turns the one Cell from "Pending" to "Paid", and a click on "Close" changes nothing. One line is one test, and `;` parts its steps:
+  - `click the "Pay" Button` ; `ensure the Cell contained "Pending"` passes, and so does `contained "Paid"`.
+  - `click the "Pay" Button` ; `click the "Close" Button` ; `ensure the Cell contained "Pending"` fails.
+  - The same three steps with `ensure the Cell contained "Pending" in the last 1 minute` pass.
+  - `click the "Pay" Button, ensure the Cell contained "Pending"` passes, and so does `contained "Paid"`, as the first step of a test and after another step.
+  - `click the "Pay" Button, click the "Close" Button, ensure the Cell contained "Pending"` passes: it is all one step.
+  - `click the "Pay" Button` ; `click the "Close" Button, ensure the Cell contained "Pending"` passes. With one more step between the two it fails.
+  - `ensure the Cell contained "Pending"` as the first step passes, and `contained "Paid"` there fails.
 - **`not` and lists** (part 18), on a page with one Cell that says "A", is displayed and is not checked:
   - `ensure the Cell is not (displayed, and checked)` passes.
   - `ensure the Cell is not (displayed, or checked)` fails.
