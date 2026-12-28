@@ -1034,7 +1034,6 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The active tab is still the default context (part 44): it says where a thing is looked for, not which `$TAB` is meant.
 - **The name `$TAB`** is part 44.
 - **Still open with Dan:**
-  - Which tab a reference reads with nothing else said, `{{$TAB.title}}`: the 1st, as in a step, or the active one.
   - What becomes of the type `Active Element`, which is the element that has the focus.
   - What `active` and `selected` mean by default for the types not named here.
   - Not asked: whether a browser and an app in front are `active` as well.
@@ -1084,13 +1083,23 @@ for every Data Row in the "Users" Data Table:
 - **Follows from "one name", to be confirmed by Dan:**
   - The plain `Browser` goes: `in the "Alice" Browser, click the "Go" Button` becomes `in the "Alice" $BROWSER, click the "Go" Button`. So does `Tab` where it means the browser's.
   - `$APP` in the place of `App`, by the same rule.
-- **Not asked yet:** which tab `{{$TAB.title}}` reads when no place is said. In a step `the $TAB` is the 1st (part 43). As built `{{$BROWSER}}` in a reference is the one in focus.
+- **A path in a reference is read step by step,** with the same meaning as in a step (Dan, by voice, 2026-12-28). With three tabs, "Shop", "Bank" and "Mail", the last of them active:
+
+| Reference | Gives |
+|---|---|
+| `{{$TAB.title}}` | "Shop": the 1st tab, and then its title |
+| `{{$BROWSER.tab.title}}` | "Shop": the same tab, named from the browser down |
+| `{{$URL}}` | the address of "Mail", the page that can be seen |
+
+  - It replaces the meaning of 2026-12-03, by which `$BROWSER.tab` is the tab in front.
+  - **Still open with Dan:** how a reference says the active tab, and whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
 - **As built, what goes against it:**
   - A `$` in a step outside a reference is refused: `"$" cannot stand here`. `$TAB` and `$URL` exist in no reference either.
   - `Tab` has both meanings. After `in`, `switch to` and `close` it is the browser's, after `click` the page's.
   - In the workbench a thing takes the color of what its phrase does with it, so a color of its own is a new rule there.
+  - `{{$BROWSER.tab.title}}` gives the tab in front.
 - **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
-- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.tab` as the 1st tab, and the lines that mean the one in front looked through; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1458,6 +1467,7 @@ for every Data Row in the "Users" Data Table:
   - `ensure $URL is "https://shop.com"` passes with no place said, and `in the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `switch to the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `click the 2nd Tab` clicks the page's own, and the browser stays in its 1st tab.
+  - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.title}}"` and `log "{{$BROWSER.tab.title}}"` both log "Shop", and `log "{{$URL}}"` logs the address of "Mail".
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
