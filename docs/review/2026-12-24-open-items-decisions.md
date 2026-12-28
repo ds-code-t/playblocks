@@ -554,12 +554,15 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Refused: `if any Checkbox is checked, click the "Go" Button`, and `if 3 Checkboxes are checked, …`
   - Written: `if at least 1 Checkbox is checked, click the "Go" Button`. Where none is checked, the click is skipped and nothing fails.
 - **A context phrase is not touched:** `in any "Contact" Section, ensure the Checkbox is checked`. The first how-many word there is of the context (part 15).
-- **Open, with Dan:**
-  - `any` later in an assertion: `ensure the Row contains any Link`, `ensure the "A" Dropdown is any of ("Red", and "Green")`.
+- **`any` is only ever the first how-many word, of an action or of a context phrase** (Dan, by voice, 2026-12-28): `click any Checkbox`, and `in any "Contact" Section, click the "Go" Button`. Further along it is refused, in an assertion and in a filter.
+  - Refused: `ensure the Row contains any Link`. Written: `ensure the Row contains at least 1 Link`.
+  - Refused: `click every Row with any Link`. Written: `click every Row with at least 1 Link`. By what `any` means, a Row with no Link would do too.
+  - Refused: `ensure the "Color" Dropdown is any of ("Red", and "Green")`. Written: `ensure the "Color" Dropdown is ("Red", or "Green")`. The same for `contains any of`.
+- **Open:** `any of` in front of a list that is not written out: `ensure "Red" is any of (the "Color" Dropdown's options)`. There is no `or` to put in it. `ensure the "Color" Dropdown's options contain "Red"` says the same, and reads as built.
 - **As built:** a plain number is refused in an assertion, and `any 3` everywhere. `ensure any Checkbox is checked` reads and means at least one: it fails with none checked, and with no Checkbox. `if any Checkbox is checked, …` reads with the same meaning.
   - A word's forms in the grammar are the start of such a list: `exactly`, `any` and the others each say there which form they have for an action. But one form serves an assertion, a filter and a context phrase alike (`word` in `src/backbone/definitions.ts`, `Det` in the templates). Taking it from `any` would take `in any "Contact" Section, …` away too. The assertion needs a place of its own in that list.
   - A second list stands beside it, `test` and `act` in `src/lexicon/quantity.ts`.
-- **Follow-up work:** code: the assertion as a place of its own for how-many words, and `any` not in it; the message for a refused `any` offers `at least 1`. The rules for counting, which the check of the principles found in two places in the code, become one. The lines already written: at least 89 in 19 files have `any` in front of what an assertion is about. Generated docs, guide, and thorough tests once it is built (Dan).
+- **Follow-up work:** code: the assertion as a place of its own for how-many words, and `any` not in it; the message for a refused `any` offers `at least 1`. The rules for counting, which the check of the principles found in two places in the code, become one. The lines already written: at least 89 in 19 files have `any` in front of what an assertion is about, and some 40 have it further along, most of them as `any of (…)`. Generated docs, guide, and thorough tests once it is built (Dan).
 - **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Part 28, the first how-many word, the filter group and the assertion are three pieces: decided** (Dan, by voice, 2026-12-28)
@@ -806,6 +809,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `if at least 1 Checkbox is checked, click the "Go" Button` clicks "Go". With none checked, and with no Checkbox, it clicks nothing and passes.
   - `click any "Go" Button`, as the step under an `if`, reads: it is an action.
   - In the editor: the how-many words offered for a click have `any` and a plain number and no `exactly`; those offered for an assertion have `exactly`, `at least` and `at most`, and neither `any` nor a plain number. An `if` offers the same as an assertion.
+- **`any` further along** (part 27), on a page where Row 1 has 2 Links, Row 2 has none, and the "Color" Dropdown is at "Red":
+  - `ensure the 1st Row contains at least 1 Link` passes, and `ensure the 2nd Row contains at least 1 Link` fails.
+  - `ensure the 1st Row contains any Link` is refused, and the message offers `at least 1`.
+  - `click every Row with at least 1 Link` clicks Row 1 only, and `click every Row with any Link` is refused.
+  - `ensure the "Color" Dropdown is ("Red", or "Green")` passes.
+  - `ensure the "Color" Dropdown is any of ("Red", and "Green")` is refused, and the message offers the list with `or`. So is `contains any of`.
+  - `click any Link in the 2nd Row` passes and clicks nothing.
 - **The three pieces** (part 28), on a page with 3 Rows, of which the 1st and the 2nd have a Link:
   - `ensure at least 2 Rows with at least 1 Link are displayed` passes; with `at least 3` in front it fails
   - `click every (Row with at least 1 Link)` clicks the 1st and the 2nd, as `click every Row with at least 1 Link` does
