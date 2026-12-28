@@ -122,7 +122,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, generated docs, tests and examples: which words ask whether a thing is there, stated once on their definitions.
 - **Principle wording:** none changed. "An empty set is a value (false), never an error by itself. The step that uses it decides" (Never guess) fits it.
 
-**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10).
+**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10). Settled since: `any` does not stand in an assertion (part 27). `every` there, and both in an `if`, stay open.
 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
@@ -473,11 +473,37 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `exactly 3` is said of the group together with the check: three pass, not more and not fewer, however many there are. `ensure exactly 3 Checkboxes are checked` passes with 5 Checkboxes of which 3 are checked, whichever 3.
 - **In an action, `the only 3` works as before:** `click the only 3 Checkboxes` fails where there are 5.
 - **In an action, `exactly` is refused:** `click exactly 3 Checkboxes`. The plain number says it already, `click 3 Checkboxes`: three get the click, and it does not matter that there are more. So `exactly` would be a duplicate there (part 19), and it is not offered.
-- **A plain number does not stand in for `exactly` in an assertion:** `ensure 3 Checkboxes are checked` is about the first 3 (part 3), so it fails where 2, 3 and 4 are the checked ones.
-- **As built:** simple, and there already. Each how-many word is one row of one table (`src/lexicon/quantity.ts`), which is given how many there are and how many passed. An assertion and an `if` with either word run as ruled, and `click exactly 3 …` is refused. `ensure 3 Checkboxes are checked` is refused as built: a plain number stands only in an action.
+- **A plain number does not stand in an assertion:** `ensure 3 Checkboxes are checked` is refused (part 27).
+- **As built:** simple, and there already. Each how-many word is one row of one table (`src/lexicon/quantity.ts`), which is given how many there are and how many passed. An assertion and an `if` with either word run as ruled, and `click exactly 3 …` is refused.
 - **Open, with Dan:** `exactly` where no check follows it, in a filter (`every Row with exactly 3 Cells`) and in a context phrase (`in exactly 3 Rows, …`). As built it counts the things there, as `the only 3` does.
-- **Follow-up work:** code: the plain number in an assertion. Generated docs, and tests.
+- **Follow-up work:** none in the code for the two words themselves; generated docs, and tests.
 - **Principle wording:** none changed.
+
+**Part 27, `any` and a plain number do not stand in an assertion: decided** (Dan, by voice, 2026-12-28)
+
+- **Ruling:** both say how many to take, so they belong to an action. In an assertion a word says how many have to pass.
+
+| | In an action | In an assertion |
+|---|---|---|
+| `every` | `click every Checkbox` | `ensure every Checkbox is checked` |
+| `any` | `click any Checkbox` | refused: `ensure any Checkbox is checked` |
+| a plain number | `click 3 Checkboxes` | refused: `ensure 3 Checkboxes are checked` |
+| `at least 1` | `click at least 1 Checkbox` | `ensure at least 1 Checkbox is checked` |
+| `exactly 3` | refused (part 26) | `ensure exactly 3 Checkboxes are checked` |
+
+- **Why not `any`:** it takes what is there, and none is fine. In English `ensure any Checkbox is checked` asks for at least one, so the two clash. `at least 1` says it.
+- **With a number too:** `ensure any 3 Checkboxes are checked` is refused, and written `ensure at least 3 Checkboxes are checked`: 3 of them, wherever they stand on the page.
+- **Why not a plain number:** `ensure 3 Checkboxes are checked` could mean the first 3, or that 3 of them are. `ensure 3 Checkboxes are displayed` could mean at least 3, or exactly 3. The writer says which: `exactly 3` or `at least 3`.
+- **No exception, and one source** (Dan's condition): each word has its own list of the places it can stand in. The grammar, the editor and the messages all read that list, and no rule beside it refuses anything.
+- **A context phrase is not touched:** `in any "Contact" Section, ensure the Checkbox is checked`. The first how-many word there is of the context (part 15).
+- **Open, with Dan:**
+  - An `if`: `if any Checkbox is checked, click the "Go" Button`.
+  - `any` later in an assertion: `ensure the Row contains any Link`, `ensure the "A" Dropdown is any of ("Red", and "Green")`.
+- **As built:** a plain number is refused in an assertion, and `any 3` everywhere. `ensure any Checkbox is checked` reads and means at least one: it fails with none checked, and with no Checkbox.
+  - A word's forms in the grammar are the start of such a list: `exactly`, `any` and the others each say there which form they have for an action. But one form serves an assertion, a filter and a context phrase alike (`word` in `src/backbone/definitions.ts`, `Det` in the templates). Taking it from `any` would take `in any "Contact" Section, …` away too. The assertion needs a place of its own in that list.
+  - A second list stands beside it, `test` and `act` in `src/lexicon/quantity.ts`.
+- **Follow-up work:** code: the assertion as a place of its own for how-many words, and `any` not in it; the message for a refused `any` offers `at least 1`. The rules for counting, which the check of the principles found in two places in the code, become one. The lines already written: at least 89 in 19 files have `any` in front of what an assertion is about. Generated docs, guide, and thorough tests once it is built (Dan).
+- **Principle wording:** none changed. It follows `AGENTS.md` 24 and 25.
 
 **Cases to test in the consumer project** (Dan, by voice, 2026-12-27: test all of these edge cases there). To be written once the code follows the rulings; the page holds only as many Checkboxes as said, none checked. "Fails" means that nothing is clicked, but where the table says otherwise.
 
@@ -613,10 +639,18 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
   - `ensure the only 3 checked Checkboxes are displayed` passes: `the only` counts the filter group.
-  - `ensure 3 Checkboxes are checked` fails: the first 3 are taken, and 1 is not checked.
   - `click the only 3 Checkboxes` fails and clicks nothing, and `click the only 3 checked Checkboxes` clicks 2, 3 and 4.
   - `click 3 Checkboxes` clicks 1, 2 and 3.
   - `click exactly 3 Checkboxes` is refused, and the message offers `click 3 Checkboxes` and `click the only 3 Checkboxes`.
+- **`any` and a plain number** (part 27), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked, and on a page with none:
+  - `click any Checkbox` clicks all 5; with no Checkbox it passes and clicks nothing.
+  - `ensure any Checkbox is checked` is refused, and the message offers `at least 1`. So is `ensure any 3 Checkboxes are checked`, and the message offers `at least 3`.
+  - `ensure at least 1 Checkbox is checked` passes; with no Checkbox it fails, and with 5 that are not checked it fails.
+  - `ensure at least 3 Checkboxes are checked` passes, and `ensure at least 4 Checkboxes are checked` fails.
+  - `ensure 3 Checkboxes are checked` and `ensure 3 Checkboxes are displayed` are refused, and the message offers `exactly 3` and `at least 3`.
+  - `ensure at least 3 Checkboxes are displayed` passes, and `ensure exactly 3 Checkboxes are displayed` fails.
+  - `ensure every Checkbox is checked` fails; with no Checkbox it fails.
+  - In the editor: the how-many words offered for a click have `any` and a plain number and no `exactly`; those offered for an assertion have `exactly`, `at least` and `at most`, and neither `any` nor a plain number.
 - **`and` mixed with `or`** (part 25), on a page with three Cells: "A", "B" and "B C":
   - `click every Cell (containing "A", or (containing "B", and containing "C"))` clicks "A" and "B C".
   - `click every Cell ((containing "A", or containing "B"), and containing "C")` clicks "B C" only.
