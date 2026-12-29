@@ -1065,7 +1065,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Every built-in name is in capitals, all the way down a path** (Dan, by voice, 2026-12-28), the names after a dot too, so there is nothing to remember:
   - `{{$BROWSER.TAB.TITLE}}`, `{{$BROWSER.NAME}}`, `{{$INITIATOR.OS.NAME}}`.
   - What a project or a profile defines itself is no built-in, and keeps its own spelling. So does what comes from outside, such as the name of an environment variable under `$INITIATOR` (follows from this, not asked).
-- **They are types of a kind of their own,** built in, and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
+- **A member can be named directly, without its path** (Dan, by voice, 2026-12-29), in a step and in a reference, "because they're unique and the dollar sign indicates what map they're coming from": `log $WAIT_TIME` is `log the $SETTING's WAIT_TIME` (part 46).
+  - So it holds for a name that only one built-in has. `log $NAME` is an error, since a browser and a machine both have a name, and the whole path is written, `log the $BROWSER's NAME`. This follows from Dan's reason, and is not yet confirmed by Dan.
+  - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
+- **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
+- **They are types of a kind of their own,** built in, beside the element types and the value types under the shared root (part 46), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
 ```
 for every Data Row in the "Users" Data Table:
@@ -1102,7 +1106,8 @@ for every Data Row in the "Users" Data Table:
 - **Still open with Dan:**
   - Whether the `$` stands only where a new lookup starts: on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`, and only at the start of a path, `{{$BROWSER.TAB.TITLE}}`.
   - Whether two spellings stop with an error: small letters, `{{$BROWSER.tab.title}}`, and a `$` in the middle of a path, `{{$BROWSER.$TAB.TITLE}}`.
-  - What `$NAME` by itself is, since several built-ins have a name.
+  - A short name that more than one built-in has, though it was ruled or is there already: an app has a title too, so `$TITLE`, and `$MACHINES`, the machines in use, is also the name of a setting.
+  - A project can define names with a `$` and capitals of its own, `$BUILD`, so these do not always mean PlayBlocks' own, and such a name can be that of a built-in's member.
   - How a reference says the active tab.
   - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
   - `$USER`: what is in it comes from the project.
@@ -1112,8 +1117,10 @@ for every Data Row in the "Users" Data Table:
   - `Tab` has both meanings. After `in`, `switch to` and `close` it is the browser's, after `click` the page's.
   - In the workbench a thing takes the color of what its phrase does with it, so a color of its own is a new rule there.
   - `{{$BROWSER.tab.title}}` gives the tab in front.
+  - A `_` after the `$` reads in a reference, `{{$WAIT_TIME}}`, and finds nothing, as no built-in has that name.
+  - What a browser can be given is named in quotes and in words, some by two names: `the Browser's "Locale" setting` and `"Language"` are the same.
 - **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
-- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; the short names, with an error where several built-ins have the name; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **Part 45, a block lists the profiles in effect: decided, but for the wording** (Dan, by voice, 2026-12-28)
@@ -1129,8 +1136,8 @@ using the ("Shop", and "Slow") Profiles:
 | | Shop | Slow | In the block |
 |---|---|---|---|
 | `url` | shop.com | not defined | shop.com |
-| `stepPause` | not defined | 1 second | 1 second |
-| `waitTime` | 5 seconds | 10 seconds | 10 seconds |
+| `STEP_PAUSE` | not defined | 1 second | 1 second |
+| `WAIT_TIME` | 5 seconds | 10 seconds | 10 seconds |
 
   - The order decides: where two define the same thing, the later one in the list overrides.
   - A profile brings what it defines and what it inherits by its own definition, and nothing from around the block.
@@ -1181,10 +1188,10 @@ using the ("Shop", and "Slow") Profiles:
 |---|---|---|
 | `Row` | element type | as a word: `click the 2nd Row` |
 | `price` | value type | as a word: `ensure the price is "$5"` |
-| `waitTime`, in the settings | nothing, it is a member of the settings | need not be written, it applies to the steps |
+| `WAIT_TIME`, in `$SETTING` | nothing, it is a member of a built-in | need not be written, it applies to the steps |
 | `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
 
-- **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in the settings.
+- **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in `$SETTING`.
 - **`Profile` is an ordinary element type for data,** as `User` is (part 45). It is there to name and find Shop. What counts in the block comes from what Shop holds, not from the word.
 - **Any data can inherit from other data,** and override, take away and add, field by field as in part 45. Where it inherits from is said in its definition, never in a step.
 - **One editor for it all** (Dan): the workbench edits any data in the editor it has for a profile, with what is inherited in gray, to override or to take away.
@@ -1202,19 +1209,20 @@ using the ("Shop", and "Slow") Profiles:
 
   - Only the first step down from a root has the `$`. What is a kind of `Row` names `Row`, and has the rest through it.
   - The `$` stands in the stored definition only. It never shows in a step, and the workbench shows no symbol: the parent is picked, and one of PlayBlocks' own has a color of its own, as the built-ins have (part 44).
-- **A setting is a member of one built-in, the settings, and no kind of its own** (Dan, by voice, 2026-12-28, later the same day): "it makes more sense to think of wait time as a member of settings, not a variant of it".
-  - So settings have no root. At the top, under the shared root of part 41, stand `Thing` and `data` only.
-  - It is read, referenced and set as any member of a built-in (part 44), also during a run. The spelling is still open:
+- **The built-ins are a third group,** beside the element types and the value types (Dan, by voice, 2026-12-29). A project defines the first two, PlayBlocks the third: `$BROWSER`, `$TAB`, `$SETTING`.
+- **A setting is a member of one built-in, `$SETTING`, and no kind of its own** (Dan, by voice, 2026-12-28, later the same day): "it makes more sense to think of wait time as a member of settings, not a variant of it".
+  - So settings have no root of their own to start from.
+  - It is written as any member of a built-in (part 44), in capitals, with a `_` between words (Dan, 2026-12-29), and read, referenced and set as one, also during a run:
 
 | | |
 |---|---|
-| Read in a step | `log the $SETTINGS' waitTime` |
-| Read in a reference | `log "{{$SETTINGS.waitTime}}"` |
-| Set in a step | `set the $SETTINGS' waitTime to "20 seconds"` |
+| Read in a step | `log the $SETTING's WAIT_TIME`, or `log $WAIT_TIME` |
+| Read in a reference | `log "{{$SETTING.WAIT_TIME}}"`, or `log "{{$WAIT_TIME}}"` |
+| Set in a step | `set the $SETTING's WAIT_TIME to "20 seconds"`, or `set $WAIT_TIME to "20 seconds"` |
 
   - This replaces `the "waitTime" setting`. Held call 65 stays otherwise: what a step sets holds from there to the end of the test, and the line has no colon.
-  - In a profile, or in any data, the settings are an entry with that built-in name. Only what stands in it applies to the steps, which is how it is told from a plain value of the same name.
-  - Where two profiles give settings, they are put together field by field, as two definitions of Alice are (part 45): with `waitTime` from Shop and `stepPause` from Slow, both hold.
+  - In a profile, or in any data, the settings are an entry with that built-in name, and each is written there as in a step, `WAIT_TIME`. Only what stands in it applies to the steps, which is how it is told from a plain value of the same name.
+  - Where two profiles give settings, they are put together field by field, as two definitions of Alice are (part 45): with `WAIT_TIME` from Shop and `STEP_PAUSE` from Slow, both hold.
 - **Member or kind, in a definition** (Dan): a member stands inside its type. A kind is an entry of its own that names its parent.
   - `Row` is an entry with the members `label` and `status`. `Contact Row` is another entry, a kind of `Row`, with `phone` as a member of its own, and it has those of `Row` too.
   - In a step: `log the 2nd Row's label` for the member, `click the 2nd Contact Row` for the kind.
@@ -1223,8 +1231,7 @@ using the ("Shop", and "Slow") Profiles:
   - So it goes with principle 22 and with what Dan said on 2026-12-26, that everything can be overridden but for some core grammar logic: the shape of the hierarchy is such core logic, and what it holds is not.
 - **It replaces** the line of 2026-12-07, kept on 2026-12-12, that settings stay outside profiles.
 - **Still open with Dan:**
-  - Whether the settings are written `$SETTING` or `$SETTINGS`. With a plural, `the Rows' label` asks each Row for its own, and there is only one set of settings in effect.
-  - Whether a setting keeps its name as it is, `waitTime`, or goes by the capitals of the built-ins (part 44), `WAITTIME`.
+  - How a setting inside another one is written in a step. In a reference it is a path, `{{$SETTING.TIMELINE.DIAGNOSIS}}`.
   - The names of the roots. `Element` is a word of the steps too, `click the focused Element`.
   - The root for what is not on a screen, such as `User`, `Profile` or `Order`. As built that is `Thing`, one level above `Element`.
   - The words for the three things that are all called inheritance: a type that is a kind of another, data that takes over the contents of other data, and what counts for the steps nested in a block.
@@ -1235,11 +1242,13 @@ using the ("Shop", and "Slow") Profiles:
   - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to more than 30 others.
   - What is a setting is told by where it is written, `profile({ waitTime: 5000 })`.
   - `the "waitTime" setting` is read, set and cleared in steps, and no reference reads a setting. `set` refuses a member: "a count is read, never changed".
-  - Some settings are named by a path, `the "timeline.diagnosis" setting`. A step has no form for a path after a possessive.
+  - About half of the 106 settings are named by a path, `the "timeline.diagnosis" setting`. A step has no form for that after a possessive: `log the 1st Row's Cell's label` is refused. The last names are unique but for one, `onFail`, which stands in four places.
+  - Three settings have the name of a built-in: `user`, `profile` and `machines`.
+  - Some settings hold for the whole run, such as `launchName`, and a step that sets one is refused: "a line does not set this setting".
   - Only a definition can start from another one (`above: true`), plain data cannot.
   - An element type names its parent in `base`, and is a kind of `Element` where it names none. A value type names it in `of`. Neither has a mark.
   - A project can give the roots themselves another parent: `define('element type', 'Element', { above: true, base: 'row' })` is taken, though a `Row` is a kind of `Element`.
-- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); the settings as one built-in with members, in steps, in references and in definitions, in place of `the "waitTime" setting`, which some 155 lines have, most of them tests; a member that says whether it can be set; a path of settings in a step; the same for `the Browser's "Locale" setting`, in some 13 lines, if it is to follow the pattern; how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; the root named in a definition, and another parent for a root refused; `in` with data. The editor in the workbench. Generated docs, guide and tests.
+- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); the settings as one built-in with members, in steps, in references and in definitions, in place of `the "waitTime" setting`, which some 155 lines have, most of them tests; a member that says whether it can be set; a path of settings in a step; the same for `the Browser's "Locale" setting`, in some 13 lines, as members of `$BROWSER`; the new spelling of every setting, in profiles too; how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; the root named in a definition, and another parent for a root refused; `in` with data. The editor in the workbench. Generated docs, guide and tests.
 - **Principle wording:** none changed here. The lines on profiles and on users are to be read again when it is built.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -1610,17 +1619,18 @@ using the ("Shop", and "Slow") Profiles:
   - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
-- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `waitTime` 5 seconds), Slow (`waitTime` 10 seconds, `stepPause` 1 second) and Phone (`device` "iPhone 13"). The wording is still open:
-  - With the list Shop, Slow: the `url` is shop.com, the `stepPause` 1 second and the `waitTime` 10 seconds.
-  - With the list Slow, Shop: the same, but for the `waitTime`, which is 5 seconds.
+- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `WAIT_TIME` 5 seconds), Slow (`WAIT_TIME` 10 seconds, `STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"). The wording is still open:
+  - With the list Shop, Slow: the `url` is shop.com, the `STEP_PAUSE` 1 second and the `WAIT_TIME` 10 seconds.
+  - With the list Slow, Shop: the same, but for the `WAIT_TIME`, which is 5 seconds.
   - A block with Shop, Slow inside a block with Shop, Phone has nothing of Phone's. After it, the `device` is "iPhone 13" again.
   - A block with Shop, Slow inside a block with another profile uses Shop and Slow, and gives no error.
   - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
 - **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened for the steps under it. The word that opens it is still open:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
-  - A click on a Button that is not there fails after the time that the settings give as `waitTime`, not after two days.
-  - `set the $SETTINGS' waitTime to "20 seconds"`, and `ensure the $SETTINGS' waitTime is "20 seconds"` passes, for the rest of the test. `log "{{$SETTINGS.waitTime}}"` logs the same time.
-  - With the list Shop, Slow, where Shop's settings give only `waitTime` and Slow's only `stepPause`, both hold.
+  - A click on a Button that is not there fails after the time of `$WAIT_TIME`, not after two days.
+  - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
+  - `set $TITLE to "Hello"` fails, as it can only be read. `log $NAME` fails, as several built-ins have a name.
+  - With the list Shop, Slow, where Shop's settings give only `WAIT_TIME` and Slow's only `STEP_PAUSE`, both hold.
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
   - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
   - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
