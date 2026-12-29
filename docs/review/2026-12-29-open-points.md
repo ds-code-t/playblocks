@@ -16,15 +16,13 @@ Ruled already: `count` works on everything (parts 41, 48), for value types too (
 | 1.7 | A count inside a filter | `click every Row with a Cells' count greater than {{n}}` | not needed: `with at least {{(n + 1)}} Cells` says it | |
 | 1.8 | A count of what is in a text, with none there | `(the emails in "{{note}}")'s count` | 0, by 1.2 | |
 
-# 2. How a profile inherits: `$INHERITS`
+# 2. What else can inherit
+
+`INHERITS: Shop` in a profile is ruled (part 49).
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 2.1 | How does Bank say that it inherits from Shop? (asked, not answered) | `define Bank:` with `INHERITS: Shop` under it | yes; Bank is no variant of Shop, so Shop is still found | 18 |
-| 2.2 | From several | `$INHERITS: (Shop, and Slow)` | the last one overrides, as after `using`; what Bank gives itself comes last | |
-| 2.3 | For any data, or for profiles only? | `define VIP Alice:` with `$INHERITS: Alice` | any data, one rule | |
-
-A loop, Shop from Bank and Bank from Shop, would be an error on saving.
+| 2.3 | For any definition, or for profiles only? | `define VIP Alice:` with `INHERITS: Alice` | any definition, one rule | |
 
 # 2a. What part 49 leaves open
 
