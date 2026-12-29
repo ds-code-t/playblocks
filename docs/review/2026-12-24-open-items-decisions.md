@@ -1947,8 +1947,10 @@ using Shop:
 
 - It replaces "everything is data" (part 46) and what part 47 said the same night of a profile as plain data. Regular data is JSON and the like. It is in the data context and is read with a reference.
 - **A profile** is one bundle of definitions, such as Shop: a definition file, kept apart from the files of regular data and drawn as blocks. The word is only for talking about it. No step has it, and there is no type of that name.
-  - **A profile that inherits from another says so in its file,** `INHERITS: Shop` at the top of Bank (Dan, by voice, 2026-12-29). Bank then has all that Shop has and adds its own, and Shop never changes. Dan leaves the spelling in the file to the chat, since the workbench shows it cleaner: there Shop is picked from a list.
-    - Read from it by the chat, for Dan to correct: from several it is a list, `INHERITS: (Shop, and Slow)`, where the last one overrides, as after `using`, and what Bank gives itself comes last. A loop, Shop from Bank and Bank from Shop, is an error on saving.
+  - **A profile can inherit from others, and that works as `using` does** (Dan, by voice, 2026-12-29): a list of them, where the last one overrides, and what the profile gives itself comes on top. The one is applied to steps, the other belongs to the definition. With Shop and Slow picked in Bank, Bank has all that both have and adds its own, and neither of them changes.
+    - In the workbench they are picked in the block, and at once everything inherited from them stands there in gray.
+    - How it is spelled in the file does not matter to Dan, since nobody types it. The chat's suggestion is `INHERITS: (Shop, and Slow)`.
+    - Read from it by the chat, for Dan to correct: a loop, Shop from Bank and Bank from Shop, is an error on saving.
   - A value in it can run code of its own each time it is read (Dan), which regular data cannot.
   - How it is saved on disk is open (held call 86, not decided).
 - **What a profile can define:**
@@ -2463,7 +2465,8 @@ define User:
   - With `$WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's $WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
 - **Three contexts, and names without `$`** (part 49), with Shop, which defines `Order Row`, `URL` "https://shop.com" and `WAIT_TIME` "20 seconds", in a browser with two tabs:
   - Under `using Shop:`, `for {{users.alice}}:` and `in the "Orders" Table:`, `click the 1st Order Row` clicks in the Table, and `log "{{role}}"` logs Alice's.
-  - With `INHERITS: Shop` in Bank, which adds Carol (`role` "guest") under `User`: under `using Bank:`, `click the 1st Order Row` clicks and `log Carol's role` logs "guest". Under `using Shop:`, `log Carol's role` is an error.
+  - With Bank inheriting from Shop and Slow, in that order, where both give a `WAIT_TIME`, `log WAIT_TIME` under `using Bank:` logs Slow's, and Bank's own once it gives one.
+  - With Bank inheriting from Shop, and adding Carol (`role` "guest") under `User`: under `using Bank:`, `click the 1st Order Row` clicks and `log Carol's role` logs "guest". Under `using Shop:`, `log Carol's role` is an error.
   - `using {{users.alice}}:` is an error that offers `for`. With the name Shop saved as `which`, `using {{which}}:` does what `using Shop:` does.
   - Where Shop holds a Checkout that defines `Pay Row`, beside its own `Order Row`: under `using Shop.Checkout:`, `click the 1st Pay Row` clicks, and `click the 1st Order Row` is an error, as no such type is in effect.
   - `navigate to URL` goes to "https://shop.com", and `ensure TAB_URL contains "shop.com"` passes after it. `log "{{$_URL}}"` logs "https://shop.com", also with "x" saved as `url`, and `log "{{url}}"` logs "x".

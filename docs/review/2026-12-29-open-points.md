@@ -18,7 +18,7 @@ Ruled already: `count` works on everything (parts 41, 48), for value types too (
 
 # 2. What else can inherit
 
-`INHERITS: Shop` in a profile is ruled (part 49).
+That a profile inherits from a list of others, as `using` applies one, is ruled (part 49). The spelling, `INHERITS: (Shop, and Slow)`, is the chat's.
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
