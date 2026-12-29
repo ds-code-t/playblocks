@@ -1303,9 +1303,26 @@ using (Shop, and Slow):
 
   - So the step shows whether anything changes in how the steps run, and data that is only opened never changes it.
   - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
-- **What `using` names can be a reference,** as in any other phrase (Dan, by voice, 2026-12-29), and which one it is may be known only in the run. How it is written is open again, now that the word `Profile` is gone: it was `using the "{{which}}" Profile:`.
+- **What stands after `in`, `for` and `using` can be a reference, in each of its three forms,** as anywhere else (Dan, by voice, 2026-12-29). Which data it is may be known only in the run. With Shop in `data/profiles/shop.ts`:
+
+| The form | Written |
+|---|---|
+| the path through folders and files, with no file endings | `using {{profiles.shop}}:` |
+| the key that the file declares with `$key` | `using {{key: shop}}:` |
+| the real file path | `using {{file: profiles/shop.ts}}:` |
+
+  - The three forms are Dan's lock of 2026-12-02 (commit `a9a503b80`): folders and files are one nested object, so `{{users.alice}}` is a file, `{{users}}` its folder and `{{users.alice.role}}` a field, and `#` reaches into a file named by its path, `{{file: users/alice.yaml#role}}`. The same lock has the drop-down for the form and a tree to click into, which is how Dan wants to pick Alice and Shop in the workbench.
+  - It replaces `using the "{{which}}" Profile:`. Read from it by the chat, for Dan to correct: with the name Shop saved as `which`, `using {{which}}:` is `using Shop:`, since a bare reference is a piece of the grammar (part 36).
 - **`using` with data that holds no definitions is fine,** `using the 2nd Row:`, and nothing warns of it, in the workbench either (Dan, by voice, 2026-12-29). In English it can simply mean "use this data", and the same file may hold definitions one day and not the next. Whoever wants no definitions put into effect writes `for` or `in`.
   - The profiles from around the block are not in effect under it, by part 45: only what the list names is. The block in the workbench keeps that from happening by accident (part 37).
+  - **The same for data such as Alice** (Dan, by voice, 2026-12-29). Under `using Shop:`, with an `Order Row` that Shop defines:
+
+| Inside it | Data to read | Shop's definitions |
+|---|---|---|
+| `using Alice:` | Alice's | off, so `click the 1st Order Row` fails |
+| `using (Shop, and Alice):` | both | on |
+| `for Alice:` or `in Alice:` | both | on |
+
 - **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (Shop, and Slow):`.
 - **After the action it holds for that action only:** `run "Checkout" using Admin`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
   - **Only what is listed there is in effect in the flow, as in a block** (Dan, by voice, 2026-12-29). Under `using Shop:`, that line has Admin in effect in Checkout and not Shop. Whoever wants both lists both: `run "Checkout" using (Shop, and Admin)`.
@@ -1323,6 +1340,8 @@ using (Shop, and Slow):
   - Whose Alice a step under `in Bank:` reads, where another profile that defines an Alice is in effect.
   - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
 - **As built, what goes against it:**
+  - `for` takes a reference in each of its three forms. `in` stops with each of them, "a value is nothing on the page", and `using` does not read.
+  - The data tree is the folder `data`, with `apps`, `pages`, `calls` and `flows` wherever they are. A folder `profiles` outside `data` is not in it, and `{{profiles}}` gives nothing.
   - `using` opens no line. It reads after `run` only, where "admin" is a set of values of that flow and not a profile of the project.
   - No line opens a profile. `in the "Shop" Profile, …` looks for one on the page.
   - `for {{order}}, …` opens data, and `in {{order}}, …` is refused.
@@ -1843,11 +1862,9 @@ using (Shop, and Bank):
 **Still open with Dan**
 
 - **What a value type finds of its variants.** Proposed: always all, as an element type does. `epoch-seconds` and `epoch-milliseconds` would then stand beside `date` and not under it, or every long number would be a date.
-- **What else `using Alice:` does.** By part 47 only what `using` names is in effect under it, so the settings and types of Shop would not be, while under `for Alice:` they are.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **How a profile says that it inherits from another one,** as Bank from Shop. As a variant of Shop it would make Shop a parent, which is not found. Asked now: `$INHERITS: Shop` in `Bank`.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
-- **How a reference names a profile** after `using`, now that the word `Profile` is gone (part 47).
 - **Which one is first** where data types come from two profiles of a list.
 - **The name of the root.**
 - **What becomes of the word `Thing` in a step.** As built `for every Thing in {{orders}}:` takes each item of a list, whatever it is, and no other word does that. Proposed: `Thing` is the name of the root itself, so that the line stays as it is.
@@ -2285,7 +2302,9 @@ using (Shop, and Bank):
   - `for the Row, click the "Go" Button` clicks the 1st only.
   - Where Shop defines `Order Row`, Admin has the `login` "admin", and the flow "Checkout" types `{{login}}` and clicks the 1st Order Row: under `using Shop:`, `run "Checkout" using Admin` types "admin" and fails at the click. With both in the list it types and clicks.
   - In the workbench, a `using` added to that run starts with a pill for Shop.
-  - With the name Slow Shop saved as `which`, a `using` with that reference does what `using Slow Shop:` does. How it is written is open.
+  - With Slow Shop in `data/profiles/slow-shop.ts`, whose `$key` is `slowShop`: `using {{profiles.slow-shop}}:`, `using {{key: slowShop}}:` and `using {{file: profiles/slow-shop.ts}}:` do what `using Slow Shop:` does. The same three after `in` and `for` do what `in Slow Shop:` does.
+  - With the name Slow Shop saved as `which`, `using {{which}}:` does what `using Slow Shop:` does.
+  - Inside `using Shop:`, where Shop defines `Order Row` and has the `city` "Oslo", and Alice has the `role` "admin": under `for Alice:`, under `in Alice:` and under `using (Shop, and Alice):`, `click the 1st Order Row` clicks, and `{{city}}` and `{{role}}` give "Oslo" and "admin". Under `using Alice:` the click fails.
   - `using the 2nd Row:` gives no error and no warning, in the workbench, in the log and in the run.
   - Data that holds a setting for the whole run is refused after `using`, around a test, in a test and in a flow.
   - The same `city`, kept in a JSON, a YAML, an XML and a TypeScript file, is read by the same `{{city}}` under `for` with each of them.

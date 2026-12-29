@@ -31,7 +31,6 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 3.1 | What `using Alice:` does to the profiles in effect | under `using Shop:`, `using Alice:` / `click the 1st Order Row` | only what is listed is in effect, as after `run` (part 47), so Shop is off; both are `using (Shop, and Alice):`, which the workbench fills in | 2 |
 | 3.2 | A `$` name whose definition says it is not inherited, or may be missing | `$QUERY` on `Card` | said once, in its definition | 3 |
 | 3.3 | Settings inside a setting: replaced whole, or one by one? | `$TIMELINE:` with only `$DIAGNOSIS` under it | one by one for `$` names | 4 |
 | 3.4 | What tells defined data from found data | an empty `define Order:` | `$QUERY` | 10 |
@@ -39,12 +38,11 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 | 3.6 | A field that a server sends without the `$` | `$companyId:` with `$QUERY: "companyId"` under it | as in the example | |
 | 3.7 | Which is first across two listed profiles | Shop has Alice, Bank has Bob: `the User` | the order of the list, then the order inside each | |
 | 3.8 | The name of the root, and the word `Thing` | `for every Thing in {{orders}}:` | `Thing` is the name of the root, and the line stays | 29 |
-| 3.9 | How a reference names a profile, now that it is `using Shop:` | the name is saved as `which` | ask; `using '{{which}}':` is a candidate, one sealed value by held call 27 | |
 | 3.10 | How a definition is saved | held call 86, TypeScript, one file for each | only when Dan brings it up | 34 |
 | 3.11 | Whose Alice under `in`? | `in Bank:` / `log Alice's role` | the one in effect; only `using` changes it | |
 | 3.12 | A list after `in` or `for` | `in (the "Contact" Section, and the "Address" Section):` | one after the other | |
 | 3.13 | A type that is not defined | `ensure no Widget exists` passes on main | always an error | |
-| 3.14 | Steps under a profile known only in the run | `using` with a reference (3.9) | a step is fine if one of the profiles can read it; the workbench says which cannot | |
+| 3.14 | Steps under a profile known only in the run | `using {{which}}:` | a step is fine if one of the profiles can read it; the workbench says which cannot | |
 | 3.15 | Settings that a test or a step gives by itself, and pins, under a list | `set $WAIT_TIME to "20 seconds"`, then `using Shop:` | they stay, unless a listed profile gives the same; a pin always stays | 23 |
 | 3.16 | A definition that starts afresh | Bank's Alice without anything of Shop's | leave it out: fields are given as `null` | |
 | 3.17 | Verbs and states in the tree | `click`, `checked` | with the talk on overriding | |
@@ -105,7 +103,7 @@ Dan wants them looked at as a whole, so that no rule goes against another.
 | 7.2 | Does `does not exist` take `null`? | `ensure '{{x}}' does not exist` | yes |
 | 7.3 | Settings given to a step | `open a new Browser having ("Device" set to "iPhone 13", and "Locale" set to "fr-FR")` | a list like every other |
 | 7.4 | A reference that brings in the refused form (Check 26) | `{{check}}` holds `contains "A"` where `containing` fits | ask |
-| 7.5 | The principle wordings (Check 20 to 28), and `AGENTS.md` 20, now that a changed definition is no copy (part 48) | "A variant … may only be stricter" | all in one go, each shown before and after |
+| 7.5 | The principle wordings (Check 20 to 28), `AGENTS.md` 20, now that a changed definition is no copy (part 48), and `AGENTS.md` 13, "never by file path", beside the three forms of a reference (part 47) | "A variant … may only be stricter" | all in one go, each shown before and after |
 | 7.6 | "Reads, but is not suggested" (Check 17) | `the 3rd 2 Checkboxes` | a mark in the grammar |
 
 # 8. The review of unnecessary forms (part 16)
