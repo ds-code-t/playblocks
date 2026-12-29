@@ -793,8 +793,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2`
   - `in "{{note}}", ensure the emails' count is 2`
 - **Only text is searched for a value type. Data made of properties, as a profile or a user, is no text** (Dan, by voice, 2026-12-29). A property is read by its name, `{{url}}`, and never matched. So with Shop, whose `url` is "https://shop.com", in effect:
-  - `using the "Shop" Profile: log "{{url}}"` logs "https://shop.com".
-  - `using the "Shop" Profile: ensure the url is "https://a.com"` looks on the page.
+  - `using Shop: log "{{url}}"` logs "https://shop.com".
+  - `using Shop: ensure the url is "https://a.com"` looks on the page.
   - Whether data that is found, as a row of orders from a response, has a text to search belongs to 0.3, and is to be asked there.
 - **The default context is a context like any other,** only one that nobody has to write.
   - The profile defines it, and nothing fixes it as "the page". For a browser it is the whole page. For the desktop or anything else it is what that profile says.
@@ -1148,7 +1148,7 @@ for every Data Row in the "Users" Data Table:
 - **The list means what it says.** Only the profiles in it are in effect in the block, whatever is in effect around it.
 
 ```
-using (the "Shop" Profile, and the "Slow" Profile):
+using (Shop, and Slow):
     click the "Go" Button
 ```
 
@@ -1231,7 +1231,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 | `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
 
 - **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in `$SETTING`.
-- **`Profile` is an ordinary data type,** as `User` is (parts 45 and 48). It is there to name and find Shop. What counts in the block comes from what Shop holds and from the word that opens it (part 47): with `using` all of the table, with `in` or `for` only the plain values.
+- **There is no type `Profile`** (Dan, by voice, 2026-12-29, part 47). Shop is data with a name of its own, as Alice is. What counts in the block comes from what Shop holds and from the word that opens it (part 47): with `using` all of the table, with `in` or `for` only the plain values.
 - **Any data can inherit from other data,** and override, take away and add, field by field as in part 45. Where it inherits from is said in its definition, never in a step.
 - **One editor for it all** (Dan): the workbench edits any data in the editor it has for a profile, with what is inherited in gray, to override or to take away.
 - **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
@@ -1293,29 +1293,34 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
 - **`in` and `for` open something for the steps under it,** and mean the same by default, on the page and for data. A type can give either another meaning. It goes with what Dan locked on 2026-12-13, that `for` is a similar word to `in` and that only a how-many word makes a loop.
 - **`using` does that too, and puts the definitions in it into effect:** the element types, the value types, and the settings and other built-ins.
-- **With the Profile "Slow Shop",** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `$WAIT_TIME` of 20 seconds:
+- **With the profile Slow Shop,** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `$WAIT_TIME` of 20 seconds:
 
 | Under | `enter "{{city}}" into the "Search" Textbox` | `click the 2nd Row` |
 |---|---|---|
-| `in the "Slow Shop" Profile:` | types Oslo | the `Row` and the `$WAIT_TIME` from before |
-| `for the "Slow Shop" Profile:` | the same | the same |
-| `using the "Slow Shop" Profile:` | types Oslo | Slow Shop's `Row`, and up to 20 seconds |
+| `in Slow Shop:` | types Oslo | the `Row` and the `$WAIT_TIME` from before |
+| `for Slow Shop:` | the same | the same |
+| `using Slow Shop:` | types Oslo | Slow Shop's `Row`, and up to 20 seconds |
 
   - So the step shows whether anything changes in how the steps run, and data that is only opened never changes it.
   - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
-- **What `using` names can be a reference,** as in any other phrase (Dan, by voice, 2026-12-29, later the same day): `using the "{{which}}" Profile:`. Which profile it is may be known only in the run.
-- **`using` with something that holds no definitions is no error,** `using the 2nd Row:` (Dan). Where that is written out, the workbench warns that there is nothing to put into effect, and offers `in` instead. The warning is in the workbench only, not in the log or in a run, and a reference gets none.
+- **What `using` names can be a reference,** as in any other phrase (Dan, by voice, 2026-12-29), and which one it is may be known only in the run. How it is written is open again, now that the word `Profile` is gone: it was `using the "{{which}}" Profile:`.
+- **`using` with data that holds no definitions is fine,** `using the 2nd Row:`, and nothing warns of it, in the workbench either (Dan, by voice, 2026-12-29). In English it can simply mean "use this data", and the same file may hold definitions one day and not the next. Whoever wants no definitions put into effect writes `for` or `in`.
   - The profiles from around the block are not in effect under it, by part 45: only what the list names is. The block in the workbench keeps that from happening by accident (part 37).
-- **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (the "Shop" Profile, and the "Slow" Profile):`.
-- **After the action it holds for that action only:** `run "Checkout" using the "admin" Profile`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
-  - **Only what is listed there is in effect in the flow, as in a block** (Dan, by voice, 2026-12-29). Under `using the "Shop" Profile:`, that line has "admin" in effect in Checkout and not Shop. Whoever wants both lists both: `run "Checkout" using (the "Shop" Profile, and the "admin" Profile)`.
+- **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (Shop, and Slow):`.
+- **After the action it holds for that action only:** `run "Checkout" using Admin`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
+  - **Only what is listed there is in effect in the flow, as in a block** (Dan, by voice, 2026-12-29). Under `using Shop:`, that line has Admin in effect in Checkout and not Shop. Whoever wants both lists both: `run "Checkout" using (Shop, and Admin)`.
   - In the workbench, a `using` added to a run starts filled with what is in effect at that place, as a block does (part 45).
 - **`with` stays a filter,** and opens nothing.
-- **A profile has no other special meaning** (Dan). A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
-- **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
+- **A profile is written as any other data, by its name alone** (Dan, by voice, 2026-12-29): `using Shop:`, with no quotes and no word `Profile`, as `for Alice:`. There is nothing special about it. It is data that may hold definitions, and what puts them into effect is the word `using`.
+  - A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
+  - "Profile" stays a word of these notes, for data that holds definitions or settings.
+- **All data is referenced in the same way, whatever file it comes from** (Dan, by voice, 2026-12-29): JSON, YAML, XML, or TypeScript that the workbench shows as blocks. Only the last can hold definitions with variants. That is inheritance, and not the plain nesting of the others.
+- **The one exception: a setting for the whole run** (Dan, by voice, 2026-12-29). Data that holds one cannot stand after `using` around or inside a test or a flow. It is set at the top, for the run.
+  - As built: such a setting is refused in every named profile, and is taken only on the root profile and the launch block (`refuseRunWide` in `src/settings/settings.ts`).
+- **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for data that holds definitions.
 - **Still open with Dan:**
   - How the steps under a reference are checked before the run, where a type or a word is there in only some of the profiles it could be.
-  - Whose Alice a step under `in the "Bank" Profile:` reads, where another profile that defines an Alice is in effect.
+  - Whose Alice a step under `in Bank:` reads, where another profile that defines an Alice is in effect.
   - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
 - **As built, what goes against it:**
   - `using` opens no line. It reads after `run` only, where "admin" is a set of values of that flow and not a profile of the project.
@@ -1637,7 +1642,7 @@ click every Cell that is a date
 
 **3. Data types**
 
-- **What:** a thing in the project's data, such as a user, an order or a profile. `User` and `Profile` are types like any other.
+- **What:** a thing in the project's data, such as a user, an order or a profile. `User` is a type like any other, and there is none called `Profile` (part 47).
 - **Who:** the project, in a profile.
 - **Written** without quotes, since Alice is a type herself.
 - **Its members** are written in the definition, as values or as objects.
@@ -1782,7 +1787,7 @@ set $WAIT_TIME to "20 seconds"
 
 **What a profile does with the four**
 
-- **A profile is data that holds definitions and values.** With the Profile "Slow Shop" as an example:
+- **A profile is data that holds definitions and values.** With the profile Slow Shop as an example:
 
 | In "Slow Shop" | Branch |
 |---|---|
@@ -1795,7 +1800,7 @@ set $WAIT_TIME to "20 seconds"
 - **`using` puts all of it into effect** for the steps under it:
 
 ```
-using the "Slow Shop" Profile:
+using Slow Shop:
     click the 2nd Row
 ```
 
@@ -1804,7 +1809,7 @@ using the "Slow Shop" Profile:
 - **`in` and `for` only open it to be read:**
 
 ```
-in the "Slow Shop" Profile:
+in Slow Shop:
     enter "{{city}}" into the "Search" Textbox
     click the 2nd Row
 ```
@@ -1814,7 +1819,7 @@ in the "Slow Shop" Profile:
 - **Several profiles** are in effect all at once, and where two define the same thing the last one overrides, field by field:
 
 ```
-using (the "Shop" Profile, and the "Bank" Profile):
+using (Shop, and Bank):
     log Alice's role
 ```
 
@@ -1842,7 +1847,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **How a profile says that it inherits from another one,** as Bank from Shop. As a variant of Shop it would make Shop a parent, which is not found. Asked now: `$INHERITS: Shop` in `Bank`.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
-- **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
+- **How a reference names a profile** after `using`, now that the word `Profile` is gone (part 47).
 - **Which one is first** where data types come from two profiles of a list.
 - **The name of the root.**
 - **What becomes of the word `Thing` in a step.** As built `for every Thing in {{orders}}:` takes each item of a list, whatever it is, and no other word does that. Proposed: `Thing` is the name of the root itself, so that the line stays as it is.
@@ -2181,7 +2186,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `in the "Contact" Section: for every Data Row in {{orders}}: enter "{{name}}" into the Textbox` does the same.
   - `in the 1st Data Row in {{orders}}, click the "Go" Button` clicks it.
 - **`the url`** (part 35), on a page at "https://shop.com" whose 1st Row says "https://a.com", the only url in the page's text:
-  - With the profile Shop, whose own `url` is "https://b.com": under `using the "Shop" Profile:`, `ensure the url is "https://a.com"` passes, and `log "{{url}}"` logs "https://b.com".
+  - With the profile Shop, whose own `url` is "https://b.com": under `using Shop:`, `ensure the url is "https://a.com"` passes, and `log "{{url}}"` logs "https://b.com".
   - `in the 1st Row, ensure the url is "https://a.com"` passes, and so does `ensure the url is "https://a.com"`.
   - `ensure the url is "https://shop.com"` fails, with a context and without one.
   - `ensure the Page's url is "https://shop.com"` passes, and so does the same after `in the 1st Row, …`.
@@ -2273,16 +2278,18 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
   - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
   - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
-- **The words that open a context** (part 47), with the Profile "Slow Shop" of part 47, on a page with 3 Rows with a "Go" Button in each:
-  - Under `in the "Slow Shop" Profile:` and under `for the "Slow Shop" Profile:`, `enter "{{city}}" into the "Search" Textbox` types "Oslo", and `click the 2nd Row` finds the Row as before the block and waits as long as before.
-  - Under `using the "Slow Shop" Profile:` the same line types "Oslo", and `click the 2nd Row` finds Slow Shop's Row and waits up to 20 seconds.
+- **The words that open a context** (part 47), with the profile Slow Shop of part 47, on a page with 3 Rows with a "Go" Button in each:
+  - Under `in Slow Shop:` and under `for Slow Shop:`, `enter "{{city}}" into the "Search" Textbox` types "Oslo", and `click the 2nd Row` finds the Row as before the block and waits as long as before.
+  - Under `using Slow Shop:` the same line types "Oslo", and `click the 2nd Row` finds Slow Shop's Row and waits up to 20 seconds.
   - `for the 2nd Row, click the "Go" Button` and `in the 2nd Row, click the "Go" Button` click the 2nd. With `every Row` both click all three.
   - `for the Row, click the "Go" Button` clicks the 1st only.
-  - Where Shop defines `Order Row`, "admin" has the `login` "admin", and the flow "Checkout" types `{{login}}` and clicks the 1st Order Row: under `using the "Shop" Profile:`, `run "Checkout" using the "admin" Profile` types "admin" and fails at the click. With both in the list it types and clicks.
+  - Where Shop defines `Order Row`, Admin has the `login` "admin", and the flow "Checkout" types `{{login}}` and clicks the 1st Order Row: under `using Shop:`, `run "Checkout" using Admin` types "admin" and fails at the click. With both in the list it types and clicks.
   - In the workbench, a `using` added to that run starts with a pill for Shop.
-  - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
-  - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
-  - In the workbench a `using` block put inside `using the "Shop" Profile:` holds a pill for Shop, and a fixed one for the project's default.
+  - With the name Slow Shop saved as `which`, a `using` with that reference does what `using Slow Shop:` does. How it is written is open.
+  - `using the 2nd Row:` gives no error and no warning, in the workbench, in the log and in the run.
+  - Data that holds a setting for the whole run is refused after `using`, around a test, in a test and in a flow.
+  - The same `city`, kept in a JSON, a YAML, an XML and a TypeScript file, is read by the same `{{city}}` under `for` with each of them.
+  - In the workbench a `using` block put inside `using Shop:` holds a pill for Shop, and a fixed one for the project's default.
 - **Variants on a page** (part 48):
   - With 1 plain Row and 2 Contact Rows, which the own query of `Row` does not cover, `ensure the Rows' count is 3` and `ensure the Contact Rows' count is 2` pass.
   - With `Dropdown` and `Combo Box` as in part 48, on a page with 2 of `select` and 1 `div.combo`, `ensure the Dropdowns' count is 3` and `ensure the Combo Box's count is 1` pass. One that matches both queries is counted once.

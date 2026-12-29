@@ -31,7 +31,7 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 3.1 | What `using Alice:` does to the profiles in effect | `using Alice:` / `log $companyId` | offer `for Alice:`, which switches nothing off | 2 |
+| 3.1 | What `using Alice:` does to the profiles in effect | under `using Shop:`, `using Alice:` / `click the 1st Order Row` | only what is listed is in effect, as after `run` (part 47), so Shop is off; both are `using (Shop, and Alice):`, which the workbench fills in | 2 |
 | 3.2 | A `$` name whose definition says it is not inherited, or may be missing | `$QUERY` on `Card` | said once, in its definition | 3 |
 | 3.3 | Settings inside a setting: replaced whole, or one by one? | `$TIMELINE:` with only `$DIAGNOSIS` under it | one by one for `$` names | 4 |
 | 3.4 | What tells defined data from found data | an empty `define Order:` | `$QUERY` | 10 |
@@ -39,13 +39,13 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 | 3.6 | A field that a server sends without the `$` | `$companyId:` with `$QUERY: "companyId"` under it | as in the example | |
 | 3.7 | Which is first across two listed profiles | Shop has Alice, Bank has Bob: `the User` | the order of the list, then the order inside each | |
 | 3.8 | The name of the root, and the word `Thing` | `for every Thing in {{orders}}:` | `Thing` is the name of the root, and the line stays | 29 |
-| 3.9 | How a profile is named, now that Alice has no quotes | `using Shop:` or `using the "Shop" Profile:` | Dan's direction (2026-12-29), being asked: `using Shop:`, with no word `Profile` in a step. Shop is plain data, `profiles` is only a folder, and data with settings for the whole run cannot stand after `using` in a test or a flow. Then: how a reference names it, `using the "{{which}}" Profile:` today | |
+| 3.9 | How a reference names a profile, now that it is `using Shop:` | the name is saved as `which` | ask; `using '{{which}}':` is a candidate, one sealed value by held call 27 | |
 | 3.10 | How a definition is saved | held call 86, TypeScript, one file for each | only when Dan brings it up | 34 |
-| 3.11 | Whose Alice under `in`? | `in the "Bank" Profile:` / `log Alice's role` | the one in effect; only `using` changes it | |
+| 3.11 | Whose Alice under `in`? | `in Bank:` / `log Alice's role` | the one in effect; only `using` changes it | |
 | 3.12 | A list after `in` or `for` | `in (the "Contact" Section, and the "Address" Section):` | one after the other | |
 | 3.13 | A type that is not defined | `ensure no Widget exists` passes on main | always an error | |
-| 3.14 | Steps under a profile known only in the run | `using the "{{which}}" Profile:` | a step is fine if one of the profiles can read it; the workbench says which cannot | |
-| 3.15 | Settings that a test or a step gives by itself, and pins, under a list | `set $WAIT_TIME to "20 seconds"`, then `using the "Shop" Profile:` | they stay, unless a listed profile gives the same; a pin always stays | 23 |
+| 3.14 | Steps under a profile known only in the run | `using` with a reference (3.9) | a step is fine if one of the profiles can read it; the workbench says which cannot | |
+| 3.15 | Settings that a test or a step gives by itself, and pins, under a list | `set $WAIT_TIME to "20 seconds"`, then `using Shop:` | they stay, unless a listed profile gives the same; a pin always stays | 23 |
 | 3.16 | A definition that starts afresh | Bank's Alice without anything of Shop's | leave it out: fields are given as `null` | |
 | 3.17 | Verbs and states in the tree | `click`, `checked` | with the talk on overriding | |
 
@@ -53,7 +53,7 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 
 | # | Question | Example | Recommendation |
 |---|---|---|---|
-| 4.1 | A list with no profiles | `using no Profiles:` | yes, and the project's default stays |
+| 4.1 | A list with no profiles | was `using no Profiles:`, and needs another wording now that the word is gone | the project's default stays |
 | 4.2 | Reading which profiles are in effect | `{{$PROFILES}}`, `{{$PROFILE}}` | yes: all in the list, and the 1st of it; the default is not counted |
 | 4.3 | `$USER` and `$USERS` (Dan leaned to dropping both) | `log Alice's role` | both go |
 | 4.4 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a type | keep, only as a note of who did it |
