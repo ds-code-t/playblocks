@@ -1071,11 +1071,12 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Every built-in name is in capitals, all the way down a path** (Dan, by voice, 2026-12-28), the names after a dot too, so there is nothing to remember:
   - `{{$BROWSER.TAB.TITLE}}`, `{{$BROWSER.NAME}}`, `{{$INITIATOR.OS.NAME}}`.
   - What a project or a profile defines itself is no built-in, and keeps its own spelling. So does what comes from outside, such as the name of an environment variable under `$INITIATOR` (follows from this, not asked).
-- **A member can be named directly, without its path** (Dan, by voice, 2026-12-29), in a step and in a reference, "because they're unique and the dollar sign indicates what map they're coming from": `log $WAIT_TIME` is `log the $SETTING's WAIT_TIME` (part 46).
-  - **Every built-in name is unique,** so that the short form always works (Dan, by voice, 2026-12-29, later the same day): "give specific names so they don't conflict, like browser name versus machine name". There is no `$NAME`. A path has the same names as the short form, `log $BROWSER_NAME` and `log the $BROWSER's BROWSER_NAME`.
+- **A member can be named directly, without its path** (Dan, by voice, 2026-12-29), in a step and in a reference, "because they're unique and the dollar sign indicates what map they're coming from": `log $WAIT_TIME` is `log the $SETTING's $WAIT_TIME` (part 46).
+  - **Every built-in name is unique,** so that the short form always works (Dan, by voice, 2026-12-29, later the same day): "give specific names so they don't conflict, like browser name versus machine name". There is no `$NAME`. A path has the same names as the short form, `log $BROWSER_NAME` and `log the $BROWSER's $BROWSER_NAME`.
   - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
-- **The `$` stands wherever a name of the project's could stand too** (Dan, by voice, 2026-12-29, part 48): on `$BROWSER` at the start of a path, on `$WAIT_TIME` by itself, and on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`. Inside a built-in only PlayBlocks' own names stand, so the names further along have none: `{{$BROWSER.TAB.TITLE}}`, `the $SETTING's WAIT_TIME`.
+- **The `$` says that a name cannot be removed, and whoever defined it decided so** (Dan, by voice, 2026-12-29, part 48). What is built in cannot be removed, so every built-in name has it, a member too: `the $SETTING's $WAIT_TIME`, `the $TAB's $TITLE`. It is no mark for PlayBlocks' own: a project can give it to a member of its own, `$companyId` on `User`.
+  - It replaces what Dan agreed to a little earlier the same day, that the `$` marks a PlayBlocks name wherever one of the project's could stand too.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
@@ -1095,7 +1096,7 @@ for every Data Row in the "Users" Data Table:
 
   - The one link between them: the Section is looked for on the page of the 2nd `$TAB`.
 - **With no place said,** `$URL` is the address and `$TITLE` the title of the active tab, the page that can be seen, since that is the default context for the built-ins. A project can set another default, as for the page (Dan).
-- **In the workbench** such a word has a color of its own and does not show the `$` (Dan). The color comes from the grammar, not from a list of the editor's.
+- **In the workbench** such a word has a style of its own, as its color, and does not show the `$` (Dan). That holds for every name with a `$`, the project's too, and the stored step has the `$` (Dan, 2026-12-29). The color comes from the grammar, not from a list of the editor's.
 - **It replaces** Dan's ruling of 2026-12-03 that there is no `tab` at the top level, only the one under the browser. The `$` and the capitals of that day stay.
 - **`the url` stays as it is** (part 35): `url` is a value type, found in the text of the context. `$URL` is the address.
 - **Follows from "one name", to be confirmed by Dan:**
@@ -1112,10 +1113,11 @@ for every Data Row in the "Users" Data Table:
 
   - It replaces the meaning of 2026-12-03, by which `$BROWSER.tab` is the tab in front.
 - **Still open with Dan:**
-  - Whether two spellings stop with an error: small letters, `{{$BROWSER.tab.title}}`, and a `$` in the middle of a path, `{{$BROWSER.$TAB.TITLE}}`.
+  - Whether the names further along a path in a reference have the `$` too, `{{$BROWSER.$TAB.$TITLE}}`, now that it belongs to the name. The references in these parts still have it on the first name only.
+  - Whether small letters, `{{$BROWSER.tab.title}}`, stop with an error.
   - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
   - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
-  - A project can define names with a `$` and capitals of its own, `$BUILD`, so these do not always mean PlayBlocks' own, and such a name can be that of a built-in's member.
+  - A project's own name with a `$` and capitals, `$BUILD` or `$VAT`. It looks like one of PlayBlocks', and can be the name of a built-in's member.
   - How a reference says the active tab.
   - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
   - `$USER`: what is in it comes from the project.
@@ -1145,8 +1147,8 @@ using (the "Shop" Profile, and the "Slow" Profile):
 | | Shop | Slow | In the block |
 |---|---|---|---|
 | `url` | shop.com | not defined | shop.com |
-| `STEP_PAUSE` | not defined | 1 second | 1 second |
-| `WAIT_TIME` | 5 seconds | 10 seconds | 10 seconds |
+| `$STEP_PAUSE` | not defined | 1 second | 1 second |
+| `$WAIT_TIME` | 5 seconds | 10 seconds | 10 seconds |
 
   - The order decides: where two define the same thing, the later one in the list overrides.
   - A profile brings what it defines and what it inherits by its own definition, and nothing from around the block.
@@ -1217,7 +1219,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 |---|---|---|
 | `Row` | element type | as a word: `click the 2nd Row` |
 | `price` | value type | as a word: `ensure the price is "$5"` |
-| `WAIT_TIME`, in `$SETTING` | nothing, it is a member of a built-in | need not be written, it applies to the steps |
+| `$WAIT_TIME`, in `$SETTING` | nothing, it is a member of a built-in | need not be written, it applies to the steps |
 | `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
 
 - **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in `$SETTING`.
@@ -1227,7 +1229,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
   - Read with held call 65: a type stays as it is defined, and the value of a setting can still be changed by a step.
 - **A value saved by a step wins over a plain value of the same name in the profile,** as the nearest one (Dan). Whoever does not want that gives the plain values names of their own.
-- **A definition that starts at one of PlayBlocks' own roots names that root with a `$`** (Dan, by voice, 2026-12-28, later the same day): it is the mark for PlayBlocks' own, as in part 44. The names in this table are a sketch:
+- **A definition that starts at one of PlayBlocks' own roots names that root with a `$`** (Dan, by voice, 2026-12-28, later the same day), as nobody can remove a root. The names in this table are a sketch:
 
 | Defined | Its parent |
 |---|---|
@@ -1246,13 +1248,13 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
 | | |
 |---|---|
-| Read in a step | `log the $SETTING's WAIT_TIME`, or `log $WAIT_TIME` |
+| Read in a step | `log the $SETTING's $WAIT_TIME`, or `log $WAIT_TIME` |
 | Read in a reference | `log "{{$SETTING.WAIT_TIME}}"`, or `log "{{$WAIT_TIME}}"` |
-| Set in a step | `set the $SETTING's WAIT_TIME to "20 seconds"`, or `set $WAIT_TIME to "20 seconds"` |
+| Set in a step | `set the $SETTING's $WAIT_TIME to "20 seconds"`, or `set $WAIT_TIME to "20 seconds"` |
 
   - This replaces `the "waitTime" setting`. Held call 65 stays otherwise: what a step sets holds from there to the end of the test, and the line has no colon.
-  - In a profile, or in any data, the settings are an entry with that built-in name, and each is written there as in a step, `WAIT_TIME`. Only what stands in it applies to the steps, which is how it is told from a plain value of the same name.
-  - Where two profiles give settings, they are put together field by field, as two definitions of Alice are (part 45): with `WAIT_TIME` from Shop and `STEP_PAUSE` from Slow, both hold.
+  - In a profile, or in any data, the settings are an entry with that built-in name, and each is written there as in a step, `$WAIT_TIME`. Only what stands in it applies to the steps, which is how it is told from a plain value of the same name.
+  - Where two profiles give settings, they are put together field by field, as two definitions of Alice are (part 45): with `$WAIT_TIME` from Shop and `$STEP_PAUSE` from Slow, both hold.
 - **Member or kind, in a definition** (Dan): a member stands inside its type. A kind is an entry of its own that names its parent.
   - `Row` is an entry with the members `label` and `status`. `Contact Row` is another entry, a kind of `Row`, with `phone` as a member of its own, and it has those of `Row` too.
   - In a step: `log the 2nd Row's label` for the member, `click the 2nd Contact Row` for the kind.
@@ -1283,11 +1285,11 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
 - **`in` and `for` open something for the steps under it,** and mean the same by default, on the page and for data. A type can give either another meaning. It goes with what Dan locked on 2026-12-13, that `for` is a similar word to `in` and that only a how-many word makes a loop.
 - **`using` does that too, and puts the definitions in it into effect:** the element types, the value types, and the settings and other built-ins.
-- **With the Profile "Slow Shop",** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `WAIT_TIME` of 20 seconds:
+- **With the Profile "Slow Shop",** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `$WAIT_TIME` of 20 seconds:
 
 | Under | `enter "{{city}}" into the "Search" Textbox` | `click the 2nd Row` |
 |---|---|---|
-| `in the "Slow Shop" Profile:` | types Oslo | the `Row` and the `WAIT_TIME` from before |
+| `in the "Slow Shop" Profile:` | types Oslo | the `Row` and the `$WAIT_TIME` from before |
 | `for the "Slow Shop" Profile:` | the same | the same |
 | `using the "Slow Shop" Profile:` | types Oslo | Slow Shop's `Row`, and up to 20 seconds |
 
@@ -1324,7 +1326,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
 - **That holds for what the project defines.** What is found in a value, such as the orders a server sends, is what is really there (Dan, by voice, the same day).
 - **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
-- **How a definition is written** (Dan, by voice, the same day): one form for all four branches, the settings too, with `define` for what is a type or a variant, plain names for members, and `$` names for PlayBlocks' own settings of a definition.
+- **How a definition is written** (Dan, by voice, the same day): one form for all four branches, the settings too, with `define` for what is a type or a variant, plain names for members, and a `$` on a name that cannot be removed.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
 
@@ -1412,7 +1414,7 @@ define data type:
 
 define built-in type:
     define $SETTING:
-        WAIT_TIME: "20 seconds"
+        $WAIT_TIME: "20 seconds"
 ```
 
 | Written | Is | Example |
@@ -1420,7 +1422,7 @@ define built-in type:
 | `define` under the line of a branch | a type of that branch | `Row`, `User` |
 | `define` inside a type | a variant of it | `Alice` is a kind of `User` |
 | a plain name | a member | Alice has a `role` |
-| a name with `$` | a setting of PlayBlocks' own for the definition | `$QUERY`, how to find it (a working name) |
+| a name with `$` | a member that cannot be removed | `$QUERY`, how to find it (a working name) |
 
 - **What a member holds is nested under it without `define`,** so it is never taken for a variant:
 
@@ -1438,7 +1440,31 @@ define Alice:
 | `address:` with `city: "Denver"` under it | an object, which has a city |
 | `phone:` with `$QUERY: "td.phone"` under it | an object, which says how the phone is found |
 
-- **The `$` marks a name of PlayBlocks' own wherever a name of the project's could stand too** (Dan). So the two never collide:
+- **The `$` has one meaning: whoever defined the name decided that it cannot be removed** (Dan). Below that its value can still be changed. It can stand at any level, so PlayBlocks and the project use it alike:
+
+| Name | Who decided |
+|---|---|
+| `$WAIT_TIME`, `$TAB`, `$QUERY` | PlayBlocks |
+| `$companyId`, on `User` | the project |
+
+```
+define User:
+    $companyId: "100"
+    role: "customer"
+    define Alice:
+        $companyId: "200"
+    define Bob:
+        role: "guest"
+```
+
+| | `$companyId` | `role` |
+|---|---|---|
+| Alice | "200", her own | "customer", inherited |
+| Bob | "100", inherited | "guest", his own |
+| Can be removed | no | yes |
+
+  - Every variant inherits it or gives its own. Where `User` gives no value and Bob gives none either, that is an error: Bob needs a `$companyId`.
+  - The `$` belongs to the name, so `$QUERY` and a member `query` of the project are two names:
 
 ```
 define Search Row:
@@ -1447,14 +1473,12 @@ define Search Row:
         $QUERY: "td.query"
 ```
 
-| Written | Is |
-|---|---|
-| `$QUERY` | PlayBlocks' own: how to find it |
-| `query` | the project's own member, here a cell of that Row |
-| `WAIT_TIME` inside `$SETTING` | PlayBlocks' own. Nothing of the project's can stand there, so it has no `$` |
-| `$WAIT_TIME` by itself in a step | the same setting. The project's own names can stand there, so it has the `$` |
-
   - A data type can have a field `query` too, `query: "all open orders"`, and that is only its value.
+- **In a step the `$` is stored, and the workbench does not show it** (Dan). It shows the word in a style of its own instead:
+
+| Stored | In the workbench |
+|---|---|
+| `log Alice's $companyId` | `log Alice's companyId`, with `companyId` in that style |
 - **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
 
 | Under `define data type:` in Bank | Shown | Whose |
@@ -1464,25 +1488,25 @@ define Search Row:
 | `Bob`, inside `User` | gray | Shop's |
 | `Carol`, inside `User` | normal | Bank's own |
 
-  - A gray type or member can be changed or removed in Bank, and that holds for Bank only. Shop still has it.
+  - A gray type or member can be changed or removed in Bank, and that holds for Bank only. Shop still has it. One with a `$` can only be changed.
   - To remove a type removes its variants too, since they stand inside it (Dan). With `User` removed in Bank, Alice and Bob are gone there as well, and Shop still has all three.
 - **What is inherited comes in gray at every level,** and is overridden one by one: the variants of a type, its members, and its `$` names such as `$QUERY`. Only what is changed is replaced, and the last one wins.
-- **Settings have the same form.** `$SETTING` is there already, from PlayBlocks, with all its members. Shop gives `WAIT_TIME` as in the example above, and Bank, which inherits from Shop, gives another one:
+- **Settings have the same form.** `$SETTING` is there already, from PlayBlocks, with all its members. Shop gives `$WAIT_TIME` as in the example above, and Bank, which inherits from Shop, gives another one:
 
 ```
 define built-in type:
     define $SETTING:
-        STEP_PAUSE: "1 second"
+        $STEP_PAUSE: "1 second"
 ```
 
 | In Bank | Value | Shown |
 |---|---|---|
-| `WAIT_TIME` | 20 seconds | gray, from Shop |
-| `STEP_PAUSE` | 1 second | normal, Bank's own |
+| `$WAIT_TIME` | 20 seconds | gray, from Shop |
+| `$STEP_PAUSE` | 1 second | normal, Bank's own |
 | all the others | as PlayBlocks has them | gray, from PlayBlocks |
 
-  - `WAIT_TIME` has no `define`, since it is a member, as Alice's `role` is.
-  - A setting can be changed and not removed (Dan). A profile can take back the value it gave, and the inherited one counts again: with `WAIT_TIME` "5 seconds" given in Bank and taken back, it is Shop's 20 seconds.
+  - `$WAIT_TIME` has no `define`, since it is a member, as Alice's `role` is.
+  - A setting can be changed and not removed (Dan), and so it has the `$`. A profile can take back the value it gave, and the inherited one counts again: with `$WAIT_TIME` "5 seconds" given in Bank and taken back, it is Shop's 20 seconds.
   - `define` here opens what PlayBlocks has defined. A project still adds no built-in of its own this way.
 
 **1. Element types**
@@ -1633,17 +1657,17 @@ log the Orders' count
 
 - **What:** what PlayBlocks itself provides, such as the browser, its tabs and the settings.
 - **Who:** PlayBlocks only. A project gives values to settings, but adds no built-in.
-- **Written** with a `$` and capitals, with a `_` between words. The `$` says that the name is looked up among PlayBlocks' own.
+- **Written** with a `$` and capitals, with a `_` between words. They have the `$` since nobody can remove what is built in.
 
 | Written | Is |
 |---|---|
 | `click the 2nd Tab` | a Tab that the page draws, an element type |
 | `switch to the 2nd $TAB` | a tab of the browser, a built-in |
 
-- **Its members are in capitals too,** and each can be named with its path or without:
+- **Its members are written so too,** and each can be named with its path or without:
 
 ```
-log the $SETTING's WAIT_TIME
+log the $SETTING's $WAIT_TIME
 ```
 
 ```
@@ -1670,7 +1694,7 @@ set $WAIT_TIME to "20 seconds"
 | `Row`, with a query of its own | element type |
 | `price`, with a format of its own | value type |
 | `Alice`, with the `role` "admin" | data type |
-| `WAIT_TIME` 20 seconds, in `$SETTING` | built-in |
+| `$WAIT_TIME` 20 seconds, in `$SETTING` | built-in |
 | `city` "Oslo" | none, a plain value |
 
 - **`using` puts all of it into effect** for the steps under it:
@@ -1690,7 +1714,7 @@ in the "Slow Shop" Profile:
     click the 2nd Row
 ```
 
-  - It types "Oslo". The Row and the `WAIT_TIME` are those from before.
+  - It types "Oslo". The Row and the `$WAIT_TIME` are those from before.
 
 - **Several profiles** are in effect all at once, and where two define the same thing the last one overrides, field by field:
 
@@ -1711,7 +1735,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 | | Element types | Value types | Data types | Built-ins |
 |---|---|---|---|---|
 | Example | `the 2nd Row` | `the price` | `Alice` | `$TAB` |
-| A member | `the Row's label` | `the emails' count` | `Alice's role` | `the $TAB's TITLE` |
+| A member | `the Row's label` | `the emails' count` | `Alice's role` | `the $TAB's $TITLE` |
 | The parent finds its variants | where its query covers them | open | defined: always; found: as for element types | has none |
 | The parent itself is found | yes, by its query | open | defined: not once it has variants; found: yes | has none |
 | Changed in a run | no | no | no | some members |
@@ -1719,7 +1743,11 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **Whether every `$` name follows the rule for settings,** that it can be changed and not removed. Dan thought of it and has not settled it. A new type has nothing to fall back to where its `$QUERY` is taken back.
+- **Whether the workbench changes the old steps** when a member gets its `$` later: `log Alice's companyId` finds nothing once the name is `$companyId`.
+- **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
+- **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
+- **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks' and could be the name of a later one.
+- **`$QUERY` from a parent to its variant.** "Inherits it or gives its own" would let `Contact Row` have the `tr` of `Row`, and then every Row is a Contact Row. Proposed: each element type gives its own, or says that it is found by its variants. From one profile to another it is inherited.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -1750,15 +1778,16 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
 - **A type that is taken away** leaves its variants: with `Row` switched off in a profile, a variant of it is still found.
 - **A member given as a plain text** is no value: for an element type it is the query it is read by, `status: 'css=.status'`, and for a value type the kind it is, `office: 'number'`.
-- **Built-ins:** a `$` stands in references only, never in a step. Only the first name of a path is in capitals.
+- **The `$`:** it stands in references only, never in a step, and nothing marks a member as one that cannot be removed.
+- **Built-ins:** Only the first name of a path is in capitals.
 - **Settings** are read as `the "waitTime" setting`.
 - **`using`** opens no block.
 - **The roots** can be given another parent by a project.
 
 **Follow-up work for this structure**
 
-- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
-- **Workbench:** the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
+- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; the `$` as part of a name, in definitions and in steps, with an error where a variant neither inherits nor gives it; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
+- **Workbench:** a style of its own for a name with a `$`, which is not shown; the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
 - **Tests:** all of this is to be tested in a consumer project (Dan), once it is built. The cases are in the list for the consumer project.
 - **Documents that need this structure,** none of them changed here:
   - `docs/principles.md` and `AGENTS.md`: the lines on element types and value types, with the two other branches beside them.
@@ -2134,18 +2163,18 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
-- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `WAIT_TIME` 5 seconds), Slow (`WAIT_TIME` 10 seconds, `STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"), each list after `using`:
-  - With the list Shop, Slow: the `url` is shop.com, the `STEP_PAUSE` 1 second and the `WAIT_TIME` 10 seconds.
-  - With the list Slow, Shop: the same, but for the `WAIT_TIME`, which is 5 seconds.
+- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `$WAIT_TIME` 5 seconds), Slow (`$WAIT_TIME` 10 seconds, `$STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"), each list after `using`:
+  - With the list Shop, Slow: the `url` is shop.com, the `$STEP_PAUSE` 1 second and the `$WAIT_TIME` 10 seconds.
+  - With the list Slow, Shop: the same, but for the `$WAIT_TIME`, which is 5 seconds.
   - A block with Shop, Slow inside a block with Shop, Phone has nothing of Phone's. After it, the `device` is "iPhone 13" again.
   - A block with Shop, Slow inside a block with another profile uses Shop and Slow, and gives no error.
   - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
 - **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened with `in` or `for`:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
   - A click on a Button that is not there fails after the time of `$WAIT_TIME`, not after two days.
-  - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
+  - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's $WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
   - `set $TITLE to "Hello"` fails, as it can only be read. With a browser "Alice", `in the "Alice" $BROWSER, log $BROWSER_NAME` logs "Alice".
-  - With the list Shop, Slow, where Shop's settings give only `WAIT_TIME` and Slow's only `STEP_PAUSE`, both hold.
+  - With the list Shop, Slow, where Shop's settings give only `$WAIT_TIME` and Slow's only `$STEP_PAUSE`, both hold.
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
   - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
   - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
@@ -2177,13 +2206,18 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With `User` removed in Bank, `log Alice's role` fails with Bank in effect, as there is no Alice, and logs "admin" with Shop.
   - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
-  - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
-  - With the `WAIT_TIME` of Bank taken back, `log $WAIT_TIME` logs "20 seconds" with Bank in effect. The workbench offers no way to remove `WAIT_TIME` itself.
+  - With `$STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `$WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
+  - With the `$WAIT_TIME` of Bank taken back, `log $WAIT_TIME` logs "20 seconds" with Bank in effect. The workbench offers no way to remove `$WAIT_TIME` itself.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
+- **A name that cannot be removed** (parts 44 and 48), with `User`, Alice and Bob as in part 48, `$companyId` "100" on `User` and "200" on Alice:
+  - `log Alice's $companyId` logs "200", and `log Bob's $companyId` logs "100".
+  - With no value on `User`, saving gives an error that names Bob and `$companyId`, and Alice is fine.
+  - In a profile that inherits it, the workbench lets `$companyId` be changed and offers no way to remove it. Alice's `role` can be removed there.
+  - The step is stored as `log Alice's $companyId`. The workbench shows the word without the `$`, in a style of its own.
 - **Names of PlayBlocks' own beside those of the project** (part 48):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
   - With a data type `Report` that has `query` "all open orders", `log the Report's query` logs "all open orders".
-  - With `WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
+  - With `$WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's $WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
