@@ -62,9 +62,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Of 6 Checkboxes, `the 2nd Checkbox` is 2, `the first 2 Checkboxes` is 1 and 2, `the 3rd 2 Checkboxes` is 5 and 6.
 - **An incomplete group is no match:** of 5 Checkboxes, `the 3rd 2 Checkboxes` fails as any missing thing does.
 - **`last` counts its groups backwards, from the last thing:** of 5 Checkboxes, `the last 2 Checkboxes` is 4 and 5.
-- **A list picks several groups:** `the 2nd and 4th Checkboxes`; of 8, `the 1st and 3rd 2 Checkboxes` is 1, 2, 5 and 6.
+- **A list picks several groups:** `the (2nd, and 4th) Checkboxes`; of 8, `the (1st, and 3rd) 2 Checkboxes` is 1, 2, 5 and 6.
+  - **It is written as every other list** (Dan, by voice, 2026-12-29), with parentheses and a comma after each item but the last (parts 14 and 21), so that the list rule has no exception. With three: `the (1st, 3rd, and 5th) Checkboxes`.
+  - Refused: `the 2nd and 4th Checkboxes`. As built neither form reads, so no line already written changes.
   - Where one of them is missing, the step fails and acts on none of them.
-  - What two of them share is acted on once: of 3 Checkboxes, `click the first and last 2 Checkboxes` clicks 1, 2 and 3.
+  - What two of them share is acted on once: of 3 Checkboxes, `click the (first, and last) 2 Checkboxes` clicks 1, 2 and 3.
 - **`through` is the word for a range**, both ends included, and takes the place of `to` in every range: `the 2nd through 4th Checkboxes`, `the 2nd through last Checkboxes`.
 - **`the 2nd to last Checkbox` is the one before the last**, as in everyday English: 7 of 8.
 - **Only `last` and `to last` count backwards** (Dan, by voice, 2026-12-27): `to last` takes the place of `from last`, which goes, and there is no other wording for it. It is said of the whole range it ends: of 8, `the 2nd through 4th to last Checkboxes` is 7, 6 and 5.
@@ -73,7 +75,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Why:** one rule with no exceptions, clean in the logic, comes before keeping a writer from an odd line.
 - **Settles:** L42 and L376 as built: `the first 2` wants two. The range `the 2nd to last` of L376 goes, with every range written with `to`.
 - **Read from it by the chat, for Dan to correct:** `click the 2 Checkboxes` is the first group, 1 and 2.
-- **Follow-up work:** code, the grammar's place words (`to` as a range, `through`, `from last` to `to last`), the editor's menus, generated docs, tests and examples.
+- **Follow-up work:** code, the grammar's place words (`to` as a range, `through`, `from last` to `to last`, the list of places), a message for `the 2nd and 4th` that offers the list, the editor's menus, generated docs, tests and examples.
 - **Principle wording:** none changed.
 
 **Part 4, one selection logic: decided** (Dan, 2026-12-25)
@@ -81,7 +83,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A selection is a set:** each thing is in it once, however many ways the wording reaches it.
   - Things are compared by themselves, not by their text: two Checkboxes both called "Yes" are two.
   - It holds for one selection, not for repeated steps or the rounds of a loop: `click the "Add" Button, then click the "Add" Button` clicks twice, and `for every Row:` does its steps for each Row, even where two rounds reach the same Button.
-- **A list acts in the order it is written:** `click the 4th and 2nd Checkboxes` clicks 4, then 2. A repeat is skipped.
+- **A list acts in the order it is written:** `click the (4th, and 2nd) Checkboxes` clicks 4, then 2. A repeat is skipped.
 - **The same logic everywhere the context reaches:** frames, frames of another site, closed shadow roots, and what is selected in an app, on a desktop or on any other platform, not only a page.
 - **One part of its own:** the rules for place words, numbers and ranges (part 3) are one encapsulated selection logic, the same in an action, a check, a condition and a context. The how-many words belong to it as well (part 9).
 - **Settles:** the general form of "acted on once" in part 3.
@@ -127,7 +129,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
 - **Ruling:** a plural takes all there are, and needs at least two: `click the Checkboxes` clicks them all, and fails with one or with none. `every` takes one as well, and `any` takes none too.
-- **Only where no number and no place word is written** (Dan agrees). Those already say which ones: `click the 2nd and 4th Checkboxes` clicks 2 and 4, and `click the 2nd through 4th Checkboxes` clicks 2, 3 and 4.
+- **Only where no number and no place word is written** (Dan agrees). Those already say which ones: `click the (2nd, and 4th) Checkboxes` clicks 2 and 4, and `click the 2nd through 4th Checkboxes` clicks 2, 3 and 4.
 - **The same for a value found in a text:** `save the emails in "{{note}}" as "x"` takes all there are, and fails with one email or with none.
 - **What the message says when the number is wrong** (Dan): the count the line needed, and which how-many words would let other counts pass. For `click the Checkboxes` with one Checkbox: it needs at least two; `every` passes with one or more, `any` with none too.
 - **Why none fails:** a wrong name would go unseen (`click the "Delete" Buttons` where the Button is called "Remove"). With `any` the writer says that none is fine.
@@ -1926,11 +1928,13 @@ using (the "Shop" Profile, and the "Bank" Profile):
 | `click the first 2 Checkboxes` | 1 | fails |
 | `click the 3rd 2 Checkboxes` | 6 | clicks 5, 6 |
 | `click the 3rd 2 Checkboxes` | 5 | fails |
-| `click the 2nd and 4th Checkboxes` | 8 | clicks 2, 4 |
-| `click the 2nd and 4th Checkboxes` | 3 | fails |
-| `click the 4th and 2nd Checkboxes` | 8 | clicks 4, then 2 |
-| `click the 1st and 3rd 2 Checkboxes` | 8 | clicks 1, 2, 5, 6 |
-| `click the first and last 2 Checkboxes` | 3 | clicks 1, 2, 3, each once |
+| `click the (2nd, and 4th) Checkboxes` | 8 | clicks 2, 4 |
+| `click the (2nd, and 4th) Checkboxes` | 3 | fails |
+| `click the 2nd and 4th Checkboxes` | 8 | refused, and the message offers the list |
+| `click the (1st, 3rd, and 5th) Checkboxes` | 8 | clicks 1, 3, 5 |
+| `click the (4th, and 2nd) Checkboxes` | 8 | clicks 4, then 2 |
+| `click the (1st, and 3rd) 2 Checkboxes` | 8 | clicks 1, 2, 5, 6 |
+| `click the (first, and last) 2 Checkboxes` | 3 | clicks 1, 2, 3, each once |
 | `click the 2nd through 4th Checkboxes` | 8 | clicks 2, 3, 4 |
 | `click the 2nd through last Checkboxes` | 8 | clicks 2 to 8 |
 | `click the last Checkbox` | 8 | clicks 8 |
