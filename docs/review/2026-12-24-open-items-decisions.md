@@ -1324,7 +1324,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
 - **That holds for what the project defines.** What is found in a value, such as the orders a server sends, is what is really there (Dan, by voice, the same day).
 - **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
-- **How a definition is written** (Dan, by voice, the same day): one form for element types, value types and data types, with `define` for what is a type or a variant, plain names for members, and `$` names for PlayBlocks' own settings of a definition.
+- **How a definition is written** (Dan, by voice, the same day): one form for all four branches, the settings too, with `define` for what is a type or a variant, plain names for members, and `$` names for PlayBlocks' own settings of a definition.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
 
@@ -1407,6 +1407,10 @@ define data type:
             role: "admin"
         define Bob:
             role: "guest"
+
+define built-in type:
+    define $SETTING:
+        WAIT_TIME: "20 seconds"
 ```
 
 | Written | Is | Example |
@@ -1434,6 +1438,23 @@ define Alice:
 | `Carol`, inside `User` | normal | Bank's own |
 
   - A gray one can be changed or removed in Bank, and that holds for Bank only. Shop still has it.
+- **What is inherited comes in gray at every level,** and is overridden one by one: the variants of a type, its members, and its `$` names such as `$QUERY`. Only what is changed is replaced, and the last one wins.
+- **Settings have the same form.** `$SETTING` is there already, from PlayBlocks, with all its members. Shop gives `WAIT_TIME` as in the example above, and Bank, which inherits from Shop, gives another one:
+
+```
+define built-in type:
+    define $SETTING:
+        STEP_PAUSE: "1 second"
+```
+
+| In Bank | Value | Shown |
+|---|---|---|
+| `WAIT_TIME` | 20 seconds | gray, from Shop |
+| `STEP_PAUSE` | 1 second | normal, Bank's own |
+| all the others | as PlayBlocks has them | gray, from PlayBlocks |
+
+  - `WAIT_TIME` has no `define`, since it is a member, as Alice's `role` is.
+  - `define` here opens what PlayBlocks has defined. A project still adds no built-in of its own this way.
 
 **1. Element types**
 
@@ -1582,7 +1603,7 @@ log the Orders' count
 **4. Built-ins**
 
 - **What:** what PlayBlocks itself provides, such as the browser, its tabs and the settings.
-- **Who:** PlayBlocks only. A project gives values to settings, but defines no built-in.
+- **Who:** PlayBlocks only. A project gives values to settings, but adds no built-in.
 - **Written** with a `$` and capitals, with a `_` between words. The `$` says that the name is looked up among PlayBlocks' own.
 
 | Written | Is |
@@ -1669,8 +1690,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **How settings are written in a profile.** Proposed: without `define`, since PlayBlocks has defined them and the profile only gives a value, `WAIT_TIME: "20 seconds"` under `$SETTING:`.
 - **How a member that is read off the page is written.** Proposed: `phone:` with a `$QUERY` of its own under it, so that a plain text is always the value itself.
+- **What it means to remove a setting,** such as `WAIT_TIME`, since a step always waits for some time. Proposed: a setting can be changed and not removed, and a value given in a profile can be taken back, so that the inherited one counts again.
 - **What happens to Alice where `User` is removed.** Proposed: what is nested goes with it, and the block says so first.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -2125,6 +2146,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With Bob removed in Bank, `ensure the Users' count is 2` passes with Bank in effect: Alice and Carol. With Shop in effect Bob is still there.
   - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`.
+  - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
+  - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
