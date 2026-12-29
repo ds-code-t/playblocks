@@ -1237,6 +1237,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 | `city` | none, it is plain data |
 
   - Only the first step down from a root has the `$`. What is a kind of `Row` names `Row`, and has the rest through it.
+  - How a definition is written since 2026-12-29 is in part 48: a line at the top says the branch. A `$` for the root is then not needed there.
   - The `$` stands in the stored definition only. It never shows in a step, and the workbench shows no symbol: the parent is picked, and one of PlayBlocks' own has a color of its own, as the built-ins have (part 44).
 - **The built-ins are a group of their own,** beside the element types and the value types (Dan, by voice, 2026-12-29), and PlayBlocks alone defines them: `$BROWSER`, `$TAB`, `$SETTING`. The data types are the fourth (part 48).
 - **A setting is a member of one built-in, `$SETTING`, and no kind of its own** (Dan, by voice, 2026-12-28, later the same day): "it makes more sense to think of wait time as a member of settings, not a variant of it".
@@ -1323,6 +1324,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
 - **That holds for what the project defines.** What is found in a value, such as the orders a server sends, is what is really there (Dan, by voice, the same day).
 - **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
+- **How a definition is written** (Dan, by voice, the same day): one form for element types, value types and data types, with `define` for what is a type or a variant, plain names for members, and `$` names for PlayBlocks' own settings of a definition.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
 
@@ -1382,7 +1384,56 @@ log the 2nd Row's label
 click the 2nd Contact Row
 ```
 
-- **Where the tree starts:** only the first type under a branch names the branch. `Row` starts from the element types, and `Contact Row` names only `Row`. In the stored definition the name of a branch has a `$`, which never shows in a step or in the workbench.
+- **Where the tree starts:** only the first type under a branch needs the branch. `Row` is an element type, and `Contact Row` is one through `Row`.
+
+**How a definition is written**
+
+- **One form for all of them,** as the block in the workbench reads. A line at the top says the branch, and the types of that branch stand under it, each with `define`:
+
+```
+define element type:
+    define Row:
+        $QUERY: "tr"
+        define Contact Row:
+            $QUERY: "tr.contact"
+
+define value type:
+    define price:
+
+define data type:
+    define User:
+        role: "customer"
+        define Alice:
+            role: "admin"
+        define Bob:
+            role: "guest"
+```
+
+| Written | Is | Example |
+|---|---|---|
+| `define` under the line of a branch | a type of that branch | `Row`, `User` |
+| `define` inside a type | a variant of it | `Alice` is a kind of `User` |
+| a plain name | a member | Alice has a `role` |
+| a name with `$` | a setting of PlayBlocks' own for the definition | `$QUERY`, how to find it (a working name) |
+
+- **What a member holds is nested under it without `define`,** so it is never taken for a variant:
+
+```
+define Alice:
+    address:
+        city: "Denver"
+```
+
+- **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
+
+| Under `define data type:` in Bank | Shown | Whose |
+|---|---|---|
+| `User` | gray | Shop's |
+| `Alice`, inside `User` | gray | Shop's |
+| `Bob`, inside `User` | gray | Shop's |
+| `Carol`, inside `User` | normal | Bank's own |
+
+  - A gray one can be changed or removed in Bank, and that holds for Bank only. Shop still has it.
 
 **1. Element types**
 
@@ -1618,6 +1669,10 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
+- **How settings are written in a profile.** Proposed: without `define`, since PlayBlocks has defined them and the profile only gives a value, `WAIT_TIME: "20 seconds"` under `$SETTING:`.
+- **How a member that is read off the page is written.** Proposed: `phone:` with a `$QUERY` of its own under it, so that a plain text is always the value itself.
+- **What happens to Alice where `User` is removed.** Proposed: what is nested goes with it, and the block says so first.
+- **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
 - **Which one is first** where data types come from two profiles of a list.
 - **The names** of the root and of the four branches in a definition. `data` is taken: as built it is the name of the root of the value types.
@@ -1643,6 +1698,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Element types:** a variant is found by its parent only where the parent's query covers it, as ruled.
 - **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails.
 - **Data types:** there are none. A user is a definition of another kind, read as `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. A profile is found by its folder.
+- **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
 - **Built-ins:** a `$` stands in references only, never in a step. Only the first name of a path is in capitals.
 - **Settings** are read as `the "waitTime" setting`.
 - **`using`** opens no block.
@@ -2064,6 +2120,11 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `ensure the Users' count is 2` passes, `log every User's role` logs "admin" and then "customer", and `log Bob's role` logs "customer".
   - With VIP Alice (`role` "vip") as a variant of Alice, `ensure the Users' count is 2` still passes. `log Alice's role` logs "vip", and `log VIP Alice's login` logs "alice".
   - With VIP Alice as a variant of `User` that takes over Alice's values, `ensure the Users' count is 3` passes, and `log Alice's role` logs "admin".
+- **How a definition is written** (part 48), in the workbench, with the profile Shop as in the example of part 48 and a profile Bank that inherits from it:
+  - Under the line for data types, Bank shows `User`, Alice and Bob in gray. With Carol (`role` "guest") added inside `User`, and Bank in effect, `ensure the Users' count is 3` passes.
+  - With Bob removed in Bank, `ensure the Users' count is 2` passes with Bank in effect: Alice and Carol. With Shop in effect Bob is still there.
+  - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
+  - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`.
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
