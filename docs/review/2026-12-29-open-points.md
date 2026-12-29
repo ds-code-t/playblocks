@@ -39,7 +39,7 @@ A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 | 3.6 | A field that a server sends without the `$` | `$companyId:` with `$QUERY: "companyId"` under it | as in the example | |
 | 3.7 | Which is first across two listed profiles | Shop has Alice, Bank has Bob: `the User` | the order of the list, then the order inside each | |
 | 3.8 | The name of the root, and the word `Thing` | `for every Thing in {{orders}}:` | `Thing` is the name of the root, and the line stays | 29 |
-| 3.9 | How a profile is named, now that Alice has no quotes | `using Shop:` or `using the "Shop" Profile:` | ask openly | |
+| 3.9 | How a profile is named, now that Alice has no quotes | `using Shop:` or `using the "Shop" Profile:` | Dan's direction (2026-12-29), being asked: `using Shop:`, with no word `Profile` in a step. Shop is plain data, `profiles` is only a folder, and data with settings for the whole run cannot stand after `using` in a test or a flow. Then: how a reference names it, `using the "{{which}}" Profile:` today | |
 | 3.10 | How a definition is saved | held call 86, TypeScript, one file for each | only when Dan brings it up | 34 |
 | 3.11 | Whose Alice under `in`? | `in the "Bank" Profile:` / `log Alice's role` | the one in effect; only `using` changes it | |
 | 3.12 | A list after `in` or `for` | `in (the "Contact" Section, and the "Address" Section):` | one after the other | |

@@ -1308,6 +1308,8 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - The profiles from around the block are not in effect under it, by part 45: only what the list names is. The block in the workbench keeps that from happening by accident (part 37).
 - **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (the "Shop" Profile, and the "Slow" Profile):`.
 - **After the action it holds for that action only:** `run "Checkout" using the "admin" Profile`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
+  - **Only what is listed there is in effect in the flow, as in a block** (Dan, by voice, 2026-12-29). Under `using the "Shop" Profile:`, that line has "admin" in effect in Checkout and not Shop. Whoever wants both lists both: `run "Checkout" using (the "Shop" Profile, and the "admin" Profile)`.
+  - In the workbench, a `using` added to a run starts filled with what is in effect at that place, as a block does (part 45).
 - **`with` stays a filter,** and opens nothing.
 - **A profile has no other special meaning** (Dan). A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
 - **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
@@ -2276,6 +2278,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - Under `using the "Slow Shop" Profile:` the same line types "Oslo", and `click the 2nd Row` finds Slow Shop's Row and waits up to 20 seconds.
   - `for the 2nd Row, click the "Go" Button` and `in the 2nd Row, click the "Go" Button` click the 2nd. With `every Row` both click all three.
   - `for the Row, click the "Go" Button` clicks the 1st only.
+  - Where Shop defines `Order Row`, "admin" has the `login` "admin", and the flow "Checkout" types `{{login}}` and clicks the 1st Order Row: under `using the "Shop" Profile:`, `run "Checkout" using the "admin" Profile` types "admin" and fails at the click. With both in the list it types and clicks.
+  - In the workbench, a `using` added to that run starts with a pill for Shop.
   - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
   - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
   - In the workbench a `using` block put inside `using the "Shop" Profile:` holds a pill for Shop, and a fixed one for the project's default.
