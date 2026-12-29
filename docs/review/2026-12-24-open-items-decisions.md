@@ -1396,6 +1396,8 @@ define element type:
         $QUERY: "tr"
         define Contact Row:
             $QUERY: "tr.contact"
+            phone:
+                $QUERY: "td.phone"
 
 define value type:
     define price:
@@ -1427,6 +1429,14 @@ define Alice:
     address:
         city: "Denver"
 ```
+
+- **A scalar is the value, and an object is an object** (Dan). So a plain text is never a query:
+
+| Written | Is |
+|---|---|
+| `role: "admin"` | a scalar: the role is "admin" |
+| `address:` with `city: "Denver"` under it | an object, which has a city |
+| `phone:` with `$QUERY: "td.phone"` under it | an object, which says how the phone is found |
 
 - **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
 
@@ -1690,7 +1700,6 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **How a member that is read off the page is written.** Proposed: `phone:` with a `$QUERY` of its own under it, so that a plain text is always the value itself.
 - **What it means to remove a setting,** such as `WAIT_TIME`, since a step always waits for some time. Proposed: a setting can be changed and not removed, and a value given in a profile can be taken back, so that the inherited one counts again.
 - **What happens to Alice where `User` is removed.** Proposed: what is nested goes with it, and the block says so first.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
@@ -1720,6 +1729,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails.
 - **Data types:** there are none. A user is a definition of another kind, read as `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. A profile is found by its folder.
 - **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
+- **A member given as a plain text** is no value: for an element type it is the query it is read by, `status: 'css=.status'`, and for a value type the kind it is, `office: 'number'`.
 - **Built-ins:** a `$` stands in references only, never in a step. Only the first name of a path is in capitals.
 - **Settings** are read as `the "waitTime" setting`.
 - **`using`** opens no block.
@@ -2145,7 +2155,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - Under the line for data types, Bank shows `User`, Alice and Bob in gray. With Carol (`role` "guest") added inside `User`, and Bank in effect, `ensure the Users' count is 3` passes.
   - With Bob removed in Bank, `ensure the Users' count is 2` passes with Bank in effect: Alice and Carol. With Shop in effect Bob is still there.
   - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
-  - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`.
+  - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
   - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
