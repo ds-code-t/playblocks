@@ -1080,7 +1080,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.$TITLE}}` the one of the 1st tab.
 - **The `$` says that a name cannot be removed, and whoever defined it decided so** (Dan, by voice, 2026-12-29, part 48). What is built in cannot be removed, so every built-in name has it, a member too: `the $SETTING's $WAIT_TIME`, `the $TAB's $TITLE`. It is no mark for PlayBlocks' own: a project can give it to a member of its own, `$companyId` on `User`.
   - It replaces what Dan agreed to a little earlier the same day, that the `$` marks a PlayBlocks name wherever one of the project's could stand too.
-  - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. One that several things have a value for, as each user a `$companyId`, works on its own where it is clear whose it is, and is an error elsewhere. Details in part 48.
+  - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. Its own `$` names can be in capitals too, `$VAT`. One that several things have a value for, as each user a `$companyId`, works on its own where it is clear whose it is, and is an error elsewhere. Details in part 48.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
@@ -1120,7 +1120,6 @@ for every Data Row in the "Users" Data Table:
   - Whether small letters, `{{$BROWSER.tab.title}}`, stop with an error.
   - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
   - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
-  - A project's own name with a `$` and capitals, `$BUILD` or `$VAT`. It looks like one of PlayBlocks'. The name of a built-in is refused, but PlayBlocks can bring the same name later.
   - How a reference says the active tab.
   - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
   - `$USER`: what is in it comes from the project.
@@ -1493,6 +1492,8 @@ define Search Row:
 | `$companyId: "300"` | refused, the name is already on `User` |
 
   - It is refused on saving, also where the two stand in two profiles. Two profiles that each give `User` a `$companyId` mean the same one, and the last one overrides.
+  - The project writes its own names as it likes, in capitals too: `$VAT` on `User` is fine (Dan). No rule keeps capitals for PlayBlocks, since the `$` only says that the name cannot be removed.
+  - Where PlayBlocks later brings a `$VAT` of its own, that is an error, "`$VAT` is already used". The workbench then lists the steps with the project's `$VAT` and offers to rename it.
 - **On its own it works as soon as it is clear whose it is** (Dan). With `$companyId` "200" for Alice and "100" for Bob:
 
 | Where | `log $companyId` |
@@ -1772,7 +1773,6 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **What a value type finds of its variants.**
 - **What else `using Alice:` does.** By part 47 only what `using` names is in effect under it, so the settings and types of Shop would not be, while under `for Alice:` they are.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
-- **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -2249,6 +2249,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - An `Order` with `$WAIT_TIME` is refused on saving. So is one with `$companyId`, which `User` has, in the same profile or in another one.
   - `log $companyId` fails with Alice and Bob in effect, and the message asks whose. Under `for Alice:` and under `using Alice:` it logs "200", and under `for Bob:` "100".
   - With Bob removed, `log $companyId` logs "200" with nothing around it.
+  - `$VAT` on `User` is taken. With a PlayBlocks that has a `$VAT` of its own, the project gets the error "`$VAT` is already used", and the workbench lists the steps that have it and offers to rename it.
   - With `companyId` on `User` renamed to `$companyId`, the workbench lists the steps that have `companyId` and offers to update them. Until that is accepted, no file has changed.
 - **Names of PlayBlocks' own beside those of the project** (part 48):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
