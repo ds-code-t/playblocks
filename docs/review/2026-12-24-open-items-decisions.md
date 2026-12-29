@@ -1079,7 +1079,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
 - **The `$` says that a name cannot be removed, and whoever defined it decided so** (Dan, by voice, 2026-12-29, part 48). What is built in cannot be removed, so every built-in name has it, a member too: `the $SETTING's $WAIT_TIME`, `the $TAB's $TITLE`. It is no mark for PlayBlocks' own: a project can give it to a member of its own, `$companyId` on `User`.
   - It replaces what Dan agreed to a little earlier the same day, that the `$` marks a PlayBlocks name wherever one of the project's could stand too.
-  - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. Details in part 48.
+  - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. One that several things have a value for, as each user a `$companyId`, works on its own where it is clear whose it is, and is an error elsewhere. Details in part 48.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
@@ -1493,6 +1493,17 @@ define Search Row:
 | `$companyId: "300"` | refused, the name is already on `User` |
 
   - It is refused on saving, also where the two stand in two profiles. Two profiles that each give `User` a `$companyId` mean the same one, and the last one overrides.
+- **On its own it works as soon as it is clear whose it is** (Dan). With `$companyId` "200" for Alice and "100" for Bob:
+
+| Where | `log $companyId` |
+|---|---|
+| with one user only | that user's |
+| with Alice and Bob | an error: whose `$companyId`? |
+| under `for Alice:` | "200", Alice's |
+| under `using Alice:` | "200", Alice's |
+
+  - "One user" is one that is found: `User` itself is a parent and does not count.
+  - It follows the rule for contexts, the nearest one that has it (part 35), as `$URL` does under `in the 2nd $TAB`. With an owner said, `log Alice's $companyId`, it works anywhere.
 - **Where a member gets a `$` later, its name is another one,** and steps with the old name would break. The workbench says so, shows those steps and offers to update them. It changes nothing by itself (Dan): "It might affect thousands of different files".
 - **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
 
@@ -1758,7 +1769,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **Whose value `$companyId` is** when a step names it with no owner. Proposed: under `for Alice:`, `log $companyId` logs hers, the nearest that has one (part 35), and with nobody around it is an error that asks whose.
+- **What else `using Alice:` does.** By part 47 only what `using` names is in effect under it, so the settings and types of Shop would not be, while under `for Alice:` they are.
 - **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
@@ -2231,6 +2242,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - The step is stored as `log Alice's $companyId`. The workbench shows the word without the `$`, in a style of its own.
   - An `Order` with a field `WAIT_TIME` "3 days" is taken: `log the Order's WAIT_TIME` logs "3 days", and `log $WAIT_TIME` still logs the setting.
   - An `Order` with `$WAIT_TIME` is refused on saving. So is one with `$companyId`, which `User` has, in the same profile or in another one.
+  - `log $companyId` fails with Alice and Bob in effect, and the message asks whose. Under `for Alice:` and under `using Alice:` it logs "200", and under `for Bob:` "100".
+  - With Bob removed, `log $companyId` logs "200" with nothing around it.
   - With `companyId` on `User` renamed to `$companyId`, the workbench lists the steps that have `companyId` and offers to update them. Until that is accepted, no file has changed.
 - **Names of PlayBlocks' own beside those of the project** (part 48):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
