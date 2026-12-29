@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 are to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since.
 
 # 1. Left to ask
 
@@ -11,12 +11,12 @@ Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2,
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
 | 1.1 | `every` later in a phrase | `click the 1st Checkbox in every "Contact" Section` | `every` stands first only: `in every "Contact" Section, click the 1st Checkbox` | 16 |
-| 1.2 | With none there, when does an `if` fail and when is it skipped? | `if every Checkbox is checked, …` | `at least`, `exactly` and `a` skip, `at most` goes on, since it is true; the others fail | 5 |
 | 1.3 | The place is missing | `click any Checkbox in the "Contact" Section` with no such Section, and `in a "Contact" Section, ensure no "Go" Button exists` | the first passes with a warning, the second fails | 6 |
 | 1.4 | Does `a` pass over a disabled Button? | `click a "Save" Button` | either it does, or `a` is a duplicate of no word in an action | 12 |
 | 1.5 | Where the other words may stand, and `at most` in an action | `in at least 2 Rows, …`, `in 3 Rows, …`, `click no Checkbox`, `click at most 3 Checkboxes` with 8 | the first may, the second and third may not; the fourth fails | |
 | 1.6 | One goes away before its turn, with `every` or a plural | `click every "Pick" Button` | clicks the rest and passes, as on main | |
 | 1.7 | In a list of steps, does a hidden thing count as not there? | `(click the "Save" Button, or click the "OK" Button)` | yes, as on main | |
+| 1.8a | A range for a count, `between` and both ends counted in (Dan is thinking about it) | `if between 1 and 3 Checkboxes are checked, …` | yes; `through` stays the word for places | |
 | 1.8 | From the 2nd to the one before the last | `click the 2nd through 2nd to last Checkboxes` | leave it, it is rare | |
 
 **Members and names**
@@ -87,6 +87,7 @@ Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2,
 | A reference that brings in the refused form | `{{check}}` holds `contains "A"` where `containing` fits | it stops, and says what does not fit | follows: part 30 |
 | "Reads, but is not suggested" | `the 3rd 2 Checkboxes` | a mark in the grammar | follows: part 12 |
 | A reference inside a number | `"22{{x}}" number` | that wording; `'number: 22{{x}}'` stays refused | follows: held call 27 |
+| With none there, when does an `if` fail and when is it skipped? | `if every Checkbox is checked, …` | `every` fails, `at least` is a no, `at most` a yes | ruled: part 7, 2026-12-29 |
 
 # 3. Parked, or for the build
 

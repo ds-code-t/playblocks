@@ -124,7 +124,23 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Follow-up work:** code, generated docs, tests and examples: which words ask whether a thing is there, stated once on their definitions.
 - **Principle wording:** none changed. "An empty set is a value (false), never an error by itself. The step that uses it decides" (Never guess) fits it.
 
-**Part 7, `every` and `any` in a check or a condition: open.** Dan's first answer of 2026-12-25 (in a check `any` means all there are, and none is fine) is reopened by Dan and does not bind. It waits with `all` (L50, L2764); `some` goes (part 10). Settled since: `any` does not stand in an assertion (part 27). Nor in an `if`. `every` in both stays open.
+**Part 7, a how-many word in a check or a condition, with none there: decided** (Dan, by voice, 2026-12-29)
+
+- **Ruling:** `every` needs at least one there, in a click, in an `ensure` and in an `if`. The words that count only say how many pass, so with none there they simply have an answer.
+
+| With no Checkbox on the page | What happens |
+|---|---|
+| `if every Checkbox is checked, click the "Go" Button` | fails |
+| `if at least 1 Checkbox is checked, click the "Go" Button` | a no: the click is skipped |
+| `if at most 3 Checkboxes are checked, click the "Go" Button` | a yes: it clicks |
+| `click at least 1 Checkbox` | fails, since fewer than 1 got the click |
+
+- With Checkboxes there and not all of them checked, `if every Checkbox is checked, …` is a no, and the rest is skipped.
+- It is a default that can be changed, as with every other (Dan). For `every` there is the setting `emptyEvery`.
+- **Why `every` fails:** a wrong name would go unseen. With `at most` it can, and that is fine with Dan, as the line does what it says.
+- `any` does not stand in a check or an `if` (part 27), and `some` goes (part 10).
+- **Principle wording:** none changed.
+
 
 **Part 8, a plural with no how-many word: decided** (Dan, 2026-12-26)
 
