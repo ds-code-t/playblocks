@@ -1482,6 +1482,7 @@ define built-in type:
 | all the others | as PlayBlocks has them | gray, from PlayBlocks |
 
   - `WAIT_TIME` has no `define`, since it is a member, as Alice's `role` is.
+  - A setting can be changed and not removed (Dan). A profile can take back the value it gave, and the inherited one counts again: with `WAIT_TIME` "5 seconds" given in Bank and taken back, it is Shop's 20 seconds.
   - `define` here opens what PlayBlocks has defined. A project still adds no built-in of its own this way.
 
 **1. Element types**
@@ -1718,7 +1719,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **What it means to remove a setting,** such as `WAIT_TIME`, since a step always waits for some time. Proposed: a setting can be changed and not removed, and a value given in a profile can be taken back, so that the inherited one counts again.
+- **Whether every `$` name follows the rule for settings,** that it can be changed and not removed. Dan thought of it and has not settled it. A new type has nothing to fall back to where its `$QUERY` is taken back.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -2177,6 +2178,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
   - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
+  - With the `WAIT_TIME` of Bank taken back, `log $WAIT_TIME` logs "20 seconds" with Bank in effect. The workbench offers no way to remove `WAIT_TIME` itself.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
 - **Names of PlayBlocks' own beside those of the project** (part 48):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
