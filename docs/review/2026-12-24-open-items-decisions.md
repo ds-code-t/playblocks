@@ -909,6 +909,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
     - Dragged in, it already holds everything in effect at that place, as pills in their order, with an arrow or the like between them for which overrides which.
     - Pills are added, taken out and replaced. To have only `the 2nd Row` in it, the others have to be taken out one by one, so nobody switches a profile off by accident.
     - A profile that holds for the whole run is shown too, but fixed, and cannot be taken out.
+  - **A name with a `$`** (ruled by Dan, 2026-12-29, parts 44 and 48) is shown without the `$`, in a style of its own, and stored with it.
+  - **Where a member's name gets a `$` later** (ruled by Dan, 2026-12-29): the workbench says that steps would break, shows them and offers to update them. It changes nothing by itself.
   - For a block with several profiles (part 45), the workbench shows, as information and not as an error, what in it is overridden and by which profile.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
@@ -1077,6 +1079,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
 - **The `$` says that a name cannot be removed, and whoever defined it decided so** (Dan, by voice, 2026-12-29, part 48). What is built in cannot be removed, so every built-in name has it, a member too: `the $SETTING's $WAIT_TIME`, `the $TAB's $TITLE`. It is no mark for PlayBlocks' own: a project can give it to a member of its own, `$companyId` on `User`.
   - It replaces what Dan agreed to a little earlier the same day, that the `$` marks a PlayBlocks name wherever one of the project's could stand too.
+  - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. Details in part 48.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
@@ -1117,7 +1120,7 @@ for every Data Row in the "Users" Data Table:
   - Whether small letters, `{{$BROWSER.tab.title}}`, stop with an error.
   - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
   - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
-  - A project's own name with a `$` and capitals, `$BUILD` or `$VAT`. It looks like one of PlayBlocks', and can be the name of a built-in's member.
+  - A project's own name with a `$` and capitals, `$BUILD` or `$VAT`. It looks like one of PlayBlocks'. The name of a built-in is refused, but PlayBlocks can bring the same name later.
   - How a reference says the active tab.
   - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
   - `$USER`: what is in it comes from the project.
@@ -1479,6 +1482,18 @@ define Search Row:
 | Stored | In the workbench |
 |---|---|
 | `log Alice's $companyId` | `log Alice's companyId`, with `companyId` in that style |
+- **A name with a `$` is reserved** (Dan). It is defined in one place in the whole project, across all levels and all four branches, and can have a value in many. So it always means one thing, and can be referenced from anywhere:
+  - `$companyId` is defined on `User`, and Alice and Bob each have a value for it.
+  - Only names with a `$` are reserved, and only among themselves. The project can still have the same name without the `$`:
+
+| On `Order` | |
+|---|---|
+| `WAIT_TIME: "3 days"` | fine, a field of the project's own that has nothing to do with the setting |
+| `$WAIT_TIME: "3 days"` | refused, the name is PlayBlocks' already |
+| `$companyId: "300"` | refused, the name is already on `User` |
+
+  - It is refused on saving, also where the two stand in two profiles. Two profiles that each give `User` a `$companyId` mean the same one, and the last one overrides.
+- **Where a member gets a `$` later, its name is another one,** and steps with the old name would break. The workbench says so, shows those steps and offers to update them. It changes nothing by itself (Dan): "It might affect thousands of different files".
 - **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
 
 | Under `define data type:` in Bank | Shown | Whose |
@@ -1743,10 +1758,10 @@ using (the "Shop" Profile, and the "Bank" Profile):
 **Still open with Dan**
 
 - **What a value type finds of its variants.**
-- **Whether the workbench changes the old steps** when a member gets its `$` later: `log Alice's companyId` finds nothing once the name is `$companyId`.
+- **Whose value `$companyId` is** when a step names it with no owner. Proposed: under `for Alice:`, `log $companyId` logs hers, the nearest that has one (part 35), and with nobody around it is an error that asks whose.
 - **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
-- **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks' and could be the name of a later one.
+- **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
 - **`$QUERY` from a parent to its variant.** "Inherits it or gives its own" would let `Contact Row` have the `tr` of `Row`, and then every Row is a Contact Row. Proposed: each element type gives its own, or says that it is found by its variants. From one profile to another it is inherited.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
@@ -1778,7 +1793,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
 - **A type that is taken away** leaves its variants: with `Row` switched off in a profile, a variant of it is still found.
 - **A member given as a plain text** is no value: for an element type it is the query it is read by, `status: 'css=.status'`, and for a value type the kind it is, `office: 'number'`.
-- **The `$`:** it stands in references only, never in a step, and nothing marks a member as one that cannot be removed.
+- **The `$`:** it stands in references only, never in a step, and nothing marks a member as one that cannot be removed. PlayBlocks has names with a `$` and small letters in references, such as `$status`, `$error`, `$loop` and `$key`, and functions such as `$count(…)`.
 - **Built-ins:** Only the first name of a path is in capitals.
 - **Settings** are read as `the "waitTime" setting`.
 - **`using`** opens no block.
@@ -1786,8 +1801,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 **Follow-up work for this structure**
 
-- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; the `$` as part of a name, in definitions and in steps, with an error where a variant neither inherits nor gives it; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
-- **Workbench:** a style of its own for a name with a `$`, which is not shown; the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
+- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; the `$` as part of a name, in definitions and in steps, with an error where a variant neither inherits nor gives it, and one where such a name is defined twice; `$QUERY` defined at the root, since data types that are found need it too; PlayBlocks' own small names in capitals, `$STATUS`, so that a project's `$status` does not meet them; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
+- **Workbench:** a style of its own for a name with a `$`, which is not shown; the list of steps that a new `$` would break, with the offer to update them; the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
 - **Tests:** all of this is to be tested in a consumer project (Dan), once it is built. The cases are in the list for the consumer project.
 - **Documents that need this structure,** none of them changed here:
   - `docs/principles.md` and `AGENTS.md`: the lines on element types and value types, with the two other branches beside them.
@@ -2214,6 +2229,9 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With no value on `User`, saving gives an error that names Bob and `$companyId`, and Alice is fine.
   - In a profile that inherits it, the workbench lets `$companyId` be changed and offers no way to remove it. Alice's `role` can be removed there.
   - The step is stored as `log Alice's $companyId`. The workbench shows the word without the `$`, in a style of its own.
+  - An `Order` with a field `WAIT_TIME` "3 days" is taken: `log the Order's WAIT_TIME` logs "3 days", and `log $WAIT_TIME` still logs the setting.
+  - An `Order` with `$WAIT_TIME` is refused on saving. So is one with `$companyId`, which `User` has, in the same profile or in another one.
+  - With `companyId` on `User` renamed to `$companyId`, the workbench lists the steps that have `companyId` and offers to update them. Until that is accepted, no file has changed.
 - **Names of PlayBlocks' own beside those of the project** (part 48):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
   - With a data type `Report` that has `query` "all open orders", `log the Report's query` logs "all open orders".
