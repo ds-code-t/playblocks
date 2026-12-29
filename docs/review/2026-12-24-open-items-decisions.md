@@ -1004,7 +1004,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `ensure '{{el}}' is a Button` | fails |
 
   - Not the other way round: a plain Dropdown is no Country Dropdown.
-- **Beside earlier rulings:** the same as Dan's lock of 2026-12-11 (23:08, the three uses of `is`), and of 2026-12-12 (the two are similar words, no duplicate). The line of variants fits Dan's earlier lock that a variant is accepted wherever its parent is, and that being found by the parent's query is another matter.
+- **Beside earlier rulings:** the same as Dan's lock of 2026-12-11 (23:08, the three uses of `is`), and of 2026-12-12 (the two are similar words, no duplicate). The line of variants fits Dan's earlier lock that a variant is accepted wherever its parent is, and that being found by the parent's query is another matter. Since 2026-12-29 a parent always finds its variants (part 48).
 - **As built, what goes against it:** `is a Dropdown` asks whether the query of Dropdown finds the element, and does not look at the line of variants. The table holds where Country Dropdown is a real `<select>`. With a Star Dropdown of the project's own, built on Dropdown and drawn as a plain box, `ensure the Star Dropdown is a Dropdown` fails.
 - **Follow-up work:** code: `is a` with an element type goes up the line of variants, from the type the element was found as, and one that no type was said of is asked by the queries. Tests.
 - **Principle wording:** none changed.
@@ -1171,7 +1171,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
   - `log Alice's role` logs "admin", and `enter Bob's login into the "Login" Textbox` types "bob".
 - **What a type finds of its kinds** (Dan, by voice, 2026-12-29):
-  - **On a page** a type finds what its own query covers. A kind of it is found by it only where that query covers the kind too. So Dan's lock of 2026-12-10 stays.
+  - **On a page** a type finds its variants too, always (Dan, by voice, 2026-12-29, later the same day). It replaces his lock of 2026-12-10, by which that was a choice. Details in part 48.
   - **A data type always finds its kinds,** and nobody has to list them. `every User`, `the Users` and `the Users' role` are about Alice and Bob.
   - **A data type that has kinds is a parent only** (Dan, a little later): it is not found itself, and its values are the defaults for its kinds. So what is found, at every level, are the ones with no kind of their own (part 48).
   - Which of the two a type is follows from the branch it starts from (part 48), so it needs no mark.
@@ -1329,6 +1329,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **That holds for what the project defines.** What is found in a value, such as the orders a server sends, is what is really there (Dan, by voice, the same day).
 - **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
 - **How a definition is written** (Dan, by voice, the same day): one form for all four branches, the settings too, with `define` for what is a type or a variant, plain names for members, and a `$` on a name that cannot be removed.
+- **A parent finds its variants on a page too** (Dan, by voice, the same day): the query of an element type includes those of its variants. It replaces the lock of 2026-12-10, by which that was a choice.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
 
@@ -1465,7 +1466,7 @@ define User:
 | Bob | "100", inherited | "guest", his own |
 | Can be removed | no | yes |
 
-  - Every variant inherits it or gives its own, but for `$QUERY`, which each element type gives itself (below). Where `User` gives no value and Bob gives none either, that is an error: Bob needs a `$companyId`.
+  - Every variant inherits it or gives its own, but for `$QUERY`, which a variant never gets from its parent (below). Where `User` gives no value and Bob gives none either, that is an error: Bob needs a `$companyId`.
   - The `$` belongs to the name, so `$QUERY` and a member `query` of the project are two names:
 
 ```
@@ -1548,14 +1549,49 @@ in the "Contact" Section, click the "Go" Button
 
 - **Quoted text in front** says which one on the page: `the "Go" Button`.
 - **Its members** are read off the page: `the 2nd Row's label`.
-- **Each element type gives its own `$QUERY`,** a variant too (Dan): "it cannot be the same". With the `tr` of `Row`, every Row would be a Contact Row. So a `Contact Row` without one is an error. From one profile to another the `$QUERY` of a type is inherited as everything else is.
-- **Its variants are found by the parent only where the parent's query covers them.** To cover them is a choice. The page here has one plain Row and two Contact Rows:
+- **The query of an element type always includes those of its variants,** joined by "or", and it can add one of its own (Dan):
 
-| The query of `Row` | `log the Rows' count` | `log the Contact Rows' count` |
-|---|---|---|
-| does not cover the Contact Rows | 1 | 2 |
-| covers them too | 3 | 2 |
+```
+define Dropdown:
+    $QUERY: "select"
+    define Combo Box:
+        $QUERY: "div.combo"
+```
 
+```
+click every Dropdown
+```
+
+  - It finds what matches `select` or `div.combo`. Nobody repeats `div.combo` in `Dropdown`, and what matches both is found once.
+- **An element type needs a query of its own or at least one variant.** With neither, it is an error. A `Card` adds nothing of its own here:
+
+```
+define Card:
+    define Product Card:
+        $QUERY: "div.product"
+    define Order Card:
+        $QUERY: "div.order"
+```
+
+```
+click every Card
+```
+
+  - It finds what matches `div.product` or `div.order`.
+- **A variant never gets the query of its parent** (Dan): "it cannot be the same". With the `tr` of `Row`, every Row would be a Contact Row. So a `Contact Row` with no query and no variant is an error. From one profile to another the `$QUERY` of a type is inherited as everything else is.
+- **What works like another type and does not look like it is no variant of it** (Dan). A Country Picker that is a map stands beside `Dropdown`, under a parent that both share and that is not on the page itself:
+
+```
+define Dropdown Template:
+    options:
+        $QUERY: "option"
+    define Dropdown:
+        $QUERY: "select"
+    define Country Picker:
+        $QUERY: "div.map"
+```
+
+  - Both have `options`. `every Dropdown` finds no Country Picker, and `every Country Picker` finds no Dropdown.
 - **How many:** `the Row` is the first one found, and `every Row` is all of them.
 
 **2. Value types**
@@ -1661,7 +1697,19 @@ log VIP Alice's login
 
   - "alice", the default from Alice.
 
-- **To keep Alice as well,** VIP Alice is made a variant of `User` that takes over Alice's values. Then `every User` finds all three. How that is written is open (below).
+- **To keep Alice as well,** both stand under a parent that holds what they share. It is the same rule, and nothing new is needed:
+
+```
+define User:
+    define Alice Template:
+        login: "alice"
+        define Alice:
+            role: "admin"
+        define VIP Alice:
+            role: "vip"
+```
+
+  - `every User` finds both, and both have the `login` "alice".
 
 **Data types that are found**
 
@@ -1764,16 +1812,16 @@ using (the "Shop" Profile, and the "Bank" Profile):
 |---|---|---|---|---|
 | Example | `the 2nd Row` | `the price` | `Alice` | `$TAB` |
 | A member | `the Row's label` | `the emails' count` | `Alice's role` | `the $TAB's $TITLE` |
-| The parent finds its variants | where its query covers them | open | defined: always; found: as for element types | has none |
-| The parent itself is found | yes, by its query | open | defined: not once it has variants; found: yes | has none |
+| The parent finds its variants | always | open | defined: always; found: as for element types | has none |
+| The parent itself is found | yes, where it has a query of its own | open | defined: not once it has variants; found: yes | has none |
 | Changed in a run | no | no | no | some members |
 
 **Still open with Dan**
 
-- **What a value type finds of its variants.**
+- **What a value type finds of its variants.** Proposed: always all, as an element type does. `epoch-seconds` and `epoch-milliseconds` would then stand beside `date` and not under it, or every long number would be a date.
 - **What else `using Alice:` does.** By part 47 only what `using` names is in effect under it, so the settings and types of Shop would not be, while under `for Alice:` they are.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
-- **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
+- **How a profile says that it inherits from another one,** as Bank from Shop. As a variant of Shop it would make Shop a parent, which is not found. Asked now: `$INHERITS: Shop` in `Bank`.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
 - **Which one is first** where data types come from two profiles of a list.
@@ -1793,17 +1841,12 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Whether other definitions,** such as verbs and states, have a place in the tree.
 - **What is open on the built-ins alone** is in part 44, and on profiles in parts 45 and 47.
 
-**Parked by Dan for the end, not decided**
-
-- **A type that works like another one without being a variant of it.** A `Country Picker` that is a map on the page works like a Dropdown and does not look like one. Dan's idea: it takes over the definition of `Dropdown`, by reference or as a copy, and is no variant. Then a parent could always find its variants, as for data types. Until that talk the choice above stands: the parent's query covers a variant or does not.
-- **It depends on that:** what stands in the `$QUERY` of a type that is found only by its variants, as a `Card` that is a Product Card or an Order Card. Proposed: it says so there, picked and not typed, so that no type is without one.
-
 **What the code does differently today**
 
 - **The tree:** there are two roots with nothing above them, `Thing` and `data`. `Element` stands under `Thing`, and so do `Data Table`, `Data Row` and `Data Cell`. The value types stand under `data`.
 - **`count`** is a member of `Thing` only: `the emails' count` is refused.
-- **Element types:** a variant is found by its parent only where the parent's query covers it, as ruled.
-- **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails.
+- **Element types:** a type that names another one as its `base` is found by that one only where the parent's own query covers it. Of the types PlayBlocks ships none has another one as its parent, so none changes.
+- **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails. Of the 29 variants PlayBlocks ships, the parent misses four: `epoch-seconds` and `epoch-milliseconds` (`date`), `yaml` and `xml` (`structure`).
 - **Data types:** there are none. A user is a definition of another kind, read as `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. A profile is found by its folder.
 - **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
 - **A type that is taken away** leaves its variants: with `Row` switched off in a profile, a variant of it is still found.
@@ -1816,7 +1859,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 **Follow-up work for this structure**
 
-- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; the `$` as part of a name, in definitions and in steps, with an error where a variant neither inherits nor gives it, and one where such a name is defined twice; `$QUERY` defined at the root, since data types that are found need it too; PlayBlocks' own small names in capitals, `$STATUS`, so that a project's `$status` does not meet them; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
+- **Code:** the shared root and the four branches; the query of a parent made of its own and those of its variants, over all levels; `epoch-seconds` and `epoch-milliseconds` as siblings of `date`; the variants of a type gone with it when it is removed; a plain text as the value in every member; the `$` as part of a name, in definitions and in steps, with an error where a variant neither inherits nor gives it, and one where such a name is defined twice; `$QUERY` defined at the root, since data types that are found need it too; PlayBlocks' own small names in capitals, `$STATUS`, so that a project's `$status` does not meet them; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
 - **Workbench:** a style of its own for a name with a `$`, which is not shown; the list of steps that a new `$` would break, with the offer to update them; the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
 - **Tests:** all of this is to be tested in a consumer project (Dan), once it is built. The cases are in the list for the consumer project.
 - **Documents that need this structure,** none of them changed here:
@@ -2216,8 +2259,11 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
   - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
   - In the workbench a `using` block put inside `using the "Shop" Profile:` holds a pill for Shop, and a fixed one for the project's default.
-- **Kinds of a type on a page** (part 45), with 1 plain Row and 2 Contact Rows, a kind of `Row` that is found by a selector of its own, which the query of `Row` does not cover:
-  - `ensure the Rows' count is 1` and `ensure the Contact Rows' count is 2` pass. With the selector in the query of `Row` too, `ensure the Rows' count is 3` passes.
+- **Variants on a page** (part 48):
+  - With 1 plain Row and 2 Contact Rows, which the own query of `Row` does not cover, `ensure the Rows' count is 3` and `ensure the Contact Rows' count is 2` pass.
+  - With `Dropdown` and `Combo Box` as in part 48, on a page with 2 of `select` and 1 `div.combo`, `ensure the Dropdowns' count is 3` and `ensure the Combo Box's count is 1` pass. One that matches both queries is counted once.
+  - With `Card` as in part 48, on a page with 2 of `div.product` and 1 `div.order`, `ensure the Cards' count is 3` passes. With neither variant, saving `Card` gives an error.
+  - With `Dropdown Template` as in part 48, `log the Country Picker's options` works, and on a page with 1 of `select` and 1 `div.map` `ensure the Dropdown's count is 1` passes.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer), all as kinds of `User`:
   - With Shop in effect, `log every User's role` logs "admin" and then "guest", and `log the User's role` logs "admin", as Alice is defined before Bob. It is the same with the `role` "customer" on `User`.
   - With Shop in effect, `ensure Alice's role is "admin"` passes, also while Bob is the one who acts.
@@ -2229,7 +2275,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Data types with variants** (part 48), with `User` (`role` "customer"), and its variants Alice (`role` "admin", `login` "alice") and Bob (`login` "bob"):
   - `ensure the Users' count is 2` passes, `log every User's role` logs "admin" and then "customer", and `log Bob's role` logs "customer".
   - With VIP Alice (`role` "vip") as a variant of Alice, `ensure the Users' count is 2` still passes. `log Alice's role` logs "vip", and `log VIP Alice's login` logs "alice".
-  - With VIP Alice as a variant of `User` that takes over Alice's values, `ensure the Users' count is 3` passes, and `log Alice's role` logs "admin".
+  - With Alice and VIP Alice under an `Alice Template` as in part 48, `ensure the Users' count is 3` passes, `log Alice's role` logs "admin", and `log VIP Alice's login` logs "alice".
 - **How a definition is written** (part 48), in the workbench, with the profile Shop as in the example of part 48 and a profile Bank that inherits from it:
   - Under the line for data types, Bank shows `User`, Alice and Bob in gray. With Carol (`role` "guest") added inside `User`, and Bank in effect, `ensure the Users' count is 3` passes.
   - With Bob removed in Bank, `ensure the Users' count is 2` passes with Bank in effect: Alice and Carol. With Shop in effect Bob is still there.
