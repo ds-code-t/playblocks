@@ -1303,7 +1303,7 @@ using (Shop, and Slow):
 
   - So the step shows whether anything changes in how the steps run, and data that is only opened never changes it.
   - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
-- **What stands after `in`, `for` and `using` can be a reference, in each of its three forms,** as anywhere else (Dan, by voice, 2026-12-29). Which data it is may be known only in the run. With Shop in `data/profiles/shop.ts`:
+- **Wherever data is referenced, it can be referenced in each of the three forms** (Dan, by voice, 2026-12-29). It is one rule for every reference, and none of its own for `in`, `for`, `using` or any other word. Which data it is may be known only in the run. After `using`, with Shop in `data/profiles/shop.ts`:
 
 | The form | Written |
 |---|---|
