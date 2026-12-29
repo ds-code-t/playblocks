@@ -790,6 +790,10 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Data is a context as well,** also a text written on the spot. What follows is then looked for in that text:
   - `in "Write to a@x.com or b@x.com", ensure the emails' count is 2`
   - `in "{{note}}", ensure the emails' count is 2`
+- **Only text is searched for a value type. Data made of properties, as a profile or a user, is no text** (Dan, by voice, 2026-12-29). A property is read by its name, `{{url}}`, and never matched. So with Shop, whose `url` is "https://shop.com", in effect:
+  - `using the "Shop" Profile: log "{{url}}"` logs "https://shop.com".
+  - `using the "Shop" Profile: ensure the url is "https://a.com"` looks on the page.
+  - Whether data that is found, as a row of orders from a response, has a text to search belongs to 0.3, and is to be asked there.
 - **The default context is a context like any other,** only one that nobody has to write.
   - The profile defines it, and nothing fixes it as "the page". For a browser it is the whole page. For the desktop or anything else it is what that profile says.
   - A profile may set data as its default too. With that text as the default, `ensure the emails' count is 2` does what the first line with the text does.
@@ -2160,6 +2164,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `in the "Contact" Section: for every Data Row in {{orders}}: enter "{{name}}" into the Textbox` does the same.
   - `in the 1st Data Row in {{orders}}, click the "Go" Button` clicks it.
 - **`the url`** (part 35), on a page at "https://shop.com" whose 1st Row says "https://a.com", the only url in the page's text:
+  - With the profile Shop, whose own `url` is "https://b.com": under `using the "Shop" Profile:`, `ensure the url is "https://a.com"` passes, and `log "{{url}}"` logs "https://b.com".
   - `in the 1st Row, ensure the url is "https://a.com"` passes, and so does `ensure the url is "https://a.com"`.
   - `ensure the url is "https://shop.com"` fails, with a context and without one.
   - `ensure the Page's url is "https://shop.com"` passes, and so does the same after `in the 1st Row, …`.

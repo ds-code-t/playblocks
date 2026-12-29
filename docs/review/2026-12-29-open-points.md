@@ -137,7 +137,7 @@ After the grammar (parts 12, 13, 37): the whole editor and the recorder, against
 
 | # | About | Answered already | Still open, by example |
 |---|---|---|---|
-| 0.3 | what a thing is called, says and holds | `containing` is somewhere in it, `that is` is all of it; a filter and an assertion are one check in two forms | does the "kg" that a style draws count as the Cell's text? |
+| 0.3 | what a thing is called, says and holds | `containing` is somewhere in it, `that is` is all of it; a filter and an assertion are one check in two forms | does the "kg" that a style draws count as the Cell's text? Does a row of found data have a text to search for a value type (part 35)? |
 | 0.4 | what `{{x}}` stands for | bare, in single and in double quotes (parts 30, 33, 36, 37) | a saved Row: as it was, or as it is now? And `{{name}}` written on purpose in a data file |
 | 0.5 | the page redraws | nothing | a kept "Pick" Button is replaced by a new one that looks the same |
 | 0.6 | what is shared, how long | nothing; held calls 15, 17, 75, 84 speak of it, not locked | what one run saves to the ledger, read by the next |
