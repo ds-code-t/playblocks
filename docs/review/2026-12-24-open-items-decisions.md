@@ -981,7 +981,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A member is inherited,** and any type can define its own. `label` is a default on `Thing`, so every thing has it, on a page, on a desktop or in data.
 - **Locked with it,** of the calls held on 2026-12-18: 32 (a variant, a member and a conversion are three things; a member is read with a possessive), 36 (members are views of the whole, read only when asked), 39 (a label is a member: the tied label, then the name for screen readers, then a placeholder), 40 (label, error, options and the like are members; a capital and a small letter of the same spelling are two definitions).
 - **Left as it was, held and not locked:** 37, that text and `value` are conversions and no members. Dan spoke of text as something at the highest level, so where the two stand under the shared root is to be settled with it.
-- **Four branches stand under this root** since 2026-12-29: part 48.
+- **Four branches stand under this root** since 2026-12-29, and `Thing` as a level of its own goes: part 48.
 - **Open:** what the shared root is called, and what else stands on it.
 - **As built:** `Thing` and `data` are two roots with nothing above them. `count` is a member of `Thing`, and `the emails' count` is refused (part 35). `label` is a member of `Element`, one level below `Thing`, so what is not on a screen has none.
 - **Follow-up work:** code: the shared root with `count` on it, once, and `label` on `Thing`. Generated docs, guide, and tests.
@@ -1321,6 +1321,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
 - **Ruling:** four branches stand under the root: element types, value types, data types and built-ins. A data type that has variants is a parent only, and what is found are the ones with no variant of their own.
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
+- **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
 
@@ -1345,6 +1346,7 @@ root
 | Built-ins | what PlayBlocks itself provides | PlayBlocks only | `$` and capitals: `$TAB` | by its name, in PlayBlocks |
 
 - **The tree itself is PlayBlocks' own.** A project cannot change which branches there are or what stands above what. What a branch brings along is a default, and can be given another meaning for any type.
+- **No level stands between the root and the branches.** `Thing`, which as built is one, goes: element types and data types stand side by side.
 - **What works on everything stands on the root,** such as `count`:
 
 ```
@@ -1592,7 +1594,18 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
 - **Which one is first** where data types come from two profiles of a list.
 - **The names** of the root and of the four branches in a definition. `data` is taken: as built it is the name of the root of the value types.
-- **Whether `Thing` is still needed,** now that element types and data types stand side by side, and which members stand on the root and which on a branch: `label`, text and `value`. By part 41 `label` was to be a default for every thing, also in data, and that was said before data types had a branch of their own.
+- **What becomes of the word `Thing` in a step.** As built `for every Thing in {{orders}}:` takes each item of a list, whatever it is, and no other word does that. Proposed: `Thing` is the name of the root itself, so that the line stays as it is.
+- **Where the members stand that every type of a branch has.** Proposed, and any type can give its own instead:
+
+| Member | Stands on | Example |
+|---|---|---|
+| `count` | the root | `log the Rows' count` |
+| text | the root | `log the 2nd Row's text` |
+| `label` | the element types | `log the 2nd Row's label` |
+| `key`, the name in the data | the data types | `log the User's key` gives "Alice" |
+
+  - It would change part 41, by which `label` is a default in data too, and the call of 2026-12-18 that text and `value` are conversions and no members (37, held and not locked).
+  - A field of the project can have such a name, as an Order with a `count` of 5. By part 41 the type's own wins, and `the Order's count` is 5. Proposed: the workbench warns of it.
 - **Whether other definitions,** such as verbs and states, have a place in the tree.
 - **What is open on the built-ins alone** is in part 44, and on profiles in parts 45 and 47.
 
