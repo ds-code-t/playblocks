@@ -27,6 +27,22 @@ Ruled already: `count` works on everything (parts 41, 48), for value types too (
 
 A loop, Shop from Bank and Bank from Shop, would be an error on saving.
 
+# 2a. Three contexts, and names in capitals: Dan's direction, under review
+
+By voice, 2026-12-29. **Not decided.** Dan thinks it covers everything and asked for a check of it. Until it is ruled, the parts it would replace stand: 44 and 48 (the `$`), 46 ("everything is data") and what part 47 says of a profile as plain data.
+
+- **Three contexts beside each other:** where to look (on a page, a desktop, a tab), the data that can be read (JSON and the like), and the definitions in effect. Built-ins are no context of their own.
+- **A profile is a kind of its own** and no regular data. It holds element types, value types, settings and values of its own, and only `using` puts it into effect.
+- **In a step** a name in capitals only is a definition, written bare: `switch to the 2nd TAB`, `set WAIT_TIME to "20 seconds"`, `ensure URL contains "https"`. An element type has a small letter in it (`PDF Viewer`). There is no `$` in a step, and no `$SETTING`.
+- **In a reference** anything from a definition has `$_` in front, `{{$_URL}}`, `{{$_Submit_Button}}`, `{{$_address}}`, and plain data has nothing, `{{url}}`.
+- **Checked:** JSONata reads `$_TAB.TITLE`, `$_address.city` and `$_Submit_Button.label` as plain variables, beside its own `$count(…)` and `$number(…)` (run). No type that PlayBlocks ships is in capitals only. In the 1,646 lines of the tests and examples that were read, the only such word standing bare is `I`.
+
+| # | Still missing | Example | Recommendation |
+|---|---|---|---|
+| a | `URL` is the built-in address of the tab (part 44), and also Dan's example of a value of Shop's own | `navigate to URL` | the built-ins get the longer name, `TAB_URL` and `TAB_TITLE`, as `BROWSER_NAME` has |
+| b | Is Alice data or a definition, and how is she written? Part 48 has users as data types with variants, defined in a profile | `log Alice's role` | ask |
+| c | What says that a name cannot be removed, now that the `$` does not | the project's own `$companyId` on `User` (part 48) | what PlayBlocks ships cannot be removed, what the project defines can |
+
 # 3. What is left of the types, profiles and `$` names
 
 | # | Question | Example | Recommendation | Check |
