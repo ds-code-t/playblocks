@@ -1466,7 +1466,7 @@ define User:
 | Bob | "100", inherited | "guest", his own |
 | Can be removed | no | yes |
 
-  - Every variant inherits it or gives its own. Where `User` gives no value and Bob gives none either, that is an error: Bob needs a `$companyId`.
+  - Every variant inherits it or gives its own, but for `$QUERY`, which each element type gives itself (below). Where `User` gives no value and Bob gives none either, that is an error: Bob needs a `$companyId`.
   - The `$` belongs to the name, so `$QUERY` and a member `query` of the project are two names:
 
 ```
@@ -1547,6 +1547,7 @@ in the "Contact" Section, click the "Go" Button
 
 - **Quoted text in front** says which one on the page: `the "Go" Button`.
 - **Its members** are read off the page: `the 2nd Row's label`.
+- **Each element type gives its own `$QUERY`,** a variant too (Dan): "it cannot be the same". With the `tr` of `Row`, every Row would be a Contact Row. So a `Contact Row` without one is an error. From one profile to another the `$QUERY` of a type is inherited as everything else is.
 - **Its variants are found by the parent only where the parent's query covers them.** To cover them is a choice. The page here has one plain Row and two Contact Rows:
 
 | The query of `Row` | `log the Rows' count` | `log the Contact Rows' count` |
@@ -1773,7 +1774,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
-- **`$QUERY` from a parent to its variant.** "Inherits it or gives its own" would let `Contact Row` have the `tr` of `Row`, and then every Row is a Contact Row. Proposed: each element type gives its own, or says that it is found by its variants. From one profile to another it is inherited.
+- **What stands in the `$QUERY` of a type that is found only by its variants,** as a `Card` that is a Product Card or an Order Card. Proposed: it says so there, picked and not typed, so that no type is without one.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -2234,6 +2235,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
   - With `$STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `$WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
   - With the `$WAIT_TIME` of Bank taken back, `log $WAIT_TIME` logs "20 seconds" with Bank in effect. The workbench offers no way to remove `$WAIT_TIME` itself.
+  - With no `$QUERY` on `Contact Row`, saving gives an error that names it. In Bank, which inherits it from Shop with its `$QUERY`, there is none.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
 - **A name that cannot be removed** (parts 44 and 48), with `User`, Alice and Bob as in part 48, `$companyId` "100" on `User` and "200" on Alice:
   - `log Alice's $companyId` logs "200", and `log Bob's $companyId` logs "100".
