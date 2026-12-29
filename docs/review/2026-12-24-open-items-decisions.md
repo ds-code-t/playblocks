@@ -1170,6 +1170,9 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - **A type for data always finds its kinds,** at every level below it, and nobody has to list them. `every User`, `the Users` and `the Users' role` are about Alice and Bob.
   - Which of the two a type is follows from the root it starts from (part 46), so it needs no mark. As built, that is `Element` for what is on a screen and `Thing` for what is not.
   - What is found is what the profiles in effect define.
+  - **The parent can count too** (Dan, by voice, 2026-12-29, a little later), as a plain Dropdown counts beside the kinds of Dropdown that its query covers. `User` is then one of `every User`.
+  - **`the User`, with no `every` and no plural, is the first one,** whichever was defined first. It does not matter whether there are more.
+  - **What is decided for element types on a page holds for every element type, those for data too.** Built-ins are kept apart from it.
   - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides, field by field (below).
   - As built, a user is a definition in a profile too, `define('user', 'Alice', { values: { … } })`, but a kind of definition of its own and not an element type. A reference reads it, `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. An element type has to say how it is found on a page, and its members are read off the page and cannot be plain values. So no type goes without a query, and nothing goes through the kinds of a type.
 - **Two definitions of the same thing are put together field by field, at the top level only** (Dan, by voice, 2026-12-28, later the same day). This holds for the profiles of a list, and for what a profile inherits in its own definition.
@@ -1192,7 +1195,8 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Still open with Dan:**
   - How a list with none is written, and whether what stays under every list is left out of the step's text.
   - Whether the settings that a test or a block gives without a profile's name, `profile({ waitTime: 5000 })`, and those that a step has set before, stay in effect under a list. They have no name to be listed by.
-  - Whether `User` itself is one of `every User`, also where it holds a `role` for its kinds to inherit. And the same for a kind that has kinds of its own: with a VIP Alice as a kind of `Alice`, `log Alice's role` is about Alice herself.
+  - When the parent counts. Proposed: when it holds values of its own. An empty `User` leaves Alice and Bob, and a `User` with the `role` "customer" gives User, Alice and Bob.
+  - Which one is defined first where the types come from two profiles of a list.
   - How a user is said to act, `$USER` and `$USERS`.
   - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
   - A built-in to read which profiles are in effect.
@@ -1708,7 +1712,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Kinds of a type on a page** (part 45), with 1 plain Row and 2 Contact Rows, a kind of `Row` that is found by a selector of its own, which the query of `Row` does not cover:
   - `ensure the Rows' count is 1` and `ensure the Contact Rows' count is 2` pass. With the selector in the query of `Row` too, `ensure the Rows' count is 3` passes.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer), all as kinds of `User`:
-  - With Shop in effect, `log every User's role` logs "admin" and then "guest".
+  - With Shop in effect, `log every User's role` logs "admin" and then "guest", and `log the User's role` logs "admin", as Alice is defined before Bob. Here `User` holds nothing. With the `role` "customer" on `User`, defined before both, the first logs "customer", "admin" and "guest" and the second "customer" (as proposed, still open).
   - With Shop in effect, `ensure Alice's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure Alice's role is "customer"` passes, and `ensure Bob's role is "guest"` fails, since there is no Bob.
   - With the list Shop, Bank, Alice's `role` is customer and Bob's is guest.
