@@ -981,6 +981,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **A member is inherited,** and any type can define its own. `label` is a default on `Thing`, so every thing has it, on a page, on a desktop or in data.
 - **Locked with it,** of the calls held on 2026-12-18: 32 (a variant, a member and a conversion are three things; a member is read with a possessive), 36 (members are views of the whole, read only when asked), 39 (a label is a member: the tied label, then the name for screen readers, then a placeholder), 40 (label, error, options and the like are members; a capital and a small letter of the same spelling are two definitions).
 - **Left as it was, held and not locked:** 37, that text and `value` are conversions and no members. Dan spoke of text as something at the highest level, so where the two stand under the shared root is to be settled with it.
+- **Four branches stand under this root** since 2026-12-29: part 48.
 - **Open:** what the shared root is called, and what else stands on it.
 - **As built:** `Thing` and `data` are two roots with nothing above them. `count` is a member of `Thing`, and `the emails' count` is refused (part 35). `label` is a member of `Element`, one level below `Thing`, so what is not on a screen has none.
 - **Follow-up work:** code: the shared root with `count` on it, once, and `label` on `Thing`. Generated docs, guide, and tests.
@@ -1075,7 +1076,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
-- **They are types of a kind of their own,** built in, beside the element types and the value types under the shared root (part 46), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
+- **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
 ```
 for every Data Row in the "Users" Data Table:
@@ -1156,9 +1157,9 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
 - **A user is no profile. A profile defines the type `User` and its users,** as it defines any other type (Dan, by voice, 2026-12-28, later the same day). `User` is no special word.
   - What a step reads of Alice, such as her role, is of the Alice that the profiles in effect define, also while Bob is the one who acts.
-  - **Alice is an element type herself, written without quotes** (Dan, by voice, 2026-12-29): the profile defines her as a kind of `User`, and what she has are her members. `User` above her is a convention only, and Alice can stand without it. Quoted text in front of a type is for finding something on a page.
+  - **Alice is a type herself, a data type (part 48), written without quotes** (Dan, by voice, 2026-12-29): the profile defines her as a kind of `User`, and what she has are her members. `User` above her is a convention only, and Alice can stand without it. Quoted text in front of a type is for finding something on a page.
 
-| Element type | Is a kind of | Its members |
+| Data type | Is a kind of | Its members |
 |---|---|---|
 | `User` | none of the project's own | |
 | `Alice` | `User` | `role` "admin", `login` "alice" |
@@ -1167,12 +1168,12 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - `log Alice's role` logs "admin", and `enter Bob's login into the "Login" Textbox` types "bob".
 - **What a type finds of its kinds** (Dan, by voice, 2026-12-29):
   - **On a page** a type finds what its own query covers. A kind of it is found by it only where that query covers the kind too. So Dan's lock of 2026-12-10 stays.
-  - **A type for data always finds its kinds,** at every level below it, and nobody has to list them. `every User`, `the Users` and `the Users' role` are about Alice and Bob.
-  - Which of the two a type is follows from the root it starts from (part 46), so it needs no mark. As built, that is `Element` for what is on a screen and `Thing` for what is not.
+  - **A data type always finds its kinds,** and nobody has to list them. `every User`, `the Users` and `the Users' role` are about Alice and Bob.
+  - **A data type that has kinds is a parent only** (Dan, a little later): it is not found itself, and its values are the defaults for its kinds. So what is found, at every level, are the ones with no kind of their own (part 48).
+  - Which of the two a type is follows from the branch it starts from (part 48), so it needs no mark.
   - What is found is what the profiles in effect define.
-  - **The parent can count too** (Dan, by voice, 2026-12-29, a little later), as a plain Dropdown counts beside the kinds of Dropdown that its query covers. `User` is then one of `every User`.
   - **`the User`, with no `every` and no plural, is the first one,** whichever was defined first. It does not matter whether there are more.
-  - **What is decided for element types on a page holds for every element type, those for data too.** Built-ins are kept apart from it.
+  - **What else is decided for element types holds for data types too,** where it can. Built-ins are kept apart from it.
   - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides, field by field (below).
   - As built, a user is a definition in a profile too, `define('user', 'Alice', { values: { … } })`, but a kind of definition of its own and not an element type. A reference reads it, `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. An element type has to say how it is found on a page, and its members are read off the page and cannot be plain values. So no type goes without a query, and nothing goes through the kinds of a type.
 - **Two definitions of the same thing are put together field by field, at the top level only** (Dan, by voice, 2026-12-28, later the same day). This holds for the profiles of a list, and for what a profile inherits in its own definition.
@@ -1195,7 +1196,6 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Still open with Dan:**
   - How a list with none is written, and whether what stays under every list is left out of the step's text.
   - Whether the settings that a test or a block gives without a profile's name, `profile({ waitTime: 5000 })`, and those that a step has set before, stay in effect under a list. They have no name to be listed by.
-  - When the parent counts. Proposed: when it holds values of its own. An empty `User` leaves Alice and Bob, and a `User` with the `role` "customer" gives User, Alice and Bob.
   - Which one is defined first where the types come from two profiles of a list.
   - How a user is said to act, `$USER` and `$USERS`.
   - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
@@ -1221,7 +1221,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 | `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
 
 - **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in `$SETTING`.
-- **`Profile` is an ordinary element type for data,** as `User` is (part 45). It is there to name and find Shop. What counts in the block comes from what Shop holds and from the word that opens it (part 47): with `using` all of the table, with `in` or `for` only the plain values.
+- **`Profile` is an ordinary data type,** as `User` is (parts 45 and 48). It is there to name and find Shop. What counts in the block comes from what Shop holds and from the word that opens it (part 47): with `using` all of the table, with `in` or `for` only the plain values.
 - **Any data can inherit from other data,** and override, take away and add, field by field as in part 45. Where it inherits from is said in its definition, never in a step.
 - **One editor for it all** (Dan): the workbench edits any data in the editor it has for a profile, with what is inherited in gray, to override or to take away.
 - **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
@@ -1238,7 +1238,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
   - Only the first step down from a root has the `$`. What is a kind of `Row` names `Row`, and has the rest through it.
   - The `$` stands in the stored definition only. It never shows in a step, and the workbench shows no symbol: the parent is picked, and one of PlayBlocks' own has a color of its own, as the built-ins have (part 44).
-- **The built-ins are a third group,** beside the element types and the value types (Dan, by voice, 2026-12-29). A project defines the first two, PlayBlocks the third: `$BROWSER`, `$TAB`, `$SETTING`.
+- **The built-ins are a group of their own,** beside the element types and the value types (Dan, by voice, 2026-12-29), and PlayBlocks alone defines them: `$BROWSER`, `$TAB`, `$SETTING`. The data types are the fourth (part 48).
 - **A setting is a member of one built-in, `$SETTING`, and no kind of its own** (Dan, by voice, 2026-12-28, later the same day): "it makes more sense to think of wait time as a member of settings, not a variant of it".
   - So settings have no root of their own to start from.
   - It is written as any member of a built-in (part 44), in capitals, with a `_` between words (Dan, 2026-12-29), and read, referenced and set as one, also during a run:
@@ -1262,7 +1262,6 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Still open with Dan:**
   - How a setting inside another one is written in a step. In a reference it is a path, `{{$SETTING.TIMELINE.DIAGNOSIS}}`.
   - The names of the roots. `Element` is a word of the steps too, `click the focused Element`.
-  - The root for what is not on a screen, such as `User`, `Profile` or `Order`. As built that is `Thing`, one level above `Element`.
   - The words for the three things that are all called inheritance: a type that is a kind of another, data that takes over the contents of other data, and what counts for the steps nested in a block.
 - **As built:**
   - `for {{order}}, enter "{{city}}" into the Textbox` types the city of the order: the fields of data are in scope already. `in {{order}}, …` is refused, "nothing on the page".
@@ -1317,6 +1316,308 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Tried in a copy:** `using` as one more word beside `in` and `for` reads in front of a line, and the whole grammar stays free of conflicts. It then reads after a noun too, `click the Button using the "Shop" Profile`, as `for` does. A list with `, and` is refused after each of the three, as in every list today (part 14).
 - **Follow-up work:** code: `using` as an opener, and one shared definition for the three words with what is special to each; `in` with data and with profiles; `for` without a how-many word as no loop; `it` after `in`; a flow's own sets of values as ordinary profiles; profiles found wherever they are kept. The color as a role in the grammar. Generated docs, guide and tests.
 - **Principle wording:** none changed.
+
+**Part 48, the structure of all types, one root and four branches: decided** (Dan, by voice, 2026-12-29)
+
+- **Ruling:** four branches stand under the root: element types, value types, data types and built-ins. A data type that has variants is a parent only, and what is found are the ones with no variant of their own.
+- **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
+- **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
+- **Principle wording:** none changed.
+
+**In short**
+
+- Everything PlayBlocks can name in a step stands in one tree. The root is at the top, with four branches under it.
+- The branch a type starts from decides how it is written and how it is found.
+
+```
+root
+├── element types   Row, Contact Row, Button, Textbox
+├── value types     price, email, date
+├── data types      User, Alice, Bob, Order, Profile
+└── built-ins       $BROWSER, $TAB, $URL, $SETTING
+```
+
+| Branch | What it is | Who defines it | Written | Found |
+|---|---|---|---|---|
+| Element types | a thing on a screen | PlayBlocks and the project | a capital first: `Row` | by its query, on the page |
+| Value types | what a value is | PlayBlocks and the project | small letters: `price` | in the text of the context |
+| Data types | a thing in the project's data | the project | a capital first: `Alice` | by its definition, in the profiles in effect |
+| Built-ins | what PlayBlocks itself provides | PlayBlocks only | `$` and capitals: `$TAB` | by its name, in PlayBlocks |
+
+- **The tree itself is PlayBlocks' own.** A project cannot change which branches there are or what stands above what. What a branch brings along is a default, and can be given another meaning for any type.
+- **What works on everything stands on the root,** such as `count`:
+
+```
+log the Rows' count
+```
+
+```
+log the emails' count
+```
+
+```
+log the Users' count
+```
+
+- **Plain data is in no branch.** `city` "Oslo" in a profile is only a value, and a step reads it with a reference:
+
+```
+enter "{{city}}" into the "Search" Textbox
+```
+
+**Member or variant**
+
+- **A member** is something a type has. It stands inside the type, and a step reads it with `'s`:
+
+```
+log the 2nd Row's label
+```
+
+- **A variant** is a type of its own that names another one as its parent. It has the members of the parent too, and a step names it like any type:
+
+```
+click the 2nd Contact Row
+```
+
+- **Where the tree starts:** only the first type under a branch names the branch. `Row` starts from the element types, and `Contact Row` names only `Row`. In the stored definition the name of a branch has a `$`, which never shows in a step or in the workbench.
+
+**1. Element types**
+
+- **What:** a thing on a screen, such as a Row or a Button.
+- **Who:** PlayBlocks brings many, and a project adds its own or changes them.
+- **Found:** by the query in its definition, on the page or in the context the step is in.
+
+```
+in the "Contact" Section, click the "Go" Button
+```
+
+- **Quoted text in front** says which one on the page: `the "Go" Button`.
+- **Its members** are read off the page: `the 2nd Row's label`.
+- **Its variants are found by the parent only where the parent's query covers them.** To cover them is a choice. The page here has one plain Row and two Contact Rows:
+
+| The query of `Row` | `log the Rows' count` | `log the Contact Rows' count` |
+|---|---|---|
+| does not cover the Contact Rows | 1 | 2 |
+| covers them too | 3 | 2 |
+
+- **How many:** `the Row` is the first one found, and `every Row` is all of them.
+
+**2. Value types**
+
+- **What:** says what a value is, such as a price or a date. It never says where the value is from or whose it is.
+- **Who:** PlayBlocks brings many, and a project adds its own or changes them.
+- **Found:** in the text of the context.
+
+```
+in the 1st Row, ensure the emails' count is 4
+```
+
+- **Beside an element type** it stands in a filter, never right in front of the type:
+
+```
+click every Cell containing a date
+```
+
+```
+click every Cell that is a date
+```
+
+- **Its members:** it has no `label`, unless the project defines one for it.
+- **Its variants:** a value type can be a variant of another one. Whether the parent finds them is open (below).
+
+**3. Data types**
+
+- **What:** a thing in the project's data, such as a user, an order or a profile. `User` and `Profile` are types like any other.
+- **Who:** the project, in a profile.
+- **Written** without quotes, since Alice is a type herself.
+- **Its members are plain values,** written in the definition.
+- **Only a type with no variant of its own is found.** A type that has variants is a parent only: it is never found itself, and what stands in it is the default for its variants.
+
+| Data type | Variant of | `role` | `login` |
+|---|---|---|---|
+| `User` | | "customer" | |
+| `Alice` | `User` | "admin" | "alice" |
+| `Bob` | `User` | not given | "bob" |
+
+```
+log Alice's role
+```
+
+  - "admin", her own.
+
+```
+log Bob's role
+```
+
+  - "customer", the default from `User`.
+
+```
+log the Users' count
+```
+
+  - 2: Alice and Bob, and not `User`.
+
+```
+log every User's role
+```
+
+  - "admin" and then "customer".
+
+```
+log the User's role
+```
+
+  - "admin": without `every` and without a plural it is the first one, and Alice is defined before Bob.
+
+- **It is the same over several levels.** Alice now gets a variant `VIP Alice` with the `role` "vip":
+
+```
+User
+├── Alice
+│   └── VIP Alice
+└── Bob
+```
+
+```
+log the Users' count
+```
+
+  - 2: VIP Alice and Bob. Alice is a parent now.
+
+```
+log Alice's role
+```
+
+  - "vip", since VIP Alice is the only one found.
+
+```
+log VIP Alice's login
+```
+
+  - "alice", the default from Alice.
+
+- **To keep Alice as well,** VIP Alice is made a variant of `User` that takes over Alice's values. Then `every User` finds all three.
+
+**4. Built-ins**
+
+- **What:** what PlayBlocks itself provides, such as the browser, its tabs and the settings.
+- **Who:** PlayBlocks only. A project gives values to settings, but defines no built-in.
+- **Written** with a `$` and capitals, with a `_` between words. The `$` says that the name is looked up among PlayBlocks' own.
+
+| Written | Is |
+|---|---|
+| `click the 2nd Tab` | a Tab that the page draws, an element type |
+| `switch to the 2nd $TAB` | a tab of the browser, a built-in |
+
+- **Its members are in capitals too,** and each can be named with its path or without:
+
+```
+log the $SETTING's WAIT_TIME
+```
+
+```
+log $WAIT_TIME
+```
+
+- **Every built-in name has one meaning,** so the short form always works.
+- **Some can only be read, others can be changed in a run.** To change one that can only be read is an error:
+
+```
+set $WAIT_TIME to "20 seconds"
+```
+
+- **In a reference** it has the same name: `{{$TAB.TITLE}}`, `{{$WAIT_TIME}}`.
+- **A setting is a member of `$SETTING`,** and no type of its own. A plain value called `waitTime` in an order slows no click.
+- **It has no variants.** A tab is a member of the browser, not a variant of it.
+
+**What a profile does with the four**
+
+- **A profile is data that holds definitions and values.** With the Profile "Slow Shop" as an example:
+
+| In "Slow Shop" | Branch |
+|---|---|
+| `Row`, with a query of its own | element type |
+| `price`, with a format of its own | value type |
+| `Alice`, with the `role` "admin" | data type |
+| `WAIT_TIME` 20 seconds, in `$SETTING` | built-in |
+| `city` "Oslo" | none, a plain value |
+
+- **`using` puts all of it into effect** for the steps under it:
+
+```
+using the "Slow Shop" Profile:
+    click the 2nd Row
+```
+
+  - The Row is found by Slow Shop's query, and the click waits up to 20 seconds.
+
+- **`in` and `for` only open it to be read:**
+
+```
+in the "Slow Shop" Profile:
+    enter "{{city}}" into the "Search" Textbox
+    click the 2nd Row
+```
+
+  - It types "Oslo". The Row and the `WAIT_TIME` are those from before.
+
+- **Several profiles** are in effect all at once, and where two define the same thing the last one overrides, field by field:
+
+```
+using (the "Shop" Profile, and the "Bank" Profile):
+    log Alice's role
+```
+
+| Alice's | Shop | Bank | In the block |
+|---|---|---|---|
+| `role` | "admin" | "customer" | "customer" |
+| `login` | "alice" | not given | "alice" |
+
+- **Definitions are written in the project.** A step in a run can change the value of a setting, and never what a type is.
+
+**Side by side**
+
+| | Element types | Value types | Data types | Built-ins |
+|---|---|---|---|---|
+| Example | `the 2nd Row` | `the price` | `Alice` | `$TAB` |
+| A member | `the Row's label` | `the emails' count` | `Alice's role` | `the $TAB's TITLE` |
+| The parent finds its variants | where its query covers them | open | always | has none |
+| The parent itself is found | yes, by its query | open | not once it has variants | has none |
+| Changed in a run | no | no | no | some members |
+
+**Still open with Dan**
+
+- **Data that is found in a value,** such as a `Data Row` in `{{orders}}`. Proposed: it is found by its own query, as on a page, so that `log the Data Rows' count in {{orders}}` counts all the rows, also where the project adds a variant `Paid Row`.
+- **What a value type finds of its variants.**
+- **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
+- **Which one is first** where data types come from two profiles of a list.
+- **The names** of the root and of the four branches in a definition. `data` is taken: as built it is the name of the root of the value types.
+- **Whether `Thing` is still needed,** now that element types and data types stand side by side, and which members stand on the root and which on a branch: `label`, text and `value`. By part 41 `label` was to be a default for every thing, also in data, and that was said before data types had a branch of their own.
+- **Whether other definitions,** such as verbs and states, have a place in the tree.
+- **What is open on the built-ins alone** is in part 44, and on profiles in parts 45 and 47.
+
+**What the code does differently today**
+
+- **The tree:** there are two roots with nothing above them, `Thing` and `data`. `Element` stands under `Thing`, and so do `Data Table`, `Data Row` and `Data Cell`. The value types stand under `data`.
+- **`count`** is a member of `Thing` only: `the emails' count` is refused.
+- **Element types:** a variant is found by its parent only where the parent's query covers it, as ruled.
+- **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails.
+- **Data types:** there are none. A user is a definition of another kind, read as `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. A profile is found by its folder.
+- **Built-ins:** a `$` stands in references only, never in a step. Only the first name of a path is in capitals.
+- **Settings** are read as `the "waitTime" setting`.
+- **`using`** opens no block.
+- **The roots** can be given another parent by a project.
+
+**Follow-up work for this structure**
+
+- **Code:** the shared root and the four branches; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
+- **Workbench:** it says so where the first variant of a data type makes its parent one that is not found (proposed).
+- **Tests:** the cases for the consumer project below.
+- **Documents that need this structure,** none of them changed here:
+  - `docs/principles.md` and `AGENTS.md`: the lines on element types and value types, with the two other branches beside them.
+  - `docs/reference/element-types.md`, `value-types.md`, `definitions.md`, `settings.md` and `grammar-backbone.md`: made from the code, so their texts change at the source.
+  - The guide of the grammar and the README of each module that defines types.
+  - A page of its own for the structure, with the tree and one example for each branch.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -1712,13 +2013,17 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Kinds of a type on a page** (part 45), with 1 plain Row and 2 Contact Rows, a kind of `Row` that is found by a selector of its own, which the query of `Row` does not cover:
   - `ensure the Rows' count is 1` and `ensure the Contact Rows' count is 2` pass. With the selector in the query of `Row` too, `ensure the Rows' count is 3` passes.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer), all as kinds of `User`:
-  - With Shop in effect, `log every User's role` logs "admin" and then "guest", and `log the User's role` logs "admin", as Alice is defined before Bob. Here `User` holds nothing. With the `role` "customer" on `User`, defined before both, the first logs "customer", "admin" and "guest" and the second "customer" (as proposed, still open).
+  - With Shop in effect, `log every User's role` logs "admin" and then "guest", and `log the User's role` logs "admin", as Alice is defined before Bob. It is the same with the `role` "customer" on `User`.
   - With Shop in effect, `ensure Alice's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure Alice's role is "customer"` passes, and `ensure Bob's role is "guest"` fails, since there is no Bob.
   - With the list Shop, Bank, Alice's `role` is customer and Bob's is guest.
   - With the fields of the table in part 45 and the list Shop, Bank, Alice's `login` is alice, `password` has no value, and the `address` has the city "Oslo" and no `email`.
   - With the list Bank, Shop, the `role` is admin, the `password` "abc", and the `address` has the city "Rome" and the `email` "a@x.com".
   - The same for an element type: where Shop defines one by its `css` with `where: 'anywhere'`, and Bank gives only the `css`, the later `css` finds it, still on the whole page.
+- **Data types with variants** (part 48), with `User` (`role` "customer"), and its variants Alice (`role` "admin", `login` "alice") and Bob (`login` "bob"):
+  - `ensure the Users' count is 2` passes, `log every User's role` logs "admin" and then "customer", and `log Bob's role` logs "customer".
+  - With VIP Alice (`role` "vip") as a variant of Alice, `ensure the Users' count is 2` still passes. `log Alice's role` logs "vip", and `log VIP Alice's login` logs "alice".
+  - With VIP Alice as a variant of `User` that takes over Alice's values, `ensure the Users' count is 3` passes, and `log Alice's role` logs "admin".
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
