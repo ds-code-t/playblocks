@@ -32,8 +32,6 @@ Part 49 (2026-12-29) has the three contexts, definitions apart from data, `requi
 
 | # | Question | Example | Recommendation |
 |---|---|---|---|
-| 2a.1 | What may stand after `using`, now that regular data holds no definitions? It turns around "fine, with no warning" of part 47 | `using {{users.alice}}:` | only a profile. Anything else is an error that offers `for` |
-| 2a.2 | How a reference names a profile, now that a profile is no data | the name Shop saved as `which` | `using {{which}}:`, a bare reference as a piece of the grammar (part 36) |
 | 2a.3 | The title of a tab | `$TITLE` before | `TAB_TITLE`, as `TAB_URL` |
 
 # 3. What is left of the types, profiles and `$` names

@@ -1939,11 +1939,17 @@ using Shop:
 - **A step can be in all three at once, and none gets in the way of another** (Dan). Built-ins are no context of their own: a `TAB` is a place in the screen context, as a Table is, and a setting is a definition.
 - **Screen and data nest,** with the nearest looked at first. **An inner `using` replaces the outer one,** since only what it lists is on (part 45).
 - **`using` is for definitions only** (Dan). It opens nothing to look in or to read from.
+- **Only a definition file stands after `using`** (Dan, by voice, 2026-12-29). Anything else, as `using {{users.alice}}:`, is an error that offers `for`. It replaces "fine, with no warning" of part 47, whose reason is gone: regular data can hold no definitions.
+  - **It is written bare, as a plain name:** `using Shop:`. It names a definition and is not worked out to a value, so it has no curly brackets, and the three forms of a reference to data are not for it.
+  - **A dot points into it,** and only what stands under that point is put into effect: `using Shop.Checkout:` has the types and overrides inside Checkout, and nothing else of Shop's.
+  - **Curly brackets only where the name itself is saved,** `using {{which}}:`. In the blocks that is a reference pill, as everywhere.
 
 **Definitions are no regular data**
 
 - It replaces "everything is data" (part 46) and what part 47 said the same night of a profile as plain data. Regular data is JSON and the like. It is in the data context and is read with a reference.
-- **A profile** is one bundle of definitions, such as Shop, made in blocks. The word is only for talking about it. No step has it, and there is no type of that name.
+- **A profile** is one bundle of definitions, such as Shop: a definition file, kept apart from the files of regular data and drawn as blocks. The word is only for talking about it. No step has it, and there is no type of that name.
+  - A value in it can run code of its own each time it is read (Dan), which regular data cannot.
+  - How it is saved on disk is open (held call 86, not decided).
 - **What a profile can define:**
 
 | Kind | Is found, or stands | Example |
@@ -2399,10 +2405,9 @@ define User:
   - `for the Row, click the "Go" Button` clicks the 1st only.
   - Where Shop defines `Order Row`, Admin has the `login` "admin", and the flow "Checkout" types `{{login}}` and clicks the 1st Order Row: under `using Shop:`, `run "Checkout" using Admin` types "admin" and fails at the click. With both in the list it types and clicks.
   - In the workbench, a `using` added to that run starts with a pill for Shop.
-  - With Slow Shop in `data/profiles/slow-shop.ts`, whose `$key` is `slowShop`: `using {{profiles.slow-shop}}:`, `using {{key: slowShop}}:` and `using {{file: profiles/slow-shop.ts}}:` do what `using Slow Shop:` does. The same three after `in` and `for` do what `in Slow Shop:` does.
-  - With the name Slow Shop saved as `which`, `using {{which}}:` does what `using Slow Shop:` does.
+  - With Alice in `data/users/alice.yaml`, whose `$key` is `alice`: under `for` and under `in`, each of `{{users.alice}}`, `{{key: alice}}` and `{{file: users/alice.yaml}}` opens her, and `log "{{role}}"` logs her role.
   - Inside `using Shop:`, where Shop defines `Order Row` and has the `city` "Oslo", and Alice has the `role` "admin": under `for Alice:`, under `in Alice:` and under `using (Shop, and Alice):`, `click the 1st Order Row` clicks, and `{{city}}` and `{{role}}` give "Oslo" and "admin". Under `using Alice:` the click fails.
-  - `using the 2nd Row:` gives no error and no warning, in the workbench, in the log and in the run.
+  - `using the 2nd Row:` is an error that offers `in` and `for` (part 49).
   - Data that holds a setting for the whole run is refused after `using`, around a test, in a test and in a flow.
   - The same `city`, kept in a JSON, a YAML, an XML and a TypeScript file, is read by the same `{{city}}` under `for` with each of them.
   - In the workbench a `using` block put inside `using Shop:` holds a pill for Shop, and a fixed one for the project's default.
@@ -2457,6 +2462,8 @@ define User:
   - With `$WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's $WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
 - **Three contexts, and names without `$`** (part 49), with Shop, which defines `Order Row`, `URL` "https://shop.com" and `WAIT_TIME` "20 seconds", in a browser with two tabs:
   - Under `using Shop:`, `for {{users.alice}}:` and `in the "Orders" Table:`, `click the 1st Order Row` clicks in the Table, and `log "{{role}}"` logs Alice's.
+  - `using {{users.alice}}:` is an error that offers `for`. With the name Shop saved as `which`, `using {{which}}:` does what `using Shop:` does.
+  - Where Shop holds a Checkout that defines `Pay Row`, beside its own `Order Row`: under `using Shop.Checkout:`, `click the 1st Pay Row` clicks, and `click the 1st Order Row` is an error, as no such type is in effect.
   - `navigate to URL` goes to "https://shop.com", and `ensure TAB_URL contains "shop.com"` passes after it. `log "{{$_URL}}"` logs "https://shop.com", also with "x" saved as `url`, and `log "{{url}}"` logs "x".
   - `switch to the 2nd TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks one on the page.
   - `log WAIT_TIME` logs "20 seconds". A profile that defines a type `WAIT_TIME`, and one that defines two things with one name, are refused on saving. `set TAB_URL to "x"` is an error.
