@@ -1066,7 +1066,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `{{$BROWSER.TAB.TITLE}}`, `{{$BROWSER.NAME}}`, `{{$INITIATOR.OS.NAME}}`.
   - What a project or a profile defines itself is no built-in, and keeps its own spelling. So does what comes from outside, such as the name of an environment variable under `$INITIATOR` (follows from this, not asked).
 - **A member can be named directly, without its path** (Dan, by voice, 2026-12-29), in a step and in a reference, "because they're unique and the dollar sign indicates what map they're coming from": `log $WAIT_TIME` is `log the $SETTING's WAIT_TIME` (part 46).
-  - So it holds for a name that only one built-in has. `log $NAME` is an error, since a browser and a machine both have a name, and the whole path is written, `log the $BROWSER's NAME`. This follows from Dan's reason, and is not yet confirmed by Dan.
+  - **Every built-in name is unique,** so that the short form always works (Dan, by voice, 2026-12-29, later the same day): "give specific names so they don't conflict, like browser name versus machine name". There is no `$NAME`. A path has the same names as the short form, `log $BROWSER_NAME` and `log the $BROWSER's BROWSER_NAME`.
+  - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types and the value types under the shared root (part 46), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
@@ -1106,7 +1107,8 @@ for every Data Row in the "Users" Data Table:
 - **Still open with Dan:**
   - Whether the `$` stands only where a new lookup starts: on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`, and only at the start of a path, `{{$BROWSER.TAB.TITLE}}`.
   - Whether two spellings stop with an error: small letters, `{{$BROWSER.tab.title}}`, and a `$` in the middle of a path, `{{$BROWSER.$TAB.TITLE}}`.
-  - A short name that more than one built-in has, though it was ruled or is there already: an app has a title too, so `$TITLE`, and `$MACHINES`, the machines in use, is also the name of a setting.
+  - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
+  - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
   - A project can define names with a `$` and capitals of its own, `$BUILD`, so these do not always mean PlayBlocks' own, and such a name can be that of a built-in's member.
   - How a reference says the active tab.
   - Whether `{{$BROWSER}}` is the 1st browser too. As built it is the one in focus.
@@ -1120,7 +1122,7 @@ for every Data Row in the "Users" Data Table:
   - A `_` after the `$` reads in a reference, `{{$WAIT_TIME}}`, and finds nothing, as no built-in has that name.
   - What a browser can be given is named in quotes and in words, some by two names: `the Browser's "Locale" setting` and `"Language"` are the same.
 - **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
-- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; the short names, with an error where several built-ins have the name; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; the short names, and a check that every built-in name is unique, a project's own `$` names included; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **Part 45, a block lists the profiles in effect: decided, but for the wording** (Dan, by voice, 2026-12-28)
@@ -1629,7 +1631,7 @@ using the ("Shop", and "Slow") Profiles:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
   - A click on a Button that is not there fails after the time of `$WAIT_TIME`, not after two days.
   - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
-  - `set $TITLE to "Hello"` fails, as it can only be read. `log $NAME` fails, as several built-ins have a name.
+  - `set $TITLE to "Hello"` fails, as it can only be read. With a browser "Alice", `in the "Alice" $BROWSER, log $BROWSER_NAME` logs "Alice".
   - With the list Shop, Slow, where Shop's settings give only `WAIT_TIME` and Slow's only `STEP_PAUSE`, both hold.
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
   - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
