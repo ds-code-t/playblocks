@@ -2,73 +2,101 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-# 1. `count` and members of the whole set
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 are to ask.
 
-Ruled already: `count` works on everything (parts 41, 48), for value types too (part 35), and is compared with `greater than` (part 10).
+# 1. Left to ask
 
-| # | Question | Example | Recommendation | Check |
-|---|---|---|---|---|
-| 1.1 | Is a static member one that says something of the whole set, and not of each one? (asked, not answered) | `the Rows' count` is 3; `the Rows' label` is one for each Row | yes | |
-| 1.2 | What is `count` with none, and a plural's with one? | `every Button's count` with no Button | 0, and 1: the member is asked before the how-many word. Main does so. | 1 |
-| 1.4 | A field of the project with that name | an Order with `count: 5`: `the Order's count` | the field, 5, and the workbench warns | |
-| 1.5 | Where do the members stand? | `count` and text on the root, `label` on element types, `key` on data types | as in the example; it needs a clear yes for text, which held call 37 has as a conversion | 13, 32 |
-| 1.6 | How does a project write one of its own for the whole set? | `total` on `Order`: `the Orders' total` | to be worked out; a definition has no way to say it today | |
-| 1.7 | A count inside a filter | `click every Row with a Cells' count greater than {{n}}` | not needed: `with at least {{(n + 1)}} Cells` says it | |
-| 1.8 | A count of what is in a text, with none there | `(the emails in "{{note}}")'s count` | 0, by 1.2 | |
-
-# 2. What else can inherit
-
-That a profile inherits from a list of others, as `using` applies one, is ruled (part 49). The spelling, `INHERITS: (Shop, and Slow)`, is the chat's.
+**How-many words and what is missing.** Dan wants these looked at as a whole, so that no rule goes against another.
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 2.3 | For any definition, or for profiles only? | `define VIP Alice:` with `INHERITS: Alice` | any definition, one rule | |
+| 1.1 | `every` later in a phrase | `click the 1st Checkbox in every "Contact" Section` | `every` stands first only: `in every "Contact" Section, click the 1st Checkbox` | 16 |
+| 1.2 | With none there, when does an `if` fail and when is it skipped? | `if every Checkbox is checked, …` | `at least`, `exactly` and `a` skip, `at most` goes on, since it is true; the others fail | 5 |
+| 1.3 | The place is missing | `click any Checkbox in the "Contact" Section` with no such Section, and `in a "Contact" Section, ensure no "Go" Button exists` | the first passes with a warning, the second fails | 6 |
+| 1.4 | Does `a` pass over a disabled Button? | `click a "Save" Button` | either it does, or `a` is a duplicate of no word in an action | 12 |
+| 1.5 | Where the other words may stand, and `at most` in an action | `in at least 2 Rows, …`, `in 3 Rows, …`, `click no Checkbox`, `click at most 3 Checkboxes` with 8 | the first may, the second and third may not; the fourth fails | |
+| 1.6 | One goes away before its turn, with `every` or a plural | `click every "Pick" Button` | clicks the rest and passes, as on main | |
+| 1.7 | In a list of steps, does a hidden thing count as not there? | `(click the "Save" Button, or click the "OK" Button)` | yes, as on main | |
+| 1.8 | From the 2nd to the one before the last | `click the 2nd through 2nd to last Checkboxes` | leave it, it is rare | |
 
-# 2a. What part 49 leaves open
+**Members and names**
 
-Part 49 (2026-12-29) has the three contexts, definitions apart from data, `required`, and names with no `$`. The rows below still have the old spelling where nothing else about them changed.
+| # | Question | Example | Recommendation | Check |
+|---|---|---|---|---|
+| 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a word on the member's block, as `required` is | |
+| 1.10 | Where do the members stand? | `count` and text on everything, `label` on element types, `key` on data types | as in the example; text needs a clear yes, since held call 37 has it as a conversion | 13, 32 |
+| 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
+| 1.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$_LOOP}}` says what `{{pass}}` does | `pass` goes, the others get the mark of a built-in | |
 
-| # | Question | Example | Recommendation |
+**Definitions and browsers**
+
+| # | Question | Example | Recommendation | Check |
+|---|---|---|---|---|
+| 1.13 | A `using` with nothing in it | a block with every pill taken out | allowed; the project's default stays | |
+| 1.14 | Reading which profiles are on | `{{$_PROFILES}}` | yes, in the order of the list | |
+| 1.15 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a definition | keep, only as a note of who did it | |
+| 1.16 | `BROWSERS`: this test's, or the whole run's? | Dan's ruling of 2026-12-06 has the whole run, main this test | ask | |
+
+**At the end**
+
+| # | Question | Example | Recommendation | Check |
+|---|---|---|---|---|
+| 1.17 | The principle wordings, also of `AGENTS.md` 13 and 20 and "displayed" | "A variant … may only be stricter" | all in one go, each shown before and after | 20 to 28 |
+
+# 2. Answered
+
+"Ruled" is what Dan has said. "Follows" is read from his rulings by the chat, for Dan to correct.
+
+| Question | Example | Answer | By |
 |---|---|---|---|
-| 2a.3 | The title of a tab | `$TITLE` before | `TAB_TITLE`, as `TAB_URL` |
+| What is a static member? | `log the Rows' count` | it says something of all together, `label` of each one | ruled: Dan's own words of 2026-12-28 |
+| `count` with none, and a plural's with one | `log the Users' count` | 0, and 1 | ruled for a plural: parts 35 and 48; follows for `every` |
+| A count of what is in a text, with none there | `(the emails in "{{note}}")'s count` | 0 | follows: part 35 |
+| A field of the project's own called `count` | `log the Order's count` | its own counts | follows: part 41, any type can give its own |
+| A count inside a filter | `with at least {{(n + 1)}} Cells` | needs no wording of its own | follows: part 10 |
+| Can any definition inherit, or only a profile? | VIP Alice from Alice | any | ruled: part 46 |
+| The title of a tab | `log TAB_TITLE` | as `TAB_URL` | follows: part 49 |
+| Settings inside a setting | `TIMELINE` with only `DIAGNOSIS` given | the others stay | follows: part 49, a built-in is never removed |
+| A setting inside another, in a step | `set DIAGNOSIS to "full"` | by its own name, which is unique | follows: part 44 |
+| Does a value type find its variants? | `the date` | yes, and `epoch-seconds` stands beside it | follows: parts 48 and 49, one form for all |
+| Which is first across two profiles | `using (Shop, and Bank):` / `log the User's role` | the order of the list, then the order inside each | follows: part 45 |
+| Whose Alice under `in Bank:`? | `log Alice's role` | the line is gone: only `using` takes a profile | ruled: part 49 |
+| A type that is not defined | `ensure no Widget exists` | an error | follows: part 49, no such type is on |
+| Steps under a profile known only in the run | `using {{which}}:` | can be built, with a warning, and is checked when it runs | follows: part 30 |
+| A setting that a step has set, under `using` | `set WAIT_TIME to "20 seconds"`, then `using Shop:` | it stays, unless Shop gives one; what is pinned always stays | follows: part 49, built-ins come through; `AGENTS.md` 18 |
+| A definition that starts afresh | Bank's Alice without Shop's | Bank does not inherit from Shop | follows: part 49 |
+| `$USER` and `$USERS` | `log Alice's role` | both go | follows: part 49, Alice is a definition; Dan leaned to it |
+| The active tab in a reference | `{{$_TAB_TITLE}}` | with no tab named it is the active one | ruled: part 44 |
+| Small letters in a built-in | `{{$_browser}}` | an error that offers `BROWSER` | follows: part 49, reserved names |
+| Which one is `BROWSER`? | `log the BROWSER's BROWSER_NAME` | the 1st, or the one of the context | follows: part 43, as for a tab |
+| `the Page's url` | `ensure TAB_URL is "https://shop.com"` | goes | follows: part 44, one thing has one name |
+| `Active Element` | `the focused Element` | goes | follows: part 43 |
+| `TABS[1]` counts from 0 | `{{$_TABS[1]}}` is the 2nd | stays, as in every list there | follows: it is JSONata |
+| Plain `Browser` and `App` | `in the "Alice" BROWSER, …` | `BROWSER` and `APP` | ruled for `BROWSER`: part 49; follows for `APP` |
+| PlayBlocks' small names | `{{$_LOOP}}`, `{{$_STATUS}}` | capitals; functions keep theirs, `$count(…)` | follows: part 49 |
+| How long one line took | `{{Pay.$took}}` | is to work | ruled: 2026-12-05 |
+| `any` with a place word in a context phrase | `in any 3rd "Contact" Section, click at least 3 Checkboxes` | none is fine; each one found needs its 3 | follows: parts 9 and 27, and Dan's first yes |
+| A how-many word before a list | `click every (Button, and Checkbox)` | one flat list | ruled for a context phrase: part 49; follows for the rest |
+| `any of` before what is not written out | `the "Color" Dropdown's options contain "Red"` | refused, written so | follows: part 27 |
+| A plural in a filter | `click every Section with Checkboxes` | needs two | follows: part 8 |
+| `the only` after `in` in a phrase | `click the "Go" Button in exactly 1 Row` | refused, written so | follows: part 26 |
+| A thing named twice in a list | `click (the 1st Checkbox, and the "Terms" Checkbox)` | once | follows: parts 3 and 4 |
+| An adverb in a filter | `the Row immediately containing "A"` | with `containing` | follows: part 17 |
+| Does `does not exist` take `null`? | `ensure '{{x}}' does not exist` | yes | follows: part 6 |
+| Settings given to a step | `open a new Browser having ("Device" set to "iPhone 13", and "Locale" set to "fr-FR")` | a list like every other | follows: parts 14 and 3 |
+| A reference that brings in the refused form | `{{check}}` holds `contains "A"` where `containing` fits | it stops, and says what does not fit | follows: part 30 |
+| "Reads, but is not suggested" | `the 3rd 2 Checkboxes` | a mark in the grammar | follows: part 12 |
+| A reference inside a number | `"22{{x}}" number` | that wording; `'number: 22{{x}}'` stays refused | follows: held call 27 |
 
-# 3. What is left of the types, profiles and `$` names
+# 3. Parked, or for the build
 
-| # | Question | Example | Recommendation | Check |
-|---|---|---|---|---|
-| 3.3 | Settings inside a setting: replaced whole, or one by one? | `$TIMELINE:` with only `$DIAGNOSIS` under it | one by one for `$` names | 4 |
-| 3.5 | Does a value type always find its variants? | `the date` and `epoch-seconds` | yes, and `epoch-seconds` stands beside `date` | |
-| 3.7 | Which is first across two listed profiles | Shop has Alice, Bank has Bob: `the User` | the order of the list, then the order inside each | |
-| 3.8 | The name of the root, and the word `Thing` | `for every Thing in {{orders}}:` | `Thing` is the name of the root, and the line stays | 29 |
-| 3.10 | How a definition is saved | held call 86, TypeScript, one file for each | only when Dan brings it up | 34 |
-| 3.11 | Whose Alice under `in`? | `in Bank:` / `log Alice's role` | the one in effect; only `using` changes it | |
-| 3.13 | A type that is not defined | `ensure no Widget exists` passes on main | always an error | |
-| 3.14 | Steps under a profile known only in the run | `using {{which}}:` | a step is fine if one of the profiles can read it; the workbench says which cannot | |
-| 3.15 | Settings that a test or a step gives by itself, and pins, under a list | `set $WAIT_TIME to "20 seconds"`, then `using Shop:` | they stay, unless a listed profile gives the same; a pin always stays | 23 |
-| 3.16 | A definition that starts afresh | Bank's Alice without anything of Shop's | leave it out: fields are given as `null` | |
-| 3.17 | Verbs and states in the tree | `click`, `checked` | with the talk on overriding | |
+- How a definition is saved in its file (held call 86).
+- Verbs and states in the tree of types: with the talk on overriding.
+- A list of things looks for all at once, a list of steps for one after the other (part 32): after the next build.
+- What `active` and `selected` mean by default for the types not named in part 43: as each type is defined.
+- The words for what is called inheritance: a variant, a profile that inherits, a setting that holds for nested steps.
 
-# 4. The rest of the list of 2026-12-28, 16:07
-
-| # | Question | Example | Recommendation |
-|---|---|---|---|
-| 4.1 | A list with no profiles | was `using no Profiles:`, and needs another wording now that the word is gone | the project's default stays |
-| 4.2 | Reading which profiles are in effect | `{{$PROFILES}}`, `{{$PROFILE}}` | yes: all in the list, and the 1st of it; the default is not counted |
-| 4.3 | `$USER` and `$USERS` (Dan leaned to dropping both) | `log Alice's role` | both go |
-| 4.4 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a type | keep, only as a note of who did it |
-| 4.5 | The active tab in a reference | `{{$TABS[active].$TITLE}}` | yes |
-| 4.6 | Small letters in a path | `{{$BROWSER.tab.title}}` | an error that offers the right name |
-| 4.7 | Which browser is `$BROWSER`? | two browsers, Alice's in front | the 1st, as for every type; inside `in the "Alice" $BROWSER`, Alice's |
-| 4.8 | The address (Check 8) | `the Page's url` beside `$URL` | `the Page's url` goes |
-| 4.9 | `Active Element` | `the focused Element` | goes |
-| 4.10 | `$TABS[1]` counts from 0 | `{{$TABS[1]}}` is the 2nd | stays |
-| 4.11 | Plain `Browser` and `App` | `in the "Alice" $BROWSER, …` | both go, for `$BROWSER` and `$APP` |
-| 4.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$loop}}` says what `{{pass}}` does | `pass` goes; all of them get a `$` |
-| 4.13 | PlayBlocks' own small names | `$loop`, `$status` | capitals, as all built-ins: `{{$_LOOP}}`. Functions keep theirs, `$count(…)` |
-| 4.14 | `$BROWSERS`: this test's, or the whole run's? | Dan's ruling of 2026-12-06 has the whole run, main this test | ask |
-| 4.15 | How long one line took | `{{Pay.$took}}` gives nothing on main | it should work, by Dan's ruling of 2026-12-05 |
-
-# 5. The names table (on hold by Dan)
+# 4. The names table (on hold by Dan)
 
 - The proposals are in `/mnt/project-files/review/built-in-names.md`, the shared folder of this project, not in the repo.
 - To ask from it: `$OS_NAME` alone is the machine where the action takes place; `$TITLE` is the tab's and `$APP_TITLE` the app's; the setting `machines` becomes `$KNOWN_MACHINES`.
@@ -77,45 +105,15 @@ Part 49 (2026-12-29) has the three contexts, definitions apart from data, `requi
 log $OS_NAME
 ```
 
-# 6. All how-many words together
-
-Dan wants them looked at as a whole, so that no rule goes against another.
-
-| # | Question | Example | Recommendation | Check |
-|---|---|---|---|---|
-| 6.1 | `every` later in a phrase | `click the 1st Checkbox in every "Contact" Section` | `every` stands first only: `in every "Contact" Section, click the 1st Checkbox` | 16 |
-| 6.2 | `any` with a place word in a context phrase | `in any 3rd "Contact" Section, click at least 3 Checkboxes` | none is fine; each one found needs its 3 | 15 |
-| 6.3 | When an `if` fails and when it is skipped, with none there | `if every Checkbox is checked, …` | words that count, and `a`, skip; the others fail | 5 |
-| 6.4 | A missing place in an `if`, and with `a` | `in a "Contact" Section, ensure no "Go" Button exists` | fails with no Section | 6 |
-| 6.5 | Is a disabled Button passed over by `a`? | `click a "Save" Button` | no | 12 |
-| 6.6 | Before a list without `of`, in an action and an assertion. In a context phrase part 49 has it: one flat list | `ensure at least 3 (Buttons, or Checkboxes) exist` | the same, one flat list | |
-| 6.7 | Never asked: `at least`, `at most` in a context phrase; a plain 3 in a context phrase or a filter; `no` in an action | `click no Checkbox` | the first two may, the others may not | |
-| 6.8 | `any of` before what is not written out | `"Red" is any of (the "Color" Dropdown's options)` | `the "Color" Dropdown's options contain "Red"` | |
-| 6.9 | A plural further along | `click every Section with Checkboxes` | needs two | |
-| 6.10 | Fewer done, with `every` or a plural | `click every "Pick" Button`, one goes away | clicks the rest and passes, as on main | |
-| 6.11 | `the only` after `in` in a phrase | `click the "Go" Button in the only Row` | `in exactly 1 Row` | |
-| 6.12 | A thing named twice in a list | `click (the 1st Checkbox, and the "Terms" Checkbox)` | once | 11 |
-
-# 7. Small ones on the grammar
-
-| # | Question | Example | Recommendation |
-|---|---|---|---|
-| 7.1 | An adverb in a filter | `the Row immediately containing "A"` | with `containing` |
-| 7.2 | Does `does not exist` take `null`? | `ensure '{{x}}' does not exist` | yes |
-| 7.3 | Settings given to a step | `open a new Browser having ("Device" set to "iPhone 13", and "Locale" set to "fr-FR")` | a list like every other |
-| 7.4 | A reference that brings in the refused form (Check 26) | `{{check}}` holds `contains "A"` where `containing` fits | ask |
-| 7.5 | The principle wordings (Check 20 to 28), `AGENTS.md` 20, now that a changed definition is no copy (part 48), and `AGENTS.md` 13, "never by file path", beside the three forms of a reference (part 47) | "A variant … may only be stricter" | all in one go, each shown before and after |
-| 7.6 | "Reads, but is not suggested" (Check 17) | `the 3rd 2 Checkboxes` | a mark in the grammar |
-
-# 8. The review of unnecessary forms (part 16)
+# 5. The review of unnecessary forms (part 16)
 
 Once the grammar is settled. Each pair says the same: `every Checkbox` and `all of the Checkboxes`; `at least 2 Rows` and `at least 2 of the Rows`; `("A", and "B")` and `all of ("A", and "B")`; `not ("A", or "B")` and `none of ("A", and "B")`.
 
 - **Recommendation:** the first of each stays, and in the last pair both do.
 
-# 9. What can be overridden
+# 6. What can be overridden
 
-Parked by Dan until 1 and 6 are settled. It covers the failure on none for a plural, `the` and `any`; what counts where no word is written; and what is core grammar logic (Check 24).
+Parked by Dan until the how-many words are settled. It covers the failure on none for a plural, `the` and `any`; what counts where no word is written; and what is core grammar logic (Check 24).
 
 ```
 click the Checkboxes
@@ -124,13 +122,13 @@ click the Checkboxes
 - With one Checkbox it fails. How does a project change that? Only `every` has a setting today.
 - Input: https://claude.ai/artifact/GTqGiaeMUQ2eNv5GSWpdrH, the check of the principles.
 
-# 10. The editor investigation
+# 7. The editor investigation
 
 After the grammar (parts 12, 13, 37): the whole editor and the recorder, against "the grammar is the single source".
 
 - Example: a Cell block with "A" and "B" inside a Row block is written as a line that says "B" of the Row.
 
-# 11. Cornerstones 0.3 to 0.8
+# 8. Cornerstones 0.3 to 0.8
 
 `docs/review/2026-12-24-open-items-triage.md` has the summary, the options and the lean of each. What 0.1 and 0.2 already answer:
 
@@ -143,6 +141,6 @@ After the grammar (parts 12, 13, 37): the whole editor and the recorder, against
 | 0.7 | hiding secrets | nothing | `Welcome1` is typed, and `Welcome back` is starred |
 | 0.8 | what counts as proved | nothing; held call 57 (locked) and the rule of 2026-12-24 disagree | an urgent fix of a fix: a second pass or not |
 
-# 12. Chats A to O
+# 9. Chats A to O
 
 By the triage page, Quick batches first. A to F, I, K, N and O need the cornerstones recorded.
