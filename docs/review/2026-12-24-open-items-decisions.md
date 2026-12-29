@@ -1378,7 +1378,7 @@ enter "{{city}}" into the "Search" Textbox
 log the 2nd Row's label
 ```
 
-- **A variant** is a type of its own that names another one as its parent. It has the members of the parent too, and a step names it like any type:
+- **A variant** is a type of its own that is defined inside another one, its parent. It has the members of the parent too, and a step names it like any type:
 
 ```
 click the 2nd Contact Row
@@ -1464,7 +1464,8 @@ define Search Row:
 | `Bob`, inside `User` | gray | Shop's |
 | `Carol`, inside `User` | normal | Bank's own |
 
-  - A gray one can be changed or removed in Bank, and that holds for Bank only. Shop still has it.
+  - A gray type or member can be changed or removed in Bank, and that holds for Bank only. Shop still has it.
+  - To remove a type removes its variants too, since they stand inside it (Dan). With `User` removed in Bank, Alice and Bob are gone there as well, and Shop still has all three.
 - **What is inherited comes in gray at every level,** and is overridden one by one: the variants of a type, its members, and its `$` names such as `$QUERY`. Only what is changed is replaced, and the last one wins.
 - **Settings have the same form.** `$SETTING` is there already, from PlayBlocks, with all its members. Shop gives `WAIT_TIME` as in the example above, and Bank, which inherits from Shop, gives another one:
 
@@ -1532,7 +1533,7 @@ click every Cell that is a date
 - **What:** a thing in the project's data, such as a user, an order or a profile. `User` and `Profile` are types like any other.
 - **Who:** the project, in a profile.
 - **Written** without quotes, since Alice is a type herself.
-- **Its members are plain values,** written in the definition.
+- **Its members** are written in the definition, as values or as objects.
 - **There are two sorts, and they are kept apart:** what the project defines, and what a step finds.
 
 | | Example | What counts |
@@ -1607,7 +1608,7 @@ log VIP Alice's login
 
   - "alice", the default from Alice.
 
-- **To keep Alice as well,** VIP Alice is made a variant of `User` that takes over Alice's values. Then `every User` finds all three.
+- **To keep Alice as well,** VIP Alice is made a variant of `User` that takes over Alice's values. Then `every User` finds all three. How that is written is open (below).
 
 **Data types that are found**
 
@@ -1718,11 +1719,11 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 - **What a value type finds of its variants.**
 - **What it means to remove a setting,** such as `WAIT_TIME`, since a step always waits for some time. Proposed: a setting can be changed and not removed, and a value given in a profile can be taken back, so that the inherited one counts again.
-- **What happens to Alice where `User` is removed.** Proposed: what is nested goes with it, and the block says so first.
+- **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
 - **Which one is first** where data types come from two profiles of a list.
-- **The names** of the root and of the four branches in a definition. `data` is taken: as built it is the name of the root of the value types.
+- **The name of the root.**
 - **What becomes of the word `Thing` in a step.** As built `for every Thing in {{orders}}:` takes each item of a list, whatever it is, and no other word does that. Proposed: `Thing` is the name of the root itself, so that the line stays as it is.
 - **Where the members stand that every type of a branch has.** Proposed, and any type can give its own instead:
 
@@ -1746,6 +1747,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Value types:** a variant is found only by its own name. In a text with only a variant of `part-no` in it, `contains a part-no` fails.
 - **Data types:** there are none. A user is a definition of another kind, read as `{{$USERS.Alice.role}}`, and `log Alice's role` is refused. A profile is found by its folder.
 - **Definitions** are each written on their own in TypeScript, `define('element type', 'Contact Row', { base: 'row', … })`, with the parent named beside the rest and no nesting.
+- **A type that is taken away** leaves its variants: with `Row` switched off in a profile, a variant of it is still found.
 - **A member given as a plain text** is no value: for an element type it is the query it is read by, `status: 'css=.status'`, and for a value type the kind it is, `office: 'number'`.
 - **Built-ins:** a `$` stands in references only, never in a step. Only the first name of a path is in capitals.
 - **Settings** are read as `the "waitTime" setting`.
@@ -1754,8 +1756,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 **Follow-up work for this structure**
 
-- **Code:** the shared root and the four branches; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
-- **Workbench:** it says so where the first variant of a data type makes its parent one that is not found (proposed).
+- **Code:** the shared root and the four branches; the variants of a type gone with it when it is removed; a plain text as the value in every member; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
+- **Workbench:** the one form for every definition, with what is inherited in gray, to change and to remove. When a type with variants is removed, it says first which ones go too (proposed). It also says so where the first variant of a data type makes its parent one that is not found (proposed).
 - **Tests:** all of this is to be tested in a consumer project (Dan), once it is built. The cases are in the list for the consumer project.
 - **Documents that need this structure,** none of them changed here:
   - `docs/principles.md` and `AGENTS.md`: the lines on element types and value types, with the two other branches beside them.
@@ -2171,6 +2173,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **How a definition is written** (part 48), in the workbench, with the profile Shop as in the example of part 48 and a profile Bank that inherits from it:
   - Under the line for data types, Bank shows `User`, Alice and Bob in gray. With Carol (`role` "guest") added inside `User`, and Bank in effect, `ensure the Users' count is 3` passes.
   - With Bob removed in Bank, `ensure the Users' count is 2` passes with Bank in effect: Alice and Carol. With Shop in effect Bob is still there.
+  - With `User` removed in Bank, `log Alice's role` fails with Bank in effect, as there is no Alice, and logs "admin" with Shop.
   - With Alice's `role` changed in Bank, `log Alice's role` logs the new one with Bank in effect, and "admin" with Shop.
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
   - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
