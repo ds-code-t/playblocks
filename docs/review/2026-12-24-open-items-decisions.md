@@ -1155,7 +1155,8 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **In the workbench** a new block starts with the profiles in effect at that place filled in, to add to, replace or remove from (Dan).
 - **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
 - **A user is no profile. A profile defines the type `User` and its users,** as it defines any other type (Dan, by voice, 2026-12-28, later the same day). `User` is no special word.
-  - `ensure the "Alice" User's role is "admin"` reads the Alice that the profiles in effect define, also while Bob is the one who acts.
+  - What a step reads of Alice, such as her role, is of the Alice that the profiles in effect define, also while Bob is the one who acts.
+  - **How Alice is written in a step is open.** Dan (2026-12-29) sees Alice as an element type that the profile defines, with `User` above her as a convention only, and not as a name in quotes: quoted text in front of a type is for finding something on a page. So `the "Alice" User` is not decided, wherever it stands in these notes.
   - So the profiles in effect decide which users there are, and where two of them define an Alice, the later one in the list overrides, field by field (below).
   - As built, a user is a definition in a profile too, `define('user', 'Alice', { values: { … } })`, but a kind of its own and not an element type. `the "Alice" User's role` is refused; a reference reads it, `{{$USERS.Alice.role}}`.
 - **Two definitions of the same thing are put together field by field, at the top level only** (Dan, by voice, 2026-12-28, later the same day). This holds for the profiles of a list, and for what a profile inherits in its own definition.
@@ -1178,6 +1179,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **Still open with Dan:**
   - How a list with none is written, and whether what stays under every list is left out of the step's text.
   - Whether the settings that a test or a block gives without a profile's name, `profile({ waitTime: 5000 })`, and those that a step has set before, stay in effect under a list. They have no name to be listed by.
+  - How a user is written in a step (above).
   - How a user is said to act, `$USER` and `$USERS`.
   - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
   - A built-in to read which profiles are in effect.
@@ -1284,7 +1286,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 - **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
 - **Still open with Dan:**
   - How the steps under a reference are checked before the run, where a type or a word is there in only some of the profiles it could be.
-  - Whose Alice `in the "Bank" Profile, log the "Alice" User's role` reads.
+  - Whose Alice a step under `in the "Bank" Profile:` reads, where another profile that defines an Alice is in effect. It hangs on how a user is written (part 45).
   - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
 - **As built, what goes against it:**
   - `using` opens no line. It reads after `run` only, where "admin" is a set of values of that flow and not a profile of the project.
@@ -1690,9 +1692,9 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
   - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
   - In the workbench a `using` block put inside `using the "Shop" Profile:` holds a pill for Shop, and a fixed one for the project's default.
-- **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
-  - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
-  - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
+- **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer). How a user is written in a step is open, so each line says only what is read:
+  - With Shop in effect, Alice's `role` is admin, also while Bob is the one who acts.
+  - With Bank in effect, Alice's `role` is customer, and a step that reads Bob's fails, since there is no Bob.
   - With the list Shop, Bank, Alice's `role` is customer and Bob's is guest.
   - With the fields of the table in part 45 and the list Shop, Bank, Alice's `login` is alice, `password` has no value, and the `address` has the city "Oslo" and no `email`.
   - With the list Bank, Shop, the `role` is admin, the `password` "abc", and the `address` has the city "Rome" and the `email` "a@x.com".
