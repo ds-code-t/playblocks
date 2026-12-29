@@ -1075,6 +1075,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - **Every built-in name is unique,** so that the short form always works (Dan, by voice, 2026-12-29, later the same day): "give specific names so they don't conflict, like browser name versus machine name". There is no `$NAME`. A path has the same names as the short form, `log $BROWSER_NAME` and `log the $BROWSER's BROWSER_NAME`.
   - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
   - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
+- **The `$` stands wherever a name of the project's could stand too** (Dan, by voice, 2026-12-29, part 48): on `$BROWSER` at the start of a path, on `$WAIT_TIME` by itself, and on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`. Inside a built-in only PlayBlocks' own names stand, so the names further along have none: `{{$BROWSER.TAB.TITLE}}`, `the $SETTING's WAIT_TIME`.
 - **Some built-ins can only be read, and others can be changed during a run** (Dan, by voice, 2026-12-29), by the whole path or by the short form: `set $WAIT_TIME to "20 seconds"`. To set one that can only be read, `set $TITLE to "Hello"`, is an error. Each member says which it is.
 - **They are types of a kind of their own,** built in, beside the element types, the value types and the data types under the shared root (part 48), and follow the same rules for contexts as any other type. They stand beside page and data (part 35): each thing looks in the nearest context that can hold it.
 
@@ -1111,7 +1112,6 @@ for every Data Row in the "Users" Data Table:
 
   - It replaces the meaning of 2026-12-03, by which `$BROWSER.tab` is the tab in front.
 - **Still open with Dan:**
-  - Whether the `$` stands only where a new lookup starts: on each built-in of a step, `click the 2nd Tab in the 3rd $TAB`, and only at the start of a path, `{{$BROWSER.TAB.TITLE}}`.
   - Whether two spellings stop with an error: small letters, `{{$BROWSER.tab.title}}`, and a `$` in the middle of a path, `{{$BROWSER.$TAB.TITLE}}`.
   - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
   - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
@@ -1438,6 +1438,23 @@ define Alice:
 | `address:` with `city: "Denver"` under it | an object, which has a city |
 | `phone:` with `$QUERY: "td.phone"` under it | an object, which says how the phone is found |
 
+- **The `$` marks a name of PlayBlocks' own wherever a name of the project's could stand too** (Dan). So the two never collide:
+
+```
+define Search Row:
+    $QUERY: "tr.search"
+    query:
+        $QUERY: "td.query"
+```
+
+| Written | Is |
+|---|---|
+| `$QUERY` | PlayBlocks' own: how to find it |
+| `query` | the project's own member, here a cell of that Row |
+| `WAIT_TIME` inside `$SETTING` | PlayBlocks' own. Nothing of the project's can stand there, so it has no `$` |
+| `$WAIT_TIME` by itself in a step | the same setting. The project's own names can stand there, so it has the `$` |
+
+  - A data type can have a field `query` too, `query: "all open orders"`, and that is only its value.
 - **A profile that inherits from another** shows the inherited definitions in gray. Bank inherits from Shop, which has `User` with Alice and Bob, and adds Carol:
 
 | Under `define data type:` in Bank | Shown | Whose |
@@ -1739,7 +1756,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 - **Code:** the shared root and the four branches; data types, found by their definitions, with the parent as the default; the built-ins and the settings as in parts 44 and 46; a refusal where a project gives a root another parent.
 - **Workbench:** it says so where the first variant of a data type makes its parent one that is not found (proposed).
-- **Tests:** the cases for the consumer project below.
+- **Tests:** all of this is to be tested in a consumer project (Dan), once it is built. The cases are in the list for the consumer project.
 - **Documents that need this structure,** none of them changed here:
   - `docs/principles.md` and `AGENTS.md`: the lines on element types and value types, with the two other branches beside them.
   - `docs/reference/element-types.md`, `value-types.md`, `definitions.md`, `settings.md` and `grammar-backbone.md`: made from the code, so their texts change at the source.
@@ -2158,6 +2175,10 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With Shop in effect, `click the 2nd Contact Row` finds it by `tr.contact`, and `log the 2nd Contact Row's phone` logs the text of its `td.phone`, and not "td.phone".
   - With `STEP_PAUSE` given in Bank, `log $WAIT_TIME` logs "20 seconds" and `log $STEP_PAUSE` logs "1 second" with Bank in effect. With `WAIT_TIME` given in Bank as well, Bank's counts with Bank in effect, and "20 seconds" with Shop.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
+- **Names of PlayBlocks' own beside those of the project** (part 48):
+  - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
+  - With a data type `Report` that has `query` "all open orders", `log the Report's query` logs "all open orders".
+  - With `WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
