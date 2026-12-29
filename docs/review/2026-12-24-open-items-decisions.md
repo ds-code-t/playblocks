@@ -1321,6 +1321,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
 - **Ruling:** four branches stand under the root: element types, value types, data types and built-ins. A data type that has variants is a parent only, and what is found are the ones with no variant of their own.
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
+- **That holds for what the project defines.** What is found in a value, such as the orders a server sends, is what is really there (Dan, by voice, the same day).
 - **`Thing` goes as a level between the root and the types** (Dan, by voice, the same day), as the root does its work.
 - **Dan wants this structure documented clearly and in full.** The rest of this part is that text. It brings together parts 41 and 44 to 47, and says "variant" for what they call a kind.
 - **Principle wording:** none changed.
@@ -1342,7 +1343,7 @@ root
 |---|---|---|---|---|
 | Element types | a thing on a screen | PlayBlocks and the project | a capital first: `Row` | by its query, on the page |
 | Value types | what a value is | PlayBlocks and the project | small letters: `price` | in the text of the context |
-| Data types | a thing in the project's data | the project | a capital first: `Alice` | by its definition, in the profiles in effect |
+| Data types | a thing in the project's data | the project | a capital first: `Alice` | by its definition, in the profiles in effect, or in a value |
 | Built-ins | what PlayBlocks itself provides | PlayBlocks only | `$` and capitals: `$TAB` | by its name, in PlayBlocks |
 
 - **The tree itself is PlayBlocks' own.** A project cannot change which branches there are or what stands above what. What a branch brings along is a default, and can be given another meaning for any type.
@@ -1433,6 +1434,15 @@ click every Cell that is a date
 - **Who:** the project, in a profile.
 - **Written** without quotes, since Alice is a type herself.
 - **Its members are plain values,** written in the definition.
+- **There are two sorts, and they are kept apart:** what the project defines, and what a step finds.
+
+| | Example | What counts |
+|---|---|---|
+| Defined: the definition is the thing | `Alice`, `Bob` | the variants |
+| Found: the definition only says how to find it | `Order`, for the orders a server sends | what is really there |
+
+**Data types that are defined**
+
 - **Only a type with no variant of its own is found.** A type that has variants is a parent only: it is never found itself, and what stands in it is the default for its variants.
 
 | Data type | Variant of | `role` | `login` |
@@ -1499,6 +1509,24 @@ log VIP Alice's login
   - "alice", the default from Alice.
 
 - **To keep Alice as well,** VIP Alice is made a variant of `User` that takes over Alice's values. Then `every User` finds all three.
+
+**Data types that are found**
+
+- **They work as element types do on a page.** The definition says how to find them, and is not one of them itself. A server sends these three, saved as `orders`:
+
+| number | status |
+|---|---|
+| 101 | open |
+| 102 | open |
+| 103 | paid |
+
+- `Order` finds every row in `orders`:
+
+```
+log the Orders' count
+```
+
+  - 3, what the server sent. It is still 3 where the project adds a variant `Paid Order` for the paid ones.
 
 **4. Built-ins**
 
@@ -1583,13 +1611,12 @@ using (the "Shop" Profile, and the "Bank" Profile):
 |---|---|---|---|---|
 | Example | `the 2nd Row` | `the price` | `Alice` | `$TAB` |
 | A member | `the Row's label` | `the emails' count` | `Alice's role` | `the $TAB's TITLE` |
-| The parent finds its variants | where its query covers them | open | always | has none |
-| The parent itself is found | yes, by its query | open | not once it has variants | has none |
+| The parent finds its variants | where its query covers them | open | defined: always; found: as for element types | has none |
+| The parent itself is found | yes, by its query | open | defined: not once it has variants; found: yes | has none |
 | Changed in a run | no | no | no | some members |
 
 **Still open with Dan**
 
-- **Data that is found in a value,** such as a `Data Row` in `{{orders}}`. Proposed: it is found by its own query, as on a page, so that `log the Data Rows' count in {{orders}}` counts all the rows, also where the project adds a variant `Paid Row`.
 - **What a value type finds of its variants.**
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
 - **Which one is first** where data types come from two profiles of a list.
@@ -2037,6 +2064,8 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `ensure the Users' count is 2` passes, `log every User's role` logs "admin" and then "customer", and `log Bob's role` logs "customer".
   - With VIP Alice (`role` "vip") as a variant of Alice, `ensure the Users' count is 2` still passes. `log Alice's role` logs "vip", and `log VIP Alice's login` logs "alice".
   - With VIP Alice as a variant of `User` that takes over Alice's values, `ensure the Users' count is 3` passes, and `log Alice's role` logs "admin".
+- **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
+  - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
   - `ensure exactly 3 Checkboxes are checked` passes. With 1 checked as well it fails, and with only 2 and 3 checked it fails.
   - `ensure the only 3 Checkboxes are checked` fails: there are 5. With 3 Checkboxes, all checked, it passes, and with one of the 3 not checked it fails.
