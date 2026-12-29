@@ -1065,6 +1065,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 44, the built-ins `$BROWSER`, `$TAB` and `$URL` in a step: decided** (Dan, by voice, 2026-12-28)
 
+Read it with part 49, which is later and counts where the two differ.
+
 - **Ruling:** what PlayBlocks itself provides is written with `$` and capitals, in a step as in a reference. One thing has one name.
 
 | Written | Is |
@@ -1221,6 +1223,8 @@ using (Shop, and Slow):
 
 **Part 46, everything is data, and what a thing inherits from decides how it is used: decided** (Dan, by voice, 2026-12-28)
 
+Read it with part 49, which is later and counts where the two differ.
+
 - **Ruling:** a profile is data like any other. It is no kind of its own, and neither is a user. What a step can do with something in it follows from what that thing inherits from. With Shop as an example:
 
 | In Shop | Inherits from | How a step uses it |
@@ -1291,6 +1295,8 @@ using (Shop, and Slow):
 
 **Part 47, the words that open a context, `in`, `for` and `using`: decided** (Dan, by voice, 2026-12-29)
 
+Read it with part 49, which is later and counts where the two differ.
+
 - **`in` and `for` open something for the steps under it,** and mean the same by default, on the page and for data. A type can give either another meaning. It goes with what Dan locked on 2026-12-13, that `for` is a similar word to `in` and that only a how-many word makes a loop.
 - **`using` does that too, and puts the definitions in it into effect:** the element types, the value types, and the settings and other built-ins.
 - **With the profile Slow Shop,** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `$WAIT_TIME` of 20 seconds:
@@ -1355,6 +1361,8 @@ using (Shop, and Slow):
 - **Principle wording:** none changed.
 
 **Part 48, the structure of all types, one root and four branches: decided** (Dan, by voice, 2026-12-29)
+
+Read it with part 49, which is later and counts where the two differ.
 
 - **Ruling:** four branches stand under the root: element types, value types, data types and built-ins. A data type that has variants is a parent only, and what is found are the ones with no variant of their own.
 - **It replaces** what Dan said a little earlier the same day, that `User` can count as one of the users.
@@ -1909,6 +1917,95 @@ using (Shop, and Bank):
   - The guide of the grammar and the README of each module that defines types.
   - A page of its own for the structure, with the tree and one example for each branch.
 
+**Part 49, three contexts, definitions as a kind of their own, and names without `$`: decided** (Dan, by voice, 2026-12-29)
+
+It is the last word on what it covers. Parts 44, 46, 47 and 48 are read with it: where they have a `$` in a name, or call a profile or Alice data, this part counts. Their examples are not respelled yet.
+
+**The three contexts**
+
+| Context | It answers | Put there by | Example |
+|---|---|---|---|
+| the screen context | where to look, in a web page or an app | `in`, `for` | the "Orders" Table, the 2nd `TAB` |
+| the data context | what can be read | `in`, `for` | a JSON file, an Order, a Data Row |
+| the definition context | which definitions are on | `using`, and only `using` | Shop |
+
+```
+using Shop:
+    for every Data Row in the "Orders" Data Table:
+        in the "Contact" Section:
+            click the 1st Order Row
+```
+
+- **A step can be in all three at once, and none gets in the way of another** (Dan). Built-ins are no context of their own: a `TAB` is a place in the screen context, as a Table is, and a setting is a definition.
+- **Screen and data nest,** with the nearest looked at first. **An inner `using` replaces the outer one,** since only what it lists is on (part 45).
+- **`using` is for definitions only** (Dan). It opens nothing to look in or to read from.
+
+**Definitions are no regular data**
+
+- It replaces "everything is data" (part 46) and what part 47 said the same night of a profile as plain data. Regular data is JSON and the like. It is in the data context and is read with a reference.
+- **A profile** is one bundle of definitions, such as Shop, made in blocks. The word is only for talking about it. No step has it, and there is no type of that name.
+- **What a profile can define:**
+
+| Kind | Is found, or stands | Example |
+|---|---|---|
+| element type | on the screen | `Row`, `Submit Button` |
+| value type | in a text | `price`, `address` |
+| data type | in data | `Order`, `Data Row`, `Data Cell` |
+| entity type | in the profile itself | `User`, `Alice` |
+
+  - As built `Data Row` and `Data Cell` are element types.
+  - Defined and found data (part 48) are now two kinds. What part 48 says of defined data holds for entity types: a parent gives defaults, and only the leaves count.
+- **They all have one form and one grammar** (Dan): members, variants, and a value where there is one. A definition can also hold just a value, as `URL` in Shop: `navigate to URL`. In a step it stands bare, with no braces and no quotes.
+- **A name may not clash with another definition's,** of whatever kind.
+- **Built-ins are definitions that are always there.** Their names are in capitals and reserved: `TAB`, `BROWSER`, `TAB_URL`, `WAIT_TIME`. Nobody can define one of them anew or remove it. A setting is one of them and can be given a value, by a profile or by a step; a read-only one such as `TAB_URL` cannot. There is no `$SETTING` above the settings: Shop gives `WAIT_TIME` as it gives anything else.
+- **The address of a tab is `TAB_URL`,** with no tab named that of the active one. So `URL` is free for a profile.
+
+**No `$` in a step, and `$_` in a reference**
+
+| | In a step | In a reference |
+|---|---|---|
+| a built-in | `switch to the 2nd TAB` | `{{$_TAB_URL}}` |
+| a value of a profile | `navigate to URL` | `{{$_URL}}` |
+| an element type | `click the Submit Button` | `{{$_Submit_Button}}` |
+| a value type | `the address` | `{{$_address}}` |
+| regular data | a reference only | `{{url}}` |
+
+- `$_` stands in front of whatever comes from a definition, the same for every kind, and a `_` in place of a space. Regular data has nothing in front.
+- JSONata's own functions, `$count(…)` and `$number(…)`, have no `_`, so nothing meets them. Tried in JSONata alone, not in PlayBlocks' references: `$_TAB.TITLE`, `$_address.city` and `$_Submit_Button.label` read as variables, and `$count([1,2]) + $_n` reads both.
+- **A value in front of an element type** is written as any other name there: `click the "{{$_PDF}}" Viewer`. `PDF Viewer` is one name.
+
+**`required`, for what cannot be removed**
+
+- It takes over what the `$` said in part 48. It is a word on the member's block, and no part of the name. `define` stays for a type and a variant, and a member stays a plain name:
+
+```
+define User:
+    required companyId
+    role: "customer"
+    define Alice:
+        companyId: "200"
+```
+
+- It cannot be removed, and every variant has to end up with a value, its own or an inherited one. The value can always be changed. The variants inherit the word and do not repeat it.
+- Built-ins are required from the start.
+- **In the workbench** it always shows, in gray with the value it inherits, to be given another one, and with no way to remove it. The word `required` stays visible on it, so no style stands alone. The same goes for a profile that inherits from another.
+
+**A list after `in` and `for`**
+
+- **With no how-many word it is one place, made of all in the list** (Dan): `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` looks for one Button in the two together.
+- **A how-many word decides whether it loops** (Dan). After `every` the list is one flat list of all that match, in the order of the list and each once: `in every ("Contact" Section, and "Address" Section), click the "Go" Button` goes through all the Contact Sections and then all the Address Sections.
+  - It settles, for a context phrase, what part 14 had parked. For an action and an assertion, `click every (Button, and Checkbox)`, it was not asked.
+
+**Read from it by the chat, for Dan to correct**
+
+- `for Alice:` and `in Alice:` open her in the data context, so `{{role}}` reads her role there. `Alice's role` works anywhere.
+- The `$_` stands once, at the front of a path: `{{$_TAB.TITLE}}`.
+- PlayBlocks' own names inside a definition lose the `$` too, `QUERY: "tr"`. `QUERY` is not `required`, so a type like `Card`, with none of its own, is no exception.
+- What the workbench shows is what is stored. So `WAIT_TIME` of an Order and the setting `WAIT_TIME` are told apart by the owner: `log the Order's WAIT_TIME`, `log WAIT_TIME`.
+
+- **Follow-up work:** code: the three contexts, with definitions apart from data; the five kinds of names in one grammar and the check for a clash; `$_` in references; `required`; the settings straight in a profile; lists after `in` and `for`. The examples of parts 44 to 48 and their test cases respelled. Generated docs, guide and tests.
+- **Principle wording:** none changed. `AGENTS.md` 13 ("Data is data everywhere") is to be read again with it.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -2358,6 +2455,13 @@ using (Shop, and Bank):
   - On a page with a `tr.search` that holds a `td.query` with the text "shoes", and `Search Row` as in part 48, `log the Search Row's query` logs "shoes".
   - With a data type `Report` that has `query` "all open orders", `log the Report's query` logs "all open orders".
   - With `$WAIT_TIME` "20 seconds" under `$SETTING`, `log the $SETTING's $WAIT_TIME` and `log $WAIT_TIME` both log "20 seconds".
+- **Three contexts, and names without `$`** (part 49), with Shop, which defines `Order Row`, `URL` "https://shop.com" and `WAIT_TIME` "20 seconds", in a browser with two tabs:
+  - Under `using Shop:`, `for {{users.alice}}:` and `in the "Orders" Table:`, `click the 1st Order Row` clicks in the Table, and `log "{{role}}"` logs Alice's.
+  - `navigate to URL` goes to "https://shop.com", and `ensure TAB_URL contains "shop.com"` passes after it. `log "{{$_URL}}"` logs "https://shop.com", also with "x" saved as `url`, and `log "{{url}}"` logs "x".
+  - `switch to the 2nd TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks one on the page.
+  - `log WAIT_TIME` logs "20 seconds". A profile that defines a type `WAIT_TIME`, and one that defines two things with one name, are refused on saving. `set TAB_URL to "x"` is an error.
+  - With `required companyId` on `User`, given as "100" there and as "200" on Alice, `log Alice's companyId` logs "200" and `log Bob's companyId` "100". With no value on `User`, saving gives an error that names Bob. The workbench offers no way to remove it, in Shop and in a profile that inherits from Shop.
+  - On a page with 2 "Contact" Sections and 1 "Address" Section with a "Go" Button in each: `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` clicks one, and `in every ("Contact" Section, and "Address" Section), click the "Go" Button` clicks all three.
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:
