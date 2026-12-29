@@ -35,11 +35,11 @@ By voice, 2026-12-29. **Not decided.** Dan thinks it covers everything and asked
 - **A profile is a kind of its own** and no regular data. It holds element types, value types, settings and values of its own, and only `using` puts it into effect.
 - **In a step** a name in capitals only is a definition, written bare: `switch to the 2nd TAB`, `set WAIT_TIME to "20 seconds"`, `ensure URL contains "https"`. An element type has a small letter in it (`PDF Viewer`). There is no `$` in a step, and no `$SETTING`.
 - **In a reference** anything from a definition has `$_` in front, `{{$_URL}}`, `{{$_Submit_Button}}`, `{{$_address}}`, and plain data has nothing, `{{url}}`.
+- **The address of a tab is `TAB_URL`** (Dan agreed, 2026-12-29), in place of `$URL`. With no tab named it is the one of the active tab. So `URL` is free for a value that a profile defines: `using Shop:` / `navigate to URL`.
 - **Checked:** JSONata reads `$_TAB.TITLE`, `$_address.city` and `$_Submit_Button.label` as plain variables, beside its own `$count(…)` and `$number(…)` (run). No type that PlayBlocks ships is in capitals only. In the 1,646 lines of the tests and examples that were read, the only such word standing bare is `I`.
 
 | # | Still missing | Example | Recommendation |
 |---|---|---|---|
-| a | `URL` is the built-in address of the tab (part 44), and also Dan's example of a value of Shop's own | `navigate to URL` | the built-ins get the longer name, `TAB_URL` and `TAB_TITLE`, as `BROWSER_NAME` has |
 | b | Is Alice data or a definition, and how is she written? Part 48 has users as data types with variants, defined in a profile | `log Alice's role` | ask |
 | c | What says that a name cannot be removed, now that the `$` does not | the project's own `$companyId` on `User` (part 48) | what PlayBlocks ships cannot be removed, what the project defines can |
 
