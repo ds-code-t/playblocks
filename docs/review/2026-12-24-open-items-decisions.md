@@ -1639,6 +1639,7 @@ click every Cell that is a date
 **Data types that are defined**
 
 - **Only a type with no variant of its own is found.** A type that has variants is a parent only: it is never found itself, and what stands in it is the default for its variants.
+  - **Only the leaves count, always** (Dan, by voice, 2026-12-29). So a `User` with no variant, before the first user or after the last is removed, is a leaf and counts: `the Users' count` is 1. No mark says that a type is a parent only.
 
 | Data type | Variant of | `role` | `login` |
 |---|---|---|---|
@@ -2283,6 +2284,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - The same for an element type: where Shop defines one by its `css` with `where: 'anywhere'`, and Bank gives only the `css`, the later `css` finds it, still on the whole page.
 - **Data types with variants** (part 48), with `User` (`role` "customer"), and its variants Alice (`role` "admin", `login` "alice") and Bob (`login` "bob"):
   - `ensure the Users' count is 2` passes, `log every User's role` logs "admin" and then "customer", and `log Bob's role` logs "customer".
+  - With neither Alice nor Bob, `ensure the Users' count is 1` passes, and `log every User's role` logs "customer".
   - With VIP Alice (`role` "vip") as a variant of Alice, `ensure the Users' count is 2` still passes. `log Alice's role` logs "vip", and `log VIP Alice's login` logs "alice".
   - With Alice and VIP Alice under an `Alice Template` as in part 48, `ensure the Users' count is 3` passes, `log Alice's role` logs "admin", and `log VIP Alice's login` logs "alice".
 - **How a definition is written** (part 48), in the workbench, with the profile Shop as in the example of part 48 and a profile Bank that inherits from it:
