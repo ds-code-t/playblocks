@@ -105,7 +105,7 @@ Dan wants them looked at as a whole, so that no rule goes against another.
 | 7.2 | Does `does not exist` take `null`? | `ensure '{{x}}' does not exist` | yes |
 | 7.3 | Settings given to a step | `open a new Browser having ("Device" set to "iPhone 13", and "Locale" set to "fr-FR")` | a list like every other |
 | 7.4 | A reference that brings in the refused form (Check 26) | `{{check}}` holds `contains "A"` where `containing` fits | ask |
-| 7.5 | The principle wordings (Check 20 to 28) | "A variant … may only be stricter" | all in one go, each shown before and after |
+| 7.5 | The principle wordings (Check 20 to 28), and `AGENTS.md` 20, now that a changed definition is no copy (part 48) | "A variant … may only be stricter" | all in one go, each shown before and after |
 | 7.6 | "Reads, but is not suggested" (Check 17) | `the 3rd 2 Checkboxes` | a mark in the grammar |
 
 # 8. The review of unnecessary forms (part 16)

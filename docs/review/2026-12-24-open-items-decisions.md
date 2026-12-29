@@ -1525,6 +1525,16 @@ define Search Row:
   - A gray type or member can be changed or removed in Bank, and that holds for Bank only. Shop still has it. One with a `$` can only be changed.
   - To remove a type removes its variants too, since they stand inside it (Dan). With `User` removed in Bank, Alice and Bob are gone there as well, and Shop still has all three.
 - **What is inherited comes in gray at every level,** and is overridden one by one: the variants of a type, its members, and its `$` names such as `$QUERY`. Only what is changed is replaced, and the last one wins.
+- **It holds for what PlayBlocks ships too** (Dan, by voice, 2026-12-29): whoever changes one part of a shipped definition owns that part only, and gets PlayBlocks' updates of all the others. It is no frozen copy. Where a project gives `Row` its own `$QUERY`, and a new PlayBlocks reads a Row's `label` in another way, the project has its own `$QUERY` and the new `label`.
+  - **After an update the tests that use what changed are looked at** (Dan's idea, and he took the chat's way of doing it):
+    - The upgrade check lists what changed and runs only the tests that use it, as it does today.
+    - From the workbench an agent can be asked to go through that list and those tests, and say what is broken and what needs a closer look. PlayBlocks gives the facts and the agent reasons.
+    - Where such a test fails later on, the failure names the changed definition as a possible cause.
+    - Whoever wants the old definition keeps it: pinned to its version, or copied over by choice.
+  - A definition of the project that builds on a part that an update took away is to be an error as it loads, before any step runs.
+  - As built: `playblocks upgrade check`, and the workbench's button for it, compare one fingerprint for each shipped type, so they say which type changed and not which part. They run the tests with a step that names the type, and do not follow a type of the project that is built on it. A later failure names a pinned built-in profile of another version, and no changed definition. No button hands the list to an agent.
+  - Follow-up work: code: the changed part named, old and new; the types built on the changed one followed; the changes kept, so that a later failure can name them; handing the list to an agent, from the workbench and as an operation; the error as it loads. `guide/upgrade.md`.
+  - Principle wording: `AGENTS.md` 20 ("editing makes the project's own copy", "copies never change") and held call 86 need new words. Dan has not seen them.
 - **Settings have the same form.** `$SETTING` is there already, from PlayBlocks, with all its members. Shop gives `$WAIT_TIME` as in the example above, and Bank, which inherits from Shop, gives another one:
 
 ```
@@ -2297,6 +2307,12 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - With the `$WAIT_TIME` of Bank taken back, `log $WAIT_TIME` logs "20 seconds" with Bank in effect. The workbench offers no way to remove `$WAIT_TIME` itself.
   - With no `$QUERY` on `Contact Row`, saving gives an error that names it. In Bank, which inherits it from Shop with its `$QUERY`, there is none.
   - With the `$QUERY` of `Contact Row` changed in Bank, that one finds it with Bank in effect, and its other members stay Shop's.
+- **A shipped definition that an update changes** (part 48), in a project that gives `Row` its own `$QUERY` and nothing else, with a PlayBlocks update that changes the `label` of `Row`:
+  - After the update a Row is found by the project's `$QUERY`, and `log the 1st Row's label` logs the new label.
+  - The upgrade check names `Row` and its `label`, and runs the tests that use a Row, also those that name only `Contact Row`, a variant of the project's own.
+  - A test with a Row that fails later on names the changed `label` as a possible cause.
+  - With `Row` pinned to the old version, the old label is logged.
+  - A definition of the project that uses a part of `Row` that the update took away gives an error as it loads, and no step runs.
 - **A name that cannot be removed** (parts 44 and 48), with `User`, Alice and Bob as in part 48, `$companyId` "100" on `User` and "200" on Alice:
   - `log Alice's $companyId` logs "200", and `log Bob's $companyId` logs "100".
   - With no value on `User`, saving gives an error that names Bob and `$companyId`, and Alice is fine.
