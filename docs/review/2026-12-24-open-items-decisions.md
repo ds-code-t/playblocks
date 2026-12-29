@@ -1243,7 +1243,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - A save by a step in such a block wins over the field, and one from before the block does not.
   - A profile is found by a way of its own, beside the one for data. A setting and a user are kinds of definition next to more than 30 others.
   - What is a setting is told by where it is written, `profile({ waitTime: 5000 })`.
-  - `the "waitTime" setting` is read, set and cleared in steps, and no reference reads a setting. `set` refuses a member: "a count is read, never changed".
+  - `the "waitTime" setting` is read, set and cleared in steps, and a reference reads it as `{{settings: waitTime}}`, which this replaces too. `set` refuses a member: "a count is read, never changed".
   - About half of the 106 settings are named by a path, `the "timeline.diagnosis" setting`. A step has no form for that after a possessive: `log the 1st Row's Cell's label` is refused. The last names are unique but for one, `onFail`, which stands in four places.
   - Three settings have the name of a built-in: `user`, `profile` and `machines`.
   - Some settings hold for the whole run, such as `launchName`, and a step that sets one is refused: "a line does not set this setting".
@@ -1267,15 +1267,17 @@ using (the "Shop" Profile, and the "Slow" Profile):
 
   - So the step shows whether anything changes in how the steps run, and data that is only opened never changes it.
   - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
+- **What `using` names can be a reference,** as in any other phrase (Dan, by voice, 2026-12-29, later the same day): `using the "{{which}}" Profile:`. Which profile it is may be known only in the run.
+- **`using` with something that holds no definitions is no error,** `using the 2nd Row:` (Dan). Where that is written out, the workbench warns that there is nothing to put into effect, and offers `in` instead. The warning is in the workbench only, not in the log or in a run, and a reference gets none.
 - **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (the "Shop" Profile, and the "Slow" Profile):`.
 - **After the action it holds for that action only:** `run "Checkout" using the "admin" Profile`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
 - **`with` stays a filter,** and opens nothing.
 - **A profile has no other special meaning** (Dan). A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
 - **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
 - **Still open with Dan:**
-  - `using the 2nd Row:`. A Row holds no definitions, and by part 45 the profiles from around the block would then not be in effect.
+  - What is in effect under `using the 2nd Row:`. By part 45 the profiles from around the block are not, since the list names only the Row.
+  - How the steps under a reference are checked before the run, where a type or a word is there in only some of the profiles it could be.
   - Whose Alice `in the "Bank" Profile, log the "Alice" User's role` reads.
-  - Whether the name of a profile after `using` can be a reference, `using the "{{which}}" Profile:`. The steps under it cannot be checked before the run then.
   - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
 - **As built, what goes against it:**
   - `using` opens no line. It reads after `run` only, where "admin" is a set of values of that flow and not a profile of the project.
@@ -1285,6 +1287,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - `it` is the Row after `for every Row`, and "has nothing to refer to" after `in every Row`.
   - A list after `in` or `for` fails.
   - A profile is found by its folder under `profiles/`, and only there.
+  - A type that is not defined is no error: `click the 2nd Widget` says "nothing matches Widget #2", and `ensure no Widget exists` passes. A value type or a verb that is not defined is refused when the line is read.
 - **Tried in a copy:** `using` as one more word beside `in` and `for` reads in front of a line, and the whole grammar stays free of conflicts. It then reads after a noun too, `click the Button using the "Shop" Profile`, as `for` does. A list with `, and` is refused after each of the three, as in every list today (part 14).
 - **Follow-up work:** code: `using` as an opener, and one shared definition for the three words with what is special to each; `in` with data and with profiles; `for` without a how-many word as no loop; `it` after `in`; a flow's own sets of values as ordinary profiles; profiles found wherever they are kept. The color as a role in the grammar. Generated docs, guide and tests.
 - **Principle wording:** none changed.
@@ -1677,6 +1680,8 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - Under `using the "Slow Shop" Profile:` the same line types "Oslo", and `click the 2nd Row` finds Slow Shop's Row and waits up to 20 seconds.
   - `for the 2nd Row, click the "Go" Button` and `in the 2nd Row, click the "Go" Button` click the 2nd. With `every Row` both click all three.
   - `for the Row, click the "Go" Button` clicks the 1st only.
+  - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
+  - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
