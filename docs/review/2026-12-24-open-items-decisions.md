@@ -1774,7 +1774,6 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
-- **What stands in the `$QUERY` of a type that is found only by its variants,** as a `Card` that is a Product Card or an Order Card. Proposed: it says so there, picked and not typed, so that no type is without one.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
 - **How a definition is saved in its file.** The held call 86 of 2026-12-18, TypeScript in a fixed shape, is not decided (Dan).
 - **How the profile "Shop" is written,** now that Alice has no quotes: `using the "Shop" Profile:` or `using Shop:`.
@@ -1794,6 +1793,11 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - A field of the project can have such a name, as an Order with a `count` of 5. By part 41 the type's own wins, and `the Order's count` is 5. Proposed: the workbench warns of it.
 - **Whether other definitions,** such as verbs and states, have a place in the tree.
 - **What is open on the built-ins alone** is in part 44, and on profiles in parts 45 and 47.
+
+**Parked by Dan for the end, not decided**
+
+- **A type that works like another one without being a variant of it.** A `Country Picker` that is a map on the page works like a Dropdown and does not look like one. Dan's idea: it takes over the definition of `Dropdown`, by reference or as a copy, and is no variant. Then a parent could always find its variants, as for data types. Until that talk the choice above stands: the parent's query covers a variant or does not.
+- **It depends on that:** what stands in the `$QUERY` of a type that is found only by its variants, as a `Card` that is a Product Card or an Order Card. Proposed: it says so there, picked and not typed, so that no type is without one.
 
 **What the code does differently today**
 
