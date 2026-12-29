@@ -1071,12 +1071,13 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
   - `switch to the 2nd $TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks the 2nd on the page.
 - **Every built-in name is in capitals, all the way down a path** (Dan, by voice, 2026-12-28), the names after a dot too, so there is nothing to remember:
-  - `{{$BROWSER.TAB.TITLE}}`, `{{$BROWSER.NAME}}`, `{{$INITIATOR.OS.NAME}}`.
+  - `{{$BROWSER.$TAB.$TITLE}}`, `{{$BROWSER.$BROWSER_NAME}}`, `{{$INITIATOR.$OS.$OS_NAME}}`.
+  - Each name in a path has its `$` (Dan, by voice, 2026-12-29), since it belongs to the name. So a name is written the same way everywhere: `{{$BROWSER.$TAB.$TITLE}}`, `{{$TITLE}}`, `the $TAB's $TITLE`.
   - What a project or a profile defines itself is no built-in, and keeps its own spelling. So does what comes from outside, such as the name of an environment variable under `$INITIATOR` (follows from this, not asked).
 - **A member can be named directly, without its path** (Dan, by voice, 2026-12-29), in a step and in a reference, "because they're unique and the dollar sign indicates what map they're coming from": `log $WAIT_TIME` is `log the $SETTING's $WAIT_TIME` (part 46).
   - **Every built-in name is unique,** so that the short form always works (Dan, by voice, 2026-12-29, later the same day): "give specific names so they don't conflict, like browser name versus machine name". There is no `$NAME`. A path has the same names as the short form, `log $BROWSER_NAME` and `log the $BROWSER's $BROWSER_NAME`.
-  - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
-  - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.TITLE}}` the one of the 1st tab.
+  - Unique means one meaning for a name. That a tab is reached as `$TAB` and as `$BROWSER.$TAB` is no clash, and neither is that two browsers both have a `BROWSER_NAME`.
+  - The short form is no path. `{{$TITLE}}` is the title of the page that can be seen, and `{{$TAB.$TITLE}}` the one of the 1st tab.
 - **The `$` says that a name cannot be removed, and whoever defined it decided so** (Dan, by voice, 2026-12-29, part 48). What is built in cannot be removed, so every built-in name has it, a member too: `the $SETTING's $WAIT_TIME`, `the $TAB's $TITLE`. It is no mark for PlayBlocks' own: a project can give it to a member of its own, `$companyId` on `User`.
   - It replaces what Dan agreed to a little earlier the same day, that the `$` marks a PlayBlocks name wherever one of the project's could stand too.
   - Such a name is reserved as well (Dan, later the same day): defined in one place in the whole project, PlayBlocks' and the project's alike, and referenced from anywhere. A project's own `WAIT_TIME` without the `$` is allowed beside `$WAIT_TIME`. One that several things have a value for, as each user a `$companyId`, works on its own where it is clear whose it is, and is an error elsewhere. Details in part 48.
@@ -1109,14 +1110,13 @@ for every Data Row in the "Users" Data Table:
 
 | Reference | Gives |
 |---|---|
-| `{{$TAB.TITLE}}` | "Shop": the 1st tab, and then its title |
-| `{{$BROWSER.TAB.TITLE}}` | "Shop": the same tab, named from the browser down |
+| `{{$TAB.$TITLE}}` | "Shop": the 1st tab, and then its title |
+| `{{$BROWSER.$TAB.$TITLE}}` | "Shop": the same tab, named from the browser down |
 | `{{$TITLE}}` | "Mail": the page that can be seen |
 | `{{$URL}}` | the address of "Mail" |
 
   - It replaces the meaning of 2026-12-03, by which `$BROWSER.tab` is the tab in front.
 - **Still open with Dan:**
-  - Whether the names further along a path in a reference have the `$` too, `{{$BROWSER.$TAB.$TITLE}}`, now that it belongs to the name. The references in these parts still have it on the first name only.
   - Whether small letters, `{{$BROWSER.tab.title}}`, stop with an error.
   - The new names. As built some 20 names stand in more than one place, such as `name` in five, the title of a tab and of an app, and `machines` as a built-in and as a setting.
   - Which machine a short `$OS_NAME` means: `$INITIATOR` and `$MACHINE` are both a machine, with the same members.
@@ -1133,7 +1133,7 @@ for every Data Row in the "Users" Data Table:
   - A `_` after the `$` reads in a reference, `{{$WAIT_TIME}}`, and finds nothing, as no built-in has that name.
   - What a browser can be given is named in quotes and in words, some by two names: `the Browser's "Locale" setting` and `"Language"` are the same.
 - **Tried in a copy:** with `$BROWSER` and `$TAB` read as names of the types `Browser` and `Tab`, the lines read as with those, and `in the $BROWSER, click the "Go" Button` and `set the $BROWSER's "Screen size" setting to "390, 844"` ran the same. Not tried: `$URL`, telling `$TAB` from `Tab`, and the proof that the whole grammar stays free of conflicts.
-- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; the short names, and a check that every built-in name is unique, a project's own `$` names included; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
+- **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.$TAB` as the 1st tab; the short names, and a check that every built-in name is unique, a project's own `$` names included; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **Part 45, a block lists the profiles in effect: decided** (Dan, by voice, 2026-12-28)
@@ -1252,7 +1252,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
 | | |
 |---|---|
 | Read in a step | `log the $SETTING's $WAIT_TIME`, or `log $WAIT_TIME` |
-| Read in a reference | `log "{{$SETTING.WAIT_TIME}}"`, or `log "{{$WAIT_TIME}}"` |
+| Read in a reference | `log "{{$SETTING.$WAIT_TIME}}"`, or `log "{{$WAIT_TIME}}"` |
 | Set in a step | `set the $SETTING's $WAIT_TIME to "20 seconds"`, or `set $WAIT_TIME to "20 seconds"` |
 
   - This replaces `the "waitTime" setting`. Held call 65 stays otherwise: what a step sets holds from there to the end of the test, and the line has no colon.
@@ -1266,7 +1266,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - So it goes with principle 22 and with what Dan said on 2026-12-26, that everything can be overridden but for some core grammar logic: the shape of the hierarchy is such core logic, and what it holds is not.
 - **It replaces** the line of 2026-12-07, kept on 2026-12-12, that settings stay outside profiles.
 - **Still open with Dan:**
-  - How a setting inside another one is written in a step. In a reference it is a path, `{{$SETTING.TIMELINE.DIAGNOSIS}}`.
+  - How a setting inside another one is written in a step. In a reference it is a path, `{{$SETTING.$TIMELINE.$DIAGNOSIS}}`.
   - The names of the roots. `Element` is a word of the steps too, `click the focused Element`.
   - The words for the three things that are all called inheritance: a type that is a kind of another, data that takes over the contents of other data, and what counts for the steps nested in a block.
 - **As built:**
@@ -1708,7 +1708,7 @@ log $WAIT_TIME
 set $WAIT_TIME to "20 seconds"
 ```
 
-- **In a reference** it has the same name: `{{$TAB.TITLE}}`, `{{$WAIT_TIME}}`.
+- **In a reference** it has the same name, and each keeps its `$` in a path too (Dan): `{{$BROWSER.$TAB.$TITLE}}`, `{{$SETTING.$WAIT_TIME}}`, and by itself `{{$TITLE}}`.
 - **A setting is a member of `$SETTING`,** and no type of its own. A plain value called `waitTime` in an order slows no click.
 - **It has no variants.** A tab is a member of the browser, not a variant of it.
 
@@ -1771,7 +1771,6 @@ using (the "Shop" Profile, and the "Bank" Profile):
 
 - **What a value type finds of its variants.**
 - **What else `using Alice:` does.** By part 47 only what `using` names is in effect under it, so the settings and types of Shop would not be, while under `for Alice:` they are.
-- **Whether a path in a reference has the `$` on every name,** `{{$BROWSER.$TAB.$TITLE}}` and `{{$SETTING.$WAIT_TIME}}`. This text still has it on the first name only.
 - **A field that a server sends as `companyId`,** without the `$`, where the type has `$companyId`.
 - **A project's own name in capitals,** such as `$VAT`, which looks like one of PlayBlocks'. Where PlayBlocks later brings the same name, the two collide.
 - **How it is written that something takes over the values of another one** without being a variant of it, as VIP Alice those of Alice, or the profile Bank those of Shop. `define` inside a type says variant only.
@@ -1810,7 +1809,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **A type that is taken away** leaves its variants: with `Row` switched off in a profile, a variant of it is still found.
 - **A member given as a plain text** is no value: for an element type it is the query it is read by, `status: 'css=.status'`, and for a value type the kind it is, `office: 'number'`.
 - **The `$`:** it stands in references only, never in a step, and nothing marks a member as one that cannot be removed. PlayBlocks has names with a `$` and small letters in references, such as `$status`, `$error`, `$loop` and `$key`, and functions such as `$count(…)`.
-- **Built-ins:** Only the first name of a path is in capitals.
+- **Built-ins:** only the first name of a path is in capitals and has a `$`, `{{$BROWSER.tab.title}}`. A `$` after a dot is not read as part of a name: `{{schema.$ref}}` is not filled in, and no error says so.
 - **Settings** are read as `the "waitTime" setting`.
 - **`using`** opens no block.
 - **The roots** can be given another parent by a project.
@@ -2191,7 +2190,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
   - `ensure $URL is "https://shop.com"` passes with no place said, and `in the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `switch to the 2nd $TAB, ensure $URL is "https://bank.com"` passes.
   - `click the 2nd Tab` clicks the page's own, and the browser stays in its 1st tab.
-  - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
+  - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.$TITLE}}"` and `log "{{$BROWSER.$TAB.$TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
 - **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `$WAIT_TIME` 5 seconds), Slow (`$WAIT_TIME` 10 seconds, `$STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"), each list after `using`:
@@ -2203,7 +2202,7 @@ using (the "Shop" Profile, and the "Bank" Profile):
 - **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened with `in` or `for`:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
   - A click on a Button that is not there fails after the time of `$WAIT_TIME`, not after two days.
-  - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's $WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
+  - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's $WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.$WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
   - `set $TITLE to "Hello"` fails, as it can only be read. With a browser "Alice", `in the "Alice" $BROWSER, log $BROWSER_NAME` logs "Alice".
   - With the list Shop, Slow, where Shop's settings give only `$WAIT_TIME` and Slow's only `$STEP_PAUSE`, both hold.
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
