@@ -13,10 +13,9 @@ Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2,
 | 1.1 | `every` later in a phrase | `click the 1st Checkbox in every "Contact" Section` | `every` stands first only: `in every "Contact" Section, click the 1st Checkbox` | 16 |
 | 1.3 | The place is missing | `click any Checkbox in the "Contact" Section` with no such Section, and `in a "Contact" Section, ensure no "Go" Button exists` | the first passes with a warning, the second fails | 6 |
 | 1.4 | Does `a` pass over a disabled Button? | `click a "Save" Button` | either it does, or `a` is a duplicate of no word in an action | 12 |
-| 1.5 | Where the other words may stand, and `at most` in an action | `in at least 2 Rows, …`, `in 3 Rows, …`, `click no Checkbox`, `click at most 3 Checkboxes` with 8 | the first may, the second and third may not; the fourth fails | |
+| 1.5 | Where the other words may stand, and `at most` in an action | `in at least 2 Rows, …`, `in 3 Rows, …`, `click no Checkbox`, `click at most 3 Checkboxes` and `click between 1 and 3 Checkboxes` with 8 | the first may, the second and third may not; the fourth fails | |
 | 1.6 | One goes away before its turn, with `every` or a plural | `click every "Pick" Button` | clicks the rest and passes, as on main | |
 | 1.7 | In a list of steps, does a hidden thing count as not there? | `(click the "Save" Button, or click the "OK" Button)` | yes, as on main | |
-| 1.8a | A range for a count, `between` and both ends counted in (Dan is thinking about it) | `if between 1 and 3 Checkboxes are checked, …` | yes; `through` stays the word for places | |
 | 1.8 | From the 2nd to the one before the last | `click the 2nd through 2nd to last Checkboxes` | leave it, it is rare | |
 
 **Members and names**
@@ -24,6 +23,7 @@ Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2,
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
 | 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a word on the member's block, as `required` is | |
+| 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | with 1.10; held call 37 has `value` as a conversion | 32 |
 | 1.10 | Where do the members stand? | `count` and text on everything, `label` on element types, `key` on data types | as in the example; text needs a clear yes, since held call 37 has it as a conversion | 13, 32 |
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$_LOOP}}` says what `{{pass}}` does | `pass` goes, the others get the mark of a built-in | |

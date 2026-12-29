@@ -379,7 +379,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 | `is in` | `is in the "Contact" Section` | `in the "Contact" Section` | `that is in the "Contact" Section` |
 | `has` | `has a Link` | `with a Link` | `that has a Link` |
 
-  - A check with a filter form of its own uses that form, and `that` in front of it is refused. The same goes for `equaling`, `starting with`, `ending with`, `overlapping` and `existing`, and for the place and order words: `near`, `above`, `below`, `left of`, `right of`, `before`, `after`, `between`, `of`, `from`, `for`.
+  - A check with a filter form of its own uses that form, and `that` in front of it is refused. The same goes for `equaling`, `starting with`, `ending with`, `overlapping` and `existing`, and for the place and order words: `near`, `above`, `below`, `left of`, `right of`, `before`, `after`, `between`, `of`, `from`, `for`. A `between` that compares a value takes `that is` (part 50).
   - With `not` as well: `click every Cell not containing "A"`, and `that does not contain "A"` is refused. `click every Checkbox that is not checked` stays.
   - It goes by the word, not by the step: `click the Checkbox that is checked` has its `that`, though a click has no assertion to mix it up with.
   - A how-many word needs no `that`: `click any Row with at least 3 Cells`. Its place says which one is the first (part 15).
@@ -2031,6 +2031,24 @@ define User:
 - **Follow-up work:** code: the three contexts, with definitions apart from data; the five kinds of names in one grammar and the check for a clash; `$_` in references; `required`; the settings straight in a profile; lists after `in` and `for`. The examples of parts 44 to 48 and their test cases respelled. Generated docs, guide and tests.
 - **Principle wording:** none changed. `AGENTS.md` 13 ("Data is data everywhere") is to be read again with it.
 
+**Part 50, a range is written `between 9 and 20`: decided** (Dan, by voice, 2026-12-29)
+
+- **Ruling:** `between … and …` is a value, a range in place of one number, and no filter word of its own. Both ends count.
+
+| Where | Written | It compares |
+|---|---|---|
+| a filter | `click every Cell that is between 9 and 20` | what each Cell says |
+| an assertion | `ensure the Cell is between 9 and 20` | what the Cell says |
+| a count, in front of the type | `if between 1 and 3 Checkboxes are checked, …` | how many are checked |
+
+- It changes part 17, which had the filter as `every Cell between 9 and 20`. After a noun a bare `between` is a place, a thing between two others.
+- The `and` in it has no comma, so it is no list and no new phrase.
+- `through` stays the word for places, `the 2nd through 4th Checkboxes` (part 3).
+- **As built:** the filter reads with and without `that is`, and the assertion reads, each with both ends counted in. In front of a type it is refused.
+- **Not asked:** in an action, `click between 1 and 3 Checkboxes`. It goes with `at most` there.
+- **Follow-up work:** code: the count, and the refusal of the filter without `that is`; the lines already written; generated docs, guide and tests.
+- **Principle wording:** none changed.
+
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
 - **What Dan wants:** once the other open items are through, all the rules for the how-many words are looked at again together, so that they are consistent: no exception, and no rule that goes against another.
@@ -2130,7 +2148,8 @@ define User:
   - `click every Cell containing "A"` clicks "A" only. `click every Cell that contains "A"` is refused, and the message offers `containing`.
   - `click every Cell not containing "A"` clicks "a" and "12". `click every Cell that does not contain "A"` is refused, and the message offers `not containing`.
   - `click every Cell equaling 12` clicks "12", and `click every Cell that equals 12` is refused.
-  - `click every Cell between 9 and 20` clicks "12", and `click every Cell that is between 9 and 20` is refused.
+  - `click every Cell that is between 9 and 20`, with Cells that say 5, 9, 12, 20 and 30, clicks 9, 12 and 20, and `ensure the 3rd Cell is between 9 and 20` passes. `click every Cell between 9 and 20` is refused, and the message offers `that is`.
+  - `if between 1 and 3 Checkboxes are checked, click the "Go" Button`, with 4 Checkboxes: clicks with 1, 2 and 3 of them checked, and not with none or with 4.
   - `ensure the 1st Cell contains "A"` passes.
 - **A filter about the past** (part 17), on a page where a click on "Pay" turns the 2nd Row from "Pending" to "Paid" and the 3rd from "New" to "Pending", takes the Link out of the 4th Row, and moves the "Go" Button from the "Contact" Section to the "Footer" Section. Each is the step right after that click:
   - `click the Row containing "Pending"` clicks the 3rd.
