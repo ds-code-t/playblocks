@@ -904,7 +904,11 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
     - `'number: 22{{x}}'` is refused: "single quotes hold a value or one reference, never a text around one". That is held call 27, one sealed value. So the form for this is the word after, or call 27 is opened again. For Dan.
     - `click "2{{x}}" number Buttons` is refused as built. Part 33 has the word after for a reference on its own, and does not speak of a text with one in it.
   - The editor for a profile, with what is inherited in gray, edits any data (part 46).
-  - A `using` block stands out by its color (part 47).
+  - **The `using` block** (Dan's direction, 2026-12-29, for the editor work, not to be built now):
+    - It is a block of its own with a color of its own, and not a choice in the drop-down of `in` and `for`, so that nobody takes one for the other.
+    - Dragged in, it already holds everything in effect at that place, as pills in their order, with an arrow or the like between them for which overrides which.
+    - Pills are added, taken out and replaced. To have only `the 2nd Row` in it, the others have to be taken out one by one, so nobody switches a profile off by accident.
+    - A profile that holds for the whole run is shown too, but fixed, and cannot be taken out.
   - For a block with several profiles (part 45), the workbench shows, as information and not as an error, what in it is overridden and by which profile.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
@@ -1146,6 +1150,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - The order decides: where two define the same thing, the later one in the list overrides.
   - A profile brings what it defines and what it inherits by its own definition, and nothing from around the block.
   - A list can hold fewer profiles than the one around it, or none.
+  - What holds for the whole run stays in effect under every list, and no step takes it out (Dan, by voice, 2026-12-29). That is the project's default profile. A profile in the list can override what it defines.
   - After the block the profiles from before are in effect again.
 - **In the workbench** a new block starts with the profiles in effect at that place filled in, to add to, replace or remove from (Dan).
 - **A profile that is deleted or renamed** is an error on saving wherever a list still names it, until the list is corrected (Dan). A change of the list around it is no error.
@@ -1171,10 +1176,12 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - As built, three kinds of part are added to what was there and not replaced: the names of an icon, and the words and the verbs of a tag. By this ruling they are replaced.
 - **It fits** what Dan held before: profiles have an order and the nearer one wins (2026-12-07 and 2026-12-10), and an inherited definition can be changed or removed (2026-12-07).
 - **Still open with Dan:**
-  - Whether the project's default profile stays in effect under every list, and how a list with none is written.
+  - How a list with none is written, and whether what stays under every list is left out of the step's text.
+  - Whether the settings that a test or a block gives without a profile's name, `profile({ waitTime: 5000 })`, and those that a step has set before, stay in effect under a list. They have no name to be listed by.
   - How a user is said to act, `$USER` and `$USERS`.
   - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
   - A built-in to read which profiles are in effect.
+- **As built, also in effect without being named:** the built-in profiles for a platform, such as Pega or Salesforce. Each is switched on by what a page shows, on that page only, and the setting `builtInProfiles` can pin it on or off. And the settings given for one launch, which are no profile.
 - **As built, what goes against it:**
   - One profile is named at a time: `profile('Pega')` for a block, `{ profile: 'Pega' }` for a step. No line of a step does it. In the workbench a block around steps is headed `using the "Pega" Profile`.
   - In an inner block the settings of the outer block's profile still count where the inner one says nothing.
@@ -1269,13 +1276,13 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
 - **What `using` names can be a reference,** as in any other phrase (Dan, by voice, 2026-12-29, later the same day): `using the "{{which}}" Profile:`. Which profile it is may be known only in the run.
 - **`using` with something that holds no definitions is no error,** `using the 2nd Row:` (Dan). Where that is written out, the workbench warns that there is nothing to put into effect, and offers `in` instead. The warning is in the workbench only, not in the log or in a run, and a reference gets none.
+  - The profiles from around the block are not in effect under it, by part 45: only what the list names is. The block in the workbench keeps that from happening by accident (part 37).
 - **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (the "Shop" Profile, and the "Slow" Profile):`.
 - **After the action it holds for that action only:** `run "Checkout" using the "admin" Profile`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
 - **`with` stays a filter,** and opens nothing.
 - **A profile has no other special meaning** (Dan). A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
 - **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
 - **Still open with Dan:**
-  - What is in effect under `using the 2nd Row:`. By part 45 the profiles from around the block are not, since the list names only the Row.
   - How the steps under a reference are checked before the run, where a type or a word is there in only some of the profiles it could be.
   - Whose Alice `in the "Bank" Profile, log the "Alice" User's role` reads.
   - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
@@ -1682,6 +1689,7 @@ using (the "Shop" Profile, and the "Slow" Profile):
   - `for the Row, click the "Go" Button` clicks the 1st only.
   - With "Slow Shop" saved as `which`, `using the "{{which}}" Profile:` does what `using the "Slow Shop" Profile:` does.
   - In the workbench `using the 2nd Row:` shows a warning that offers `in the 2nd Row:`. The test can be saved and run, and nothing of the warning is in the log.
+  - In the workbench a `using` block put inside `using the "Shop" Profile:` holds a pill for Shop, and a fixed one for the project's default.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
