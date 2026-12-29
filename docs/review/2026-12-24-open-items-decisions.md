@@ -13,7 +13,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 - **Against the triage lean:** (b), stopping, is turned down.
 - **The override** (Dan, by voice, 2026-12-25): the usual way, nothing special to this warning. So it is an ordinary setting like `namedFallback` and `emptyEvery`: warn by default, or an error, or silent; set on the root profile, in a named profile, for one run, or on any block down to one step, and pinned like any other. Its name is not chosen.
 - **Read from it by the chat, for Dan to correct:** `if` and `wait for` ask the same question and follow the same rule: the answer stays as it is, with the warning.
-- **Settles:** L547 and L706 keep their answer, and so do L626, L627 and L777. The missing-place half of A1, B5, D6, E6, F4 and K4 stays as built.
+- **Settles:** L547 and L706 keep their answer, and so do L627 and L777. L626 did too, until 0.2 part 6 rewrote it. The missing-place half of A1, B5, D6, E6, F4 and K4 stays as built.
 - **Not closed by it:** bugs L2643, L2720 and L2766, which (b) was expected to close, stay open for chat N.
 - **Follow-up work:** code and tests: the warning on every such line (L706: the Button line says nothing today, the email line warns), and the setting (none covers this warning today: `src/lexicon/evaluate.ts` always gives it).
 - **Principle wording:** none changed by this ruling. The reworded "Never guess" line ("No" is an answer where nothing is in doubt; L1539, L1566) is not yet put to Dan.
