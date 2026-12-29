@@ -904,6 +904,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
     - `'number: 22{{x}}'` is refused: "single quotes hold a value or one reference, never a text around one". That is held call 27, one sealed value. So the form for this is the word after, or call 27 is opened again. For Dan.
     - `click "2{{x}}" number Buttons` is refused as built. Part 33 has the word after for a reference on its own, and does not speak of a text with one in it.
   - The editor for a profile, with what is inherited in gray, edits any data (part 46).
+  - A `using` block stands out by its color (part 47).
   - For a block with several profiles (part 45), the workbench shows, as information and not as an error, what in it is overridden and by which profile.
   - Open: how the scope is worked out, across profiles too, and whether a new name is typed into the pill or made in a step of its own.
 - **Principle wording:** none changed.
@@ -1125,13 +1126,14 @@ for every Data Row in the "Users" Data Table:
 - **Follow-up work:** code: the lexer and the rule that a type starts with a capital letter; the built-in types and their contexts in the list of part 35; `$TAB` apart from `Tab`; the references of the same names, with `$BROWSER.TAB` as the 1st tab; the short names, and a check that every built-in name is unique, a project's own `$` names included; a member that says whether it can be set; every name in the built-ins in capitals, which touches some 70 places in 28 files outside the docs, the example project among them; the color as a role in the grammar. At most some 470 lines with `Browser`, 220 with `App` and 170 with the browser's `Tab` change, outside the docs. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
-**Part 45, a block lists the profiles in effect: decided, but for the wording** (Dan, by voice, 2026-12-28)
+**Part 45, a block lists the profiles in effect: decided** (Dan, by voice, 2026-12-28)
 
 - **Ruling:** a block says which profiles are in effect in it, as an ordinary list. There is no special kind of profile, and no separate way to switch to one or to add one: to add, replace or remove one is to change the list.
+- **Only `using` puts a profile in effect** (Dan, by voice, 2026-12-29, part 47). `in` and `for` open it as data, to read its plain values.
 - **The list means what it says.** Only the profiles in it are in effect in the block, whatever is in effect around it.
 
 ```
-using the ("Shop", and "Slow") Profiles:
+using (the "Shop" Profile, and the "Slow" Profile):
     click the "Go" Button
 ```
 
@@ -1169,7 +1171,6 @@ using the ("Shop", and "Slow") Profiles:
   - As built, three kinds of part are added to what was there and not replaced: the names of an icon, and the words and the verbs of a tag. By this ruling they are replaced.
 - **It fits** what Dan held before: profiles have an order and the nearer one wins (2026-12-07 and 2026-12-10), and an inherited definition can be changed or removed (2026-12-07).
 - **Still open with Dan:**
-  - The wording of the line. `using` is a sketch, and so is the list of names in front of `Profiles`. By part 14 a list of things is `using (the "Shop" Profile, and the "Slow" Profile):`.
   - Whether the project's default profile stays in effect under every list, and how a list with none is written.
   - How a user is said to act, `$USER` and `$USERS`.
   - How a definition says that it starts afresh and takes no field from the earlier one, as one without `above` does today.
@@ -1194,7 +1195,7 @@ using the ("Shop", and "Slow") Profiles:
 | `city`, "Oslo" | nothing, a plain value | with a reference: `enter "{{city}}" into the "Search" Textbox` |
 
 - **A plain value is only a value,** whatever it is called. An Order with a plain field `waitTime` of "2 days" slows no click, since that field does not stand in `$SETTING`.
-- **`Profile` is an ordinary element type for data,** as `User` is (part 45). It is there to name and find Shop. What counts in the block comes from what Shop holds, not from the word.
+- **`Profile` is an ordinary element type for data,** as `User` is (part 45). It is there to name and find Shop. What counts in the block comes from what Shop holds and from the word that opens it (part 47): with `using` all of the table, with `in` or `for` only the plain values.
 - **Any data can inherit from other data,** and override, take away and add, field by field as in part 45. Where it inherits from is said in its definition, never in a step.
 - **One editor for it all** (Dan): the workbench edits any data in the editor it has for a profile, with what is inherited in gray, to override or to take away.
 - **Definitions are written in the project** and are never saved or changed during a run. So a step can be read and checked before it runs. Types and words that come only with data fetched in the run do not count.
@@ -1237,7 +1238,6 @@ using the ("Shop", and "Slow") Profiles:
   - The names of the roots. `Element` is a word of the steps too, `click the focused Element`.
   - The root for what is not on a screen, such as `User`, `Profile` or `Order`. As built that is `Thing`, one level above `Element`.
   - The words for the three things that are all called inheritance: a type that is a kind of another, data that takes over the contents of other data, and what counts for the steps nested in a block.
-  - The word that opens data for the steps under it.
 - **As built:**
   - `for {{order}}, enter "{{city}}" into the Textbox` types the city of the order: the fields of data are in scope already. `in {{order}}, …` is refused, "nothing on the page".
   - A save by a step in such a block wins over the field, and one from before the block does not.
@@ -1250,8 +1250,44 @@ using the ("Shop", and "Slow") Profiles:
   - Only a definition can start from another one (`above: true`), plain data cannot.
   - An element type names its parent in `base`, and is a kind of `Element` where it names none. A value type names it in `of`. Neither has a mark.
   - A project can give the roots themselves another parent: `define('element type', 'Element', { above: true, base: 'row' })` is taken, though a `Row` is a kind of `Element`.
-- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); the settings as one built-in with members, in steps, in references and in definitions, in place of `the "waitTime" setting`, which some 155 lines have, most of them tests; a member that says whether it can be set; a path of settings in a step; the same for `the Browser's "Locale" setting`, in some 13 lines, as members of `$BROWSER`; the new spelling of every setting, in profiles too; how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; the root named in a definition, and another parent for a root refused; `in` with data. The editor in the workbench. Generated docs, guide and tests.
+- **Follow-up work:** code: one look-up for data and profiles (with the list of contexts of part 35); the settings as one built-in with members, in steps, in references and in definitions, in place of `the "waitTime" setting`, which some 155 lines have, most of them tests; a member that says whether it can be set; a path of settings in a step; the same for `the Browser's "Locale" setting`, in some 13 lines, as members of `$BROWSER`; the new spelling of every setting, in profiles too; how the other kinds of definition, such as verbs and states, stand in it; plain data that inherits; the root named in a definition, and another parent for a root refused. The editor in the workbench. Generated docs, guide and tests.
 - **Principle wording:** none changed here. The lines on profiles and on users are to be read again when it is built.
+
+**Part 47, the words that open a context, `in`, `for` and `using`: decided** (Dan, by voice, 2026-12-29)
+
+- **`in` and `for` open something for the steps under it,** and mean the same by default, on the page and for data. A type can give either another meaning. It goes with what Dan locked on 2026-12-13, that `for` is a similar word to `in` and that only a how-many word makes a loop.
+- **`using` does that too, and puts the definitions in it into effect:** the element types, the value types, and the settings and other built-ins.
+- **With the Profile "Slow Shop",** which holds the plain value `city` "Oslo", a `Row` that is found in a way of its own, and a `WAIT_TIME` of 20 seconds:
+
+| Under | `enter "{{city}}" into the "Search" Textbox` | `click the 2nd Row` |
+|---|---|---|
+| `in the "Slow Shop" Profile:` | types Oslo | the `Row` and the `WAIT_TIME` from before |
+| `for the "Slow Shop" Profile:` | the same | the same |
+| `using the "Slow Shop" Profile:` | types Oslo | Slow Shop's `Row`, and up to 20 seconds |
+
+  - So the step shows whether anything changes in how the steps run, and data that is only opened never changes it.
+  - Data fetched in the run can be opened with `in` and `for`. For `using`, what counts is written in the project (part 46).
+- **A list after `using` is in effect all at once,** and the last one overrides (part 45): `using (the "Shop" Profile, and the "Slow" Profile):`.
+- **After the action it holds for that action only:** `run "Checkout" using the "admin" Profile`. It is the same word with the same meaning, as Dan held on 2026-12-12: such a profile brings its values and its definitions for that run.
+- **`with` stays a filter,** and opens nothing.
+- **A profile has no other special meaning** (Dan). A project may keep its profiles in a folder `profiles`, as a habit like `calls`, `flows` and `data`. It goes with what Dan locked on 2026-12-03: folders are plain organisation, the workbench suggests them, and nothing is required.
+- **In the workbench** a `using` block has a clearly different color from the other contexts (Dan), since it changes how the steps run. The color comes from the grammar, as in part 44. The workbench suggests `using` for a profile.
+- **Still open with Dan:**
+  - `using the 2nd Row:`. A Row holds no definitions, and by part 45 the profiles from around the block would then not be in effect.
+  - Whose Alice `in the "Bank" Profile, log the "Alice" User's role` reads.
+  - Whether the name of a profile after `using` can be a reference, `using the "{{which}}" Profile:`. The steps under it cannot be checked before the run then.
+  - What a list after `in` or `for` does: `in (the "Contact" Section, and the "Address" Section):`.
+- **As built, what goes against it:**
+  - `using` opens no line. It reads after `run` only, where "admin" is a set of values of that flow and not a profile of the project.
+  - No line opens a profile. `in the "Shop" Profile, …` looks for one on the page.
+  - `for {{order}}, …` opens data, and `in {{order}}, …` is refused.
+  - `for the Row, click the "Go" Button` clicks in all three Rows, though no how-many word is there. The same with `in` fails, "3 elements match Row"; by part 11 it is the 1st.
+  - `it` is the Row after `for every Row`, and "has nothing to refer to" after `in every Row`.
+  - A list after `in` or `for` fails.
+  - A profile is found by its folder under `profiles/`, and only there.
+- **Tried in a copy:** `using` as one more word beside `in` and `for` reads in front of a line, and the whole grammar stays free of conflicts. It then reads after a noun too, `click the Button using the "Shop" Profile`, as `for` does. A list with `, and` is refused after each of the three, as in every list today (part 14).
+- **Follow-up work:** code: `using` as an opener, and one shared definition for the three words with what is special to each; `in` with data and with profiles; `for` without a how-many word as no loop; `it` after `in`; a flow's own sets of values as ordinary profiles; profiles found wherever they are kept. The color as a role in the grammar. Generated docs, guide and tests.
+- **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -1621,13 +1657,13 @@ using the ("Shop", and "Slow") Profiles:
   - With three tabs, titled "Shop", "Bank" and "Mail", and "Mail" active, `log "{{$TAB.TITLE}}"` and `log "{{$BROWSER.TAB.TITLE}}"` both log "Shop", `log "{{$TITLE}}"` logs "Mail" and `log "{{$URL}}"` its address.
   - In the same browser `ensure $TITLE is "Mail"` passes, and `in the 2nd $TAB, ensure $TITLE is "Bank"` passes.
   - In the workbench the word for `$TAB` shows no `$` and has another color than `Tab`, and the step is stored with `$TAB`.
-- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `WAIT_TIME` 5 seconds), Slow (`WAIT_TIME` 10 seconds, `STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"). The wording is still open:
+- **The profiles in effect** (part 45), with the profiles Shop (`url` shop.com, `WAIT_TIME` 5 seconds), Slow (`WAIT_TIME` 10 seconds, `STEP_PAUSE` 1 second) and Phone (`device` "iPhone 13"), each list after `using`:
   - With the list Shop, Slow: the `url` is shop.com, the `STEP_PAUSE` 1 second and the `WAIT_TIME` 10 seconds.
   - With the list Slow, Shop: the same, but for the `WAIT_TIME`, which is 5 seconds.
   - A block with Shop, Slow inside a block with Shop, Phone has nothing of Phone's. After it, the `device` is "iPhone 13" again.
   - A block with Shop, Slow inside a block with another profile uses Shop and Slow, and gives no error.
   - With the Shop profile renamed, saving a test that lists "Shop" gives an error that names it.
-- **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened for the steps under it. The word that opens it is still open:
+- **Everything is data** (part 46), with an Order "Rush" that has the plain fields `city` "Oslo" and `waitTime` "2 days", opened with `in` or `for`:
   - `enter "{{city}}" into the "Search" Textbox` types "Oslo". After the block `city` is not known.
   - A click on a Button that is not there fails after the time of `$WAIT_TIME`, not after two days.
   - After `set $WAIT_TIME to "20 seconds"`, `ensure the $SETTING's WAIT_TIME is "20 seconds"` passes for the rest of the test, and `log "{{$SETTING.WAIT_TIME}}"` and `log "{{$WAIT_TIME}}"` log the same time. Set by the whole path, it is the same.
@@ -1636,6 +1672,11 @@ using the ("Shop", and "Slow") Profiles:
   - `save "Bergen" as "city"` in the block, and then `enter "{{city}}" into the "Search" Textbox` types "Bergen". Saved before the block, it types "Oslo".
   - A definition that gives one of PlayBlocks' own roots another parent is refused, and one that gives a type another meaning of `label` is taken.
   - With an Order "Fast Rush" that inherits from "Rush" and gives only `city` "Rome", its `waitTime` is "2 days".
+- **The words that open a context** (part 47), with the Profile "Slow Shop" of part 47, on a page with 3 Rows with a "Go" Button in each:
+  - Under `in the "Slow Shop" Profile:` and under `for the "Slow Shop" Profile:`, `enter "{{city}}" into the "Search" Textbox` types "Oslo", and `click the 2nd Row` finds the Row as before the block and waits as long as before.
+  - Under `using the "Slow Shop" Profile:` the same line types "Oslo", and `click the 2nd Row` finds Slow Shop's Row and waits up to 20 seconds.
+  - `for the 2nd Row, click the "Go" Button` and `in the 2nd Row, click the "Go" Button` click the 2nd. With `every Row` both click all three.
+  - `for the Row, click the "Go" Button` clicks the 1st only.
 - **Users in profiles** (part 45), where Shop defines the users Alice (`role` admin) and Bob (`role` guest), and Bank defines Alice (`role` customer):
   - With Shop in effect, `ensure the "Alice" User's role is "admin"` passes, also while Bob is the one who acts.
   - With Bank in effect, `ensure the "Alice" User's role is "customer"` passes, and `ensure the "Bob" User's role is "guest"` fails, since there is no Bob.
