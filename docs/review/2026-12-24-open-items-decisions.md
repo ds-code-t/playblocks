@@ -1999,21 +1999,22 @@ using Shop:
 - JSONata's own functions, `$count(…)` and `$number(…)`, have no `_`, so nothing meets them. Tried in JSONata alone, not in PlayBlocks' references: `$_TAB.TITLE`, `$_address.city` and `$_Submit_Button.label` read as variables, and `$count([1,2]) + $_n` reads both.
 - **A value in front of an element type** is written as any other name there: `click the "{{$_PDF}}" Viewer`. `PDF Viewer` is one name.
 
-**`required`, for what cannot be removed**
+**A `!` after the name, for what cannot be removed** (Dan, by voice, 2026-12-30)
 
-- It takes over what the `$` said in part 48. It is a word on the member's block, and no part of the name. `define` stays for a type and a variant, and a member stays a plain name:
+- It takes over what the `$` said in part 48, and replaces the word `required` of the day before, which reads as part of the name in the stored text (Dan). It stands in the definition only and is no part of the name: every step says `Alice's companyId`. `define` stays for a type and a variant, and a member stays a plain name:
 
 ```
 define User:
-    required companyId
+    companyId!
     role: "customer"
     define Alice:
         companyId: "200"
 ```
 
-- It cannot be removed, and every variant has to end up with a value, its own or an inherited one. The value can always be changed. The variants inherit the word and do not repeat it.
-- Built-ins are required from the start.
-- **In the workbench** it always shows, in gray with the value it inherits, to be given another one, and with no way to remove it. The word `required` stays visible on it, so no style stands alone. The same goes for a profile that inherits from another.
+- It cannot be removed, and every variant has to end up with a value, its own or an inherited one. The value can always be changed. The variants inherit the mark and do not repeat it.
+- It stands after the name, as in GraphQL. In front it could not be saved in YAML, where a `!` at the start is a tag (tried).
+- Built-ins cannot be removed from the start.
+- **In the workbench** it always shows, in gray with the value it inherits, to be given another one, and with no way to remove it. It has a style of its own (Dan), and the `!` is visible beside it, so no style stands alone. The same goes for a profile that inherits from another.
 
 **A list after `in` and `for`**
 
@@ -2025,10 +2026,10 @@ define User:
 
 - `for Alice:` and `in Alice:` open her in the data context, so `{{role}}` reads her role there. `Alice's role` works anywhere.
 - The `$_` stands once, at the front of a path: `{{$_TAB.TITLE}}`.
-- PlayBlocks' own names inside a definition lose the `$` too, `QUERY: "tr"`. `QUERY` is not `required`, so a type like `Card`, with none of its own, is no exception.
+- PlayBlocks' own names inside a definition lose the `$` too, `QUERY: "tr"`. `QUERY` has no `!`, so a type like `Card`, with none of its own, is no exception.
 - What the workbench shows is what is stored. So `WAIT_TIME` of an Order and the setting `WAIT_TIME` are told apart by the owner: `log the Order's WAIT_TIME`, `log WAIT_TIME`.
 
-- **Follow-up work:** code: the three contexts, with definitions apart from data; the five kinds of names in one grammar and the check for a clash; `$_` in references; `required`; the settings straight in a profile; lists after `in` and `for`. The examples of parts 44 to 48 and their test cases respelled. Generated docs, guide and tests.
+- **Follow-up work:** code: the three contexts, with definitions apart from data; the five kinds of names in one grammar and the check for a clash; `$_` in references; the `!`; the settings straight in a profile; lists after `in` and `for`. The examples of parts 44 to 48 and their test cases respelled. Generated docs, guide and tests.
 - **Principle wording:** none changed. `AGENTS.md` 13 ("Data is data everywhere") is to be read again with it.
 
 **Part 50, a range is written `between 9 and 20`: decided** (Dan, by voice, 2026-12-29)
@@ -2082,7 +2083,7 @@ using Shop:
   - `using Shop` puts the definitions into effect. `for Alice's orders` opens what Alice holds, and puts nothing into effect or out of it.
 - **The word is context,** for the screen, the data and the definitions. "Scope" is how long a saved value lasts, or where a key has to be unique (part 52). What steps save is no part of the data context; `{{city}}` reads both, the nearest first.
 - **Dan's thoughts, not decided:**
-  - What all kinds have from the root. For text and `value` see part 53.
+  - What all kinds have from the root. `text` is one of them by part 53.
   - An editor for tables: simple, with the same number of cells in every row, and a clear difference between no entry, an empty text and an explicit nothing.
   - `Data Context` as a general type, for anything with a key.
 - **Follow-up work:** code: the four kinds and the one check of names; the lexer, which keeps capitals for built-ins by part 49; `Data Table` and `Data Row` as data types with a query for structure; all of the data as the context to start from. The tree in part 48 and the table in part 49 respelled. Generated docs, guide and tests.
@@ -2151,9 +2152,10 @@ eu:
 - **A member can have any name,** the name of a value type too. Nothing is renamed for that.
 - `days` is Dan's example, and no value type that PlayBlocks ships.
 - **It settles** the held call 37 of 2026-12-18 as far as it says that text is a conversion: `the 2nd Row text` stays.
-- **Open:** whether every type has a member `text`, and `value`, where none is defined for it. Dan spoke of a default that converts. The chat suggests none, as `the 2nd Row text` says it already.
+- **`text` is a member of the root,** as `count` is (Dan). Every type inherits it, so `the 2nd Row's text` works with nothing defined for it, and gives what the conversion gives. Any type can give its own, and so can the value type `text` say how it reads a thing. So the two can differ, each by its own definition.
+- **PlayBlocks ships the root, the branches and its own types** (Dan). Which branches there are and what stands above what is fixed (part 46), and all they hold can be overridden, the `text` of the root too.
 - **As built:** `the 2nd Row text` reads. `the 2nd Row's text` is refused: "`text` is a kind of value, and no member". By the code (`src/backbone/engine.ts`), not tried, it reads where a type defines a member of that name.
-- **Follow-up work:** none in the code for the ruling itself; tests, with a member that has the name of a value type.
+- **Follow-up work:** code: `text` on the root. Tests, with a member that has the name of a value type.
 - **Principle wording:** none changed. It is in `docs/principles.md` already: a part takes a possessive, and a conversion takes none.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -2614,7 +2616,7 @@ eu:
   - `navigate to URL` goes to "https://shop.com", and `ensure TAB_URL contains "shop.com"` passes after it. `log "{{$_URL}}"` logs "https://shop.com", also with "x" saved as `url`, and `log "{{url}}"` logs "x".
   - `switch to the 2nd TAB` goes to the browser's 2nd tab, and `click the 2nd Tab` clicks one on the page.
   - `log WAIT_TIME` logs "20 seconds". A profile that defines a type `WAIT_TIME`, and one that defines two things with one name, are refused on saving. `set TAB_URL to "x"` is an error.
-  - With `required companyId` on `User`, given as "100" there and as "200" on Alice, `log Alice's companyId` logs "200" and `log Bob's companyId` "100". With no value on `User`, saving gives an error that names Bob. The workbench offers no way to remove it, in Shop and in a profile that inherits from Shop.
+  - With `companyId!` on `User`, given as "100" there and as "200" on Alice, `log Alice's companyId` logs "200" and `log Bob's companyId` "100". With no value on `User`, saving gives an error that names Bob. The workbench offers no way to remove it, in Shop and in a profile that inherits from Shop.
   - On a page with 2 "Contact" Sections and 1 "Address" Section with a "Go" Button in each: `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` clicks one, and `in every ("Contact" Section, and "Address" Section), click the "Go" Button` clicks all three.
 - **Kinds of definitions** (part 51), with Shop, which defines `Alice` with a table `orders` of two rows, and a data folder with `a.yaml` and `b.yaml`, each with a table that has a row "John Smith":
   - `log the "John Smith" Data Row`, with nothing opened, logs the one in `a.yaml`.
@@ -2622,6 +2624,7 @@ eu:
   - A project's element type `PDF` works as any other. A second definition of the name `Alice`, of any kind, is refused on saving.
 - **A member and a conversion of one name** (part 53), with an element type `Date` that shows "12/30/2026" and defines a member `text` as "30":
   - `log the Date text` logs "12/30/2026", and `log the Date's text` logs "30".
+  - With a 2nd Row that shows "Bo guest" and nothing defined for its text, `log the 2nd Row's text` and `log the 2nd Row text` both log "Bo guest".
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
   - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.

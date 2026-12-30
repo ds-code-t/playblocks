@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.10b and 1.19 to 1.21.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -24,10 +24,9 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a word on the member's block, as `required` is | |
+| 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a mark in the definition, as the `!` is | |
 | 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | a conversion, as text is (part 53). On main `with a value between 9 and 20` and `with a value that is between 9 and 20` both read; by part 50 only the second stays | 32 |
-| 1.10b | Does every type have a member `text` where none is defined for it? (part 53) | `log the 2nd Row's text` | no: `log the 2nd Row text` says it already, and a type can define one | |
-| 1.10 | Where do the members stand? | `count` on everything, `label` on element types, `key` on data types | as in the example | 13, 32 |
+| 1.10 | Where do the members stand? | `count` and `text` on everything (ruled: part 53), `label` on element types, `key` on data types | as in the example | 13, 32 |
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$_LOOP}}` says what `{{pass}}` does | `pass` goes, the others get the mark of a built-in | |
 
@@ -100,6 +99,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A reference inside a number | `"22{{x}}" number` | that wording; `'number: 22{{x}}'` stays refused | follows: held call 27 |
 | With none there, when does an `if` fail and when is it skipped? | `if every Checkbox is checked, …` | `every` fails, `at least` is a no, `at most` a yes | ruled: part 7, 2026-12-29 |
 | The word for the fourth kind of definition | `Alice`, `URL`, `WAIT_TIME` | defined types | ruled: part 51, 2026-12-30 |
+| Does everything have a text? | `log the 2nd Row's text` | yes, from the root, and any type can give its own | ruled: part 53, 2026-12-30 |
 
 # 3. Parked, or for the build
 
