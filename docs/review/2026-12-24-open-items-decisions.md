@@ -1311,7 +1311,7 @@ Read it with part 49, which is later and counts where the two differ.
 
 **Part 47, the words that open a context, `in`, `for` and `using`: decided** (Dan, by voice, 2026-12-29)
 
-Read it with part 49, which is later and counts where the two differ.
+Read it with parts 49 and 52, which are later and count where they differ: after a key comes a `#`, no dot.
 
 - **`in` and `for` open something for the steps under it,** and mean the same by default, on the page and for data. A type can give either another meaning. It goes with what Dan locked on 2026-12-13, that `for` is a similar word to `in` and that only a how-many word makes a loop.
 - **`using` does that too, and puts the definitions in it into effect:** the element types, the value types, and the settings and other built-ins.
@@ -1934,7 +1934,7 @@ using (Shop, and Bank):
 
 **Part 49, three contexts, definitions as a kind of their own, and names without `$`: decided** (Dan, by voice, 2026-12-29)
 
-It is the last word on what it covers. Parts 44, 46, 47 and 48 are read with it: where they have a `$` in a name, or call a profile or Alice data, this part counts. Their examples are not respelled yet.
+It is the last word on what it covers, but for the kinds of definitions and the use of capitals: there part 51 is later and counts. Parts 44, 46, 47 and 48 are read with it: where they have a `$` in a name, or call a profile or Alice data, this part counts. Their examples are not respelled yet.
 
 **The three contexts**
 
@@ -2048,6 +2048,97 @@ define User:
 - **Not asked:** in an action, `click between 1 and 3 Checkboxes`. It goes with `at most` there.
 - **Follow-up work:** code: the count, and the refusal of the filter without `that is`; the lines already written; generated docs, guide and tests.
 - **Principle wording:** none changed.
+
+**Part 51, the kinds of definitions, and what each one matches: decided** (Dan, by voice, 2026-12-30)
+
+It is the last word on what it covers. Where part 49 has entity types and built-ins as kinds of their own, or keeps capitals for the built-ins, this part counts.
+
+| Kind | It matches | Example | First letter |
+|---|---|---|---|
+| element type | what is on the screen | `Row`, `Submit Button` | a capital |
+| data type | structure, in data | `Data Table`, `Data Row`, `Order` | a capital |
+| value type | text | `email`, `price` | small |
+| named type | nothing: it is what its definition says | `Alice`, `URL`, `WAIT_TIME`, `TAB` | a capital |
+
+- **The fourth kind takes in** what part 49 called entity types, the settings and the other built-ins (Dan). "Entity" is taken: a run's records have business entities.
+  - The word for it is not settled. Dan says named types. The chat suggested named values, after `AGENTS.md` 22.
+- **Capitals are a habit and no rule** (Dan). PlayBlocks writes its settings and built-ins in capitals, and a project can do the same. An element type may be all in capitals too. What keeps names apart is one check: every definition's name is unique, whatever its kind. So where there is a named type `Alice`, there is no data type `Alice`.
+- **A data type works as an element type does** (Dan), with a query that reads structure in place of the screen.
+  - Quoted text in front finds one by its name: `the "Users" Data Table` by its property name or its key, `the "Ada" Data Row` by what the type says is its name, as a Row's label on a page. For a Data Row that can be its first cell.
+  - The filters are the same: `the Data Table containing "Ada"`.
+  - A Data Row is found inside a Data Table, at any depth, as a Row in a Table. It is no member of it.
+- **Members, for every kind** (Dan): only what the definition of a type names. Whatever else is in the data is read by its path in a reference, `{{order.lines}}`, so the names of a project's data never fill up the names of the grammar.
+- **The data context when nothing is opened is all of the project's data** (Dan), as the page is for the screen. With no how-many word it is the first in the context's own order: on a page the order of the page, in the data the file paths from A to Z.
+- **Data is only values,** and at most a reference written in one (Dan). What runs code, or keeps a result, is a named type.
+- **A plain file never becomes a definition by itself** (Dan). A definition can take its values from one.
+- **A named type can hold any structure,** a tree or a table, edited as a data file is (Dan). It is read as data once a step opens it:
+
+```
+using Shop:
+    for Alice's orders:
+        log the 1st Data Row
+```
+
+  - `using Shop` puts the definitions into effect. `for Alice's orders` opens what Alice holds, and puts nothing into effect or out of it.
+- **The word is context,** for the screen, the data and the definitions. "Scope" is how long a saved value lasts, or where a key has to be unique (part 52). What steps save is no part of the data context; `{{city}}` reads both, the nearest first.
+- **Dan's thoughts, not decided:**
+  - What all kinds have from the root. Whether text and `value` are members of everything, as `count` is, was asked and not answered.
+  - An editor for tables: simple, with the same number of cells in every row, and a clear difference between no entry, an empty text and an explicit nothing.
+  - `Data Context` as a general type, for anything with a key.
+- **Follow-up work:** code: the four kinds and the one check of names; the lexer, which keeps capitals for built-ins by part 49; `Data Table` and `Data Row` as data types with a query for structure; all of the data as the context to start from. The tree in part 48 and the table in part 49 respelled. Generated docs, guide and tests.
+- **Principle wording:** none changed. `AGENTS.md` 13 ("Data is data everywhere") is to be read again with it.
+
+**Part 52, keys, and the path after the `#`: decided** (Dan, by voice, 2026-12-30)
+
+- **A key is a name that a thing gives itself.** A data file, a definition file, a test, a flow and a step can have one, and so can anything inside them, at any depth. Nothing has to have one.
+- **Each key opens a scope** (Dan). The nearest keys under it, however deep and on every branch, have to be unique in it. The project is the outermost scope, so the key of a file is unique in the project, and that of a step in its test or flow.
+- **A key path names keys and nothing else.** What has no key is left out of it, so the path still holds when the levels in between change.
+- **After a `#` comes the path inside the data,** the same for a key as for a file. With `data/stores/shop.yaml`:
+
+```
+$key: shop
+city: Oslo
+eu:
+  orders:
+    $key: orders
+    first:
+      status: paid
+```
+
+| Reference | Gives |
+|---|---|
+| `{{stores.shop.eu.orders.first.status}}` | paid |
+| `{{file: stores/shop.yaml#eu.orders.first.status}}` | paid |
+| `{{key: shop.orders#first.status}}` | paid |
+| `{{key: shop#city}}` | Oslo |
+
+  - It replaces the dot after a key in part 47 and in Dan's lock of 2026-12-02: `{{key: adminUser.role}}` is written `{{key: adminUser#role}}`.
+  - So a key and a property can never be mixed up, in the stored text either.
+- **In the workbench** the two parts are picked one after the other and look different (Dan). The drop-down lists the keys, then what is inside the one picked. The tree of folders stands beside it, for data with no key.
+- **A step's key names the step, by where it is** (Dan), so that later on something can point at it, to skip it or to go to a certain loop. What the step saved is under it.
+  - It takes the place of `as` on a run: the key of the run step names its map.
+- **After `using` the key of a definition file stands bare,** as in part 49: `using Shop:`.
+- **Three folders to set, each with a default** (Dan):
+
+| Setting | What it says | Default |
+|---|---|---|
+| the data path | where the data context and the paths through folders start | `data` |
+| the file path | the one folder that `file:` can reach into | the data folder |
+| the definition path | where definition files are found | open |
+
+  - A test, or some of its steps, can have others. `file:` can be opened up to the root of the project or to another folder. Nothing in it depends on Git.
+  - The definition path only says where they are found. What puts them into effect is `using`, around a test too.
+- **What is a table is marked as one in the data,** by a field, and not told by its name or its shape. The workbench opens it as a table.
+- **Open:**
+  - How the key and the mark of a table are spelled. `$key` is what main has.
+  - How a step is given its key: a block in front of the step, as Dan thought of, or in another way.
+  - How what a keyed step saved is read. In the talk it was `createOrder.id`, and by the `#` it would be `{{key: createOrder#id}}`.
+  - Whether `using Shop.Checkout:` (part 49) goes by keys, as a key path does.
+  - The names of the three settings.
+- **Not asked of Dan:** that a test stays the root block of its file, as Playwright has it, and that this block can carry a key and a `using`. The chat said so and Dan went on to keys.
+- **As built** (tried on a small project): the first two forms read, and `file:` starts in the data folder. `{{key: shop.city}}` and `{{key: shop.eu.orders.first.status}}` read with the dot. A `$key` further down in a file is not found, and a `#` after a key gives nothing.
+- **Follow-up work:** code: keys at any depth, and the check for each scope on saving; the `#` after a key, and the references already written; the three settings; the pill in two parts; keys on steps, and `as` on a run. Generated docs, guide and tests.
+- **Principle wording:** none changed. `AGENTS.md` 13 has "referenced by key, never by file path", which does not fit `file:`; it is already on the list of wordings.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -2509,6 +2600,15 @@ define User:
   - `log WAIT_TIME` logs "20 seconds". A profile that defines a type `WAIT_TIME`, and one that defines two things with one name, are refused on saving. `set TAB_URL to "x"` is an error.
   - With `required companyId` on `User`, given as "100" there and as "200" on Alice, `log Alice's companyId` logs "200" and `log Bob's companyId` "100". With no value on `User`, saving gives an error that names Bob. The workbench offers no way to remove it, in Shop and in a profile that inherits from Shop.
   - On a page with 2 "Contact" Sections and 1 "Address" Section with a "Go" Button in each: `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` clicks one, and `in every ("Contact" Section, and "Address" Section), click the "Go" Button` clicks all three.
+- **Kinds of definitions** (part 51), with Shop, which defines `Alice` with a table `orders` of two rows, and a data folder with `a.yaml` and `b.yaml`, each with a table that has a row "John Smith":
+  - `log the "John Smith" Data Row`, with nothing opened, logs the one in `a.yaml`.
+  - Under `using Shop:` and `for Alice's orders:`, `ensure the Data Rows' count is 2` passes.
+  - A project's element type `PDF` works as any other. A second definition of the name `Alice`, of any kind, is refused on saving.
+- **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
+  - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
+  - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.
+  - A second `orders` key under `shop`, on another branch, is refused on saving. An `orders` key in another file with a key of its own is fine.
+  - `file:` with a path outside the data folder is refused, and reads once the setting is opened up to the root of the project.
 - **Data types found in a value** (part 48), with three rows saved as `orders`, one of them with the `status` "paid", a type `Order` that finds every row in it, and `Paid Order`, a variant that finds the paid ones:
   - `ensure the Orders' count is 3` and `ensure the Paid Orders' count is 1` pass.
 - **`the only` and `exactly`** (part 26), on a page with 5 Checkboxes, of which 2, 3 and 4 are checked:

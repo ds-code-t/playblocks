@@ -2,7 +2,9 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.10b and 1.18 to 1.21.
+
+Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
 # 1. Left to ask
 
@@ -24,9 +26,19 @@ Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2,
 |---|---|---|---|---|
 | 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a word on the member's block, as `required` is | |
 | 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | with 1.10; held call 37 has `value` as a conversion | 32 |
+| 1.10b | What does everything have from the root? (Dan, 2026-12-30: asked by voice whether text is a member of everything, as `count` is; not answered) | `log the 2nd Row's text` | yes, and `value` with it | |
 | 1.10 | Where do the members stand? | `count` and text on everything, `label` on element types, `key` on data types | as in the example; text needs a clear yes, since held call 37 has it as a conversion | 13, 32 |
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$_LOOP}}` says what `{{pass}}` does | `pass` goes, the others get the mark of a built-in | |
+
+**Keys and the fourth kind of definition** (parts 51 and 52, 2026-12-30)
+
+| # | Question | Example | Recommendation | Check |
+|---|---|---|---|---|
+| 1.18 | The word for the fourth kind | `Alice`, `URL`, `WAIT_TIME` | named types, as Dan says it | |
+| 1.19 | How are a key and a table marked in a data file? | `$key: shop` | one spelling for both | |
+| 1.20 | How is a step given its key, and how is what it saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
+| 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
 **Definitions and browsers**
 
