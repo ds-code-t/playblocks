@@ -2168,6 +2168,8 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - **`Tab` stays the one that a page draws:** `click the 2nd Tab`, `switch to the 2nd Browser Tab`. A Browser Tab is no variant of it, so `every Tab` finds none of the browser's.
 - **The address of a tab is a member,** `the active Browser Tab's url`, and `TAB_URL` goes (Dan). It is a value within the tab, and no thing inside it. `url` is a value type as well, and the two do not meet (part 53).
 - **`Page` stays an element type,** the document that a Browser Tab shows (Dan).
+- **`url` is a member of both, `Browser Tab` and `Page`** (Dan). They are two things that each have an address: for the tab in front it is the same one, and a Page in a frame has its own.
+  - In a reference `{{$_Page.url}}` is the address of the page in front, as `the Page's url` is in a step (part 35): `log "Opened {{$_Page.url}}"`. `{{$_Browser_Tab.url}}` is that of the 1st tab.
 - **What is only a fact, there before the run and never to be set,** such as the operating system, is a defined type that PlayBlocks ships and that can only be read, `OS_NAME`. No fifth kind of definition is needed.
 - **Capitals are for PlayBlocks' own defined types,** the settings and such facts (Dan). They say whose it is, and not how long it holds: `WAIT_TIME` can be set in a test.
 - **Follows from it, not asked of Dan:** the title is `the active Browser Tab's title`, a browser's name `the Browser's name`, and `App` stands beside `Browser`. A frame's Page is one of its own, so `every Page` is each document, frames included.
@@ -2192,7 +2194,6 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - **PlayBlocks gives each of its settings a default,** so a project runs with nothing set. The root block shows them in gray, as inherited, to be changed there or left (Dan). A project's own name with a `!` or `!!` can come with no value, and saving is an error until one is given.
 
 - **Open:**
-  - How a reference names the active tab's address, now that `{{$_TAB_URL}}` goes. `{{$_Browser_Tab.url}}` is that of the 1st tab. The chat's suggestion is `{{$_Page.url}}`: with nothing opened the page in view is the screen context, and part 35 has `the Page's url` as the address already. For the tab in front it is the same as `the active Browser Tab's url`.
   - The names of the groups, and whether a step ever says the group.
   - What of a shipped `Browser` can be overridden. It goes with the talk on overriding.
 - **As built:** `Browser` is a type, and `Tab` is one for the page and the browser alike, with no `url`. `the Page's url` and `the Page's title` give those of the tab in front, also inside a Frame, and the Pages' count is 1 with a Frame on the page. `active` is no word yet.
@@ -2669,6 +2670,7 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - **Browsers and tabs** (part 54), in a browser with two tabs, the 2nd in front, and a page there that draws two Tabs of its own:
   - `ensure the Browser Tabs' count is 2` and `ensure the Tabs' count is 2` pass, each for its own.
   - `log the active Browser Tab's url` logs the address of the 2nd, and `log the Browser Tab's url` that of the 1st. `log TAB_URL` is refused, and the message offers the member.
+  - `log "Opened {{$_Page.url}}"` logs the address of the 2nd tab, and with `{{$_Browser_Tab.url}}` that of the 1st.
 - **Settings and names with a `!`** (part 54):
   - A profile that gives only `WAIT_TIME` leaves every other setting as it was.
   - With `companyId!` on `User`, a member `companyId` on `Order`, and a value type `companyId`, are each refused on saving.

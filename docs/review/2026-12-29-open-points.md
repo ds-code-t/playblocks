@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.22 and 1.23.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -42,7 +42,6 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.22 | How does a reference name the active tab's address? | `"Opened {{$_Browser_Tab.url}}"` is the 1st tab's | `{{$_Page.url}}`, the page in view, as `the Page's url` of part 35 | |
 | 1.23 | The names of the groups of settings | PlayBlocks, Playwright Test, ReportPortal | with the names table | |
 
 **Definitions and browsers**
@@ -105,6 +104,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | With none there, when does an `if` fail and when is it skipped? | `if every Checkbox is checked, …` | `every` fails, `at least` is a no, `at most` a yes | ruled: part 7, 2026-12-29 |
 | The word for the fourth kind of definition | `Alice`, `URL`, `WAIT_TIME` | defined types | ruled: part 51, 2026-12-30 |
 | Does everything have a text? | `log the 2nd Row's text` | yes, from the root, and any type can give its own | ruled: part 53, 2026-12-30 |
+| The active tab's address in a reference | `log "Opened {{$_Page.url}}"` | the Page's, and `url` is a member of both | ruled: part 54, 2026-12-30 |
 
 # 3. Parked, or for the build
 
