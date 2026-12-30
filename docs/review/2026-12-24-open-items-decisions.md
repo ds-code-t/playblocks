@@ -2027,8 +2027,9 @@ for (Alice, and Bob):
 ```
 
   - It is what a name does wherever data comes together: the newest of the values saved under it, `for Bob:` inside `for Alice:`, and a list after `using`. Only what is found by its type, as a Button in two Sections, starts from the first.
-  - Whose it is can always be said, inside the block too: `{{$_Alice.companyId}}` is 200.
-  - **Talked about, not decided:** a way to open the two so that each keeps its name, `{{Alice.companyId}}` and `{{Bob.companyId}}` (Dan's idea). The chat would not add it, as naming the owner gives the same.
+  - Whose it is can always be said, inside the block too: `{{$_Alice.companyId}}` is 200. It names her definition and reads nothing from the `for`. A step can only write `for (Alice, and Bob):` where the two are in effect, so the name is there whenever the list is.
+  - **Talked about and paused by Dan, not decided:** a way to give what is opened keys of one's own, so that nothing meets. He thinks of a block for it, a map made on the spot, with no file for it, that can hold a defined type, data or an element type.
+    - The chat's suggestion: no new syntax, since a reference can make an object, `for {{({"a": $_Alice, "b": $_Bob})}}:` and then `{{a.companyId}}`, and a map block in the workbench that writes it. An element in such a map waits for 0.4, whether it is held as it was or as it is now. Not tried.
   - As built, no list of them reads after `for`. `for {{users}}`, one reference to a list, goes through its items one by one, and `{{users.companyId}}` gives them all.
   - **After `using` definitions override each other** (Dan). In `using (Shop, and Slow):` the last one that has a name counts, and the other is gone there. Alice and Bob in one Shop have two names, so neither overrides the other, and each has a `companyId` of its own.
 - **A how-many word decides whether it loops** (Dan). After `every` the list is one flat list of all that match, in the order of the list and each once: `in every ("Contact" Section, and "Address" Section), click the "Go" Button` goes through all the Contact Sections and then all the Address Sections.
