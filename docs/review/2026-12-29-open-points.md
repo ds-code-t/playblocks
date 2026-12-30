@@ -110,6 +110,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 # 3. Parked, or for the build
 
 - How a definition is saved in its file (held call 86).
+- Step words inside a reference, `{{$_(Page's url)}}` beside `{{$_Page.url}}` (Dan's idea of 2026-12-30, part 54): for a later build.
 - Verbs and states in the tree of types: with the talk on overriding.
 - A list of things looks for all at once, a list of steps for one after the other (part 32): after the next build.
 - What `active` and `selected` mean by default for the types not named in part 43: as each type is defined.

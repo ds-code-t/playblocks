@@ -2201,6 +2201,13 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
   - The mark stands where the name is defined. Where a project gives `LAUNCH_NAME` a value it does not repeat it, and the value still holds for the whole run.
 - **PlayBlocks gives each of its settings a default,** so a project runs with nothing set. The root block shows them in gray, as inherited, to be changed there or left (Dan). A project's own name with a `!` or `!!` can come with no value, and saving is an error until one is given.
 
+- **Parked by Dan, for a later build** (2026-12-30): step words inside a reference, in parentheses after the `$_`, as a second way beside the path. Nothing is decided, and `{{$_Page.url}}` stays as ruled.
+
+```
+log "We're now at {{$_(Page's url)}}"
+```
+
+  - It would hold for element types and every other type that a step can name. The spelling is the chat's reading of what Dan said by voice.
 - **Open:**
   - The names of the groups, and whether a step ever says the group.
   - What of a shipped `Browser` can be overridden. It goes with the talk on overriding.
