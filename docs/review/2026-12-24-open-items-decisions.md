@@ -2058,20 +2058,20 @@ It is the last word on what it covers. Where part 49 has entity types and built-
 | element type | what is on the screen | `Row`, `Submit Button` | a capital |
 | data type | structure, in data | `Data Table`, `Data Row`, `Order` | a capital |
 | value type | text | `email`, `price` | small |
-| named type | nothing: it is what its definition says | `Alice`, `URL`, `WAIT_TIME`, `TAB` | a capital |
+| defined type | nothing: it is what its definition says | `Alice`, `URL`, `WAIT_TIME`, `TAB` | a capital |
 
 - **The fourth kind takes in** what part 49 called entity types, the settings and the other built-ins (Dan). "Entity" is taken: a run's records have business entities.
-  - The word for it is not settled. Dan says named types. The chat suggested named values, after `AGENTS.md` 22.
-- **Capitals are a habit and no rule** (Dan). PlayBlocks writes its settings and built-ins in capitals, and a project can do the same. An element type may be all in capitals too. What keeps names apart is one check: every definition's name is unique, whatever its kind. So where there is a named type `Alice`, there is no data type `Alice`.
+  - **They are called defined types** (Dan, later the same day): what sets one apart is that it is its definition.
+- **Capitals are a habit and no rule** (Dan). PlayBlocks writes its settings and built-ins in capitals, and a project can do the same. An element type may be all in capitals too. What keeps names apart is one check: every definition's name is unique, whatever its kind. So where there is a defined type `Alice`, there is no data type `Alice`.
 - **A data type works as an element type does** (Dan), with a query that reads structure in place of the screen.
   - Quoted text in front finds one by its name: `the "Users" Data Table` by its property name or its key, `the "Ada" Data Row` by what the type says is its name, as a Row's label on a page. For a Data Row that can be its first cell.
   - The filters are the same: `the Data Table containing "Ada"`.
   - A Data Row is found inside a Data Table, at any depth, as a Row in a Table. It is no member of it.
 - **Members, for every kind** (Dan): only what the definition of a type names. Whatever else is in the data is read by its path in a reference, `{{order.lines}}`, so the names of a project's data never fill up the names of the grammar.
 - **The data context when nothing is opened is all of the project's data** (Dan), as the page is for the screen. With no how-many word it is the first in the context's own order: on a page the order of the page, in the data the file paths from A to Z.
-- **Data is only values,** and at most a reference written in one (Dan). What runs code, or keeps a result, is a named type.
+- **Data is only values,** and at most a reference written in one (Dan). What runs code, or keeps a result, is a defined type.
 - **A plain file never becomes a definition by itself** (Dan). A definition can take its values from one.
-- **A named type can hold any structure,** a tree or a table, edited as a data file is (Dan). It is read as data once a step opens it:
+- **A defined type can hold any structure,** a tree or a table, edited as a data file is (Dan). It is read as data once a step opens it:
 
 ```
 using Shop:
