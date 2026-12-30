@@ -25,9 +25,9 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
 | 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a word on the member's block, as `required` is | |
-| 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | with 1.10; held call 37 has `value` as a conversion | 32 |
-| 1.10b | What does everything have from the root? (Dan, 2026-12-30: asked by voice whether text is a member of everything, as `count` is; not answered) | `log the 2nd Row's text` | yes, and `value` with it | |
-| 1.10 | Where do the members stand? | `count` and text on everything, `label` on element types, `key` on data types | as in the example; text needs a clear yes, since held call 37 has it as a conversion | 13, 32 |
+| 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | a conversion, as text is (part 53). On main `with a value between 9 and 20` and `with a value that is between 9 and 20` both read; by part 50 only the second stays | 32 |
+| 1.10b | Does every type have a member `text` where none is defined for it? (part 53) | `log the 2nd Row's text` | no: `log the 2nd Row text` says it already, and a type can define one | |
+| 1.10 | Where do the members stand? | `count` on everything, `label` on element types, `key` on data types | as in the example | 13, 32 |
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | `{{pass}}`, `{{row}}`, `{{rows}}` | `{{$_LOOP}}` says what `{{pass}}` does | `pass` goes, the others get the mark of a built-in | |
 

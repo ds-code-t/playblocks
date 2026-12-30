@@ -1004,7 +1004,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 - **A member is inherited,** and any type can define its own. `label` is a default on `Thing`, so every thing has it, on a page, on a desktop or in data.
 - **Locked with it,** of the calls held on 2026-12-18: 32 (a variant, a member and a conversion are three things; a member is read with a possessive), 36 (members are views of the whole, read only when asked), 39 (a label is a member: the tied label, then the name for screen readers, then a placeholder), 40 (label, error, options and the like are members; a capital and a small letter of the same spelling are two definitions).
-- **Left as it was, held and not locked:** 37, that text and `value` are conversions and no members. Dan spoke of text as something at the highest level, so where the two stand under the shared root is to be settled with it.
+- **37, that text is a conversion,** was left as held here, and is settled by part 53.
 - **Four branches stand under this root** since 2026-12-29, and `Thing` as a level of its own goes: part 48.
 - **Open:** what the shared root is called, and what else stands on it.
 - **As built:** `Thing` and `data` are two roots with nothing above them. `count` is a member of `Thing`, and `the emails' count` is refused (part 35). `label` is a member of `Element`, one level below `Thing`, so what is not on a screen has none.
@@ -2082,7 +2082,7 @@ using Shop:
   - `using Shop` puts the definitions into effect. `for Alice's orders` opens what Alice holds, and puts nothing into effect or out of it.
 - **The word is context,** for the screen, the data and the definitions. "Scope" is how long a saved value lasts, or where a key has to be unique (part 52). What steps save is no part of the data context; `{{city}}` reads both, the nearest first.
 - **Dan's thoughts, not decided:**
-  - What all kinds have from the root. Whether text and `value` are members of everything, as `count` is, was asked and not answered.
+  - What all kinds have from the root. For text and `value` see part 53.
   - An editor for tables: simple, with the same number of cells in every row, and a clear difference between no entry, an empty text and an explicit nothing.
   - `Data Context` as a general type, for anything with a key.
 - **Follow-up work:** code: the four kinds and the one check of names; the lexer, which keeps capitals for built-ins by part 49; `Data Table` and `Data Row` as data types with a query for structure; all of the data as the context to start from. The tree in part 48 and the table in part 49 respelled. Generated docs, guide and tests.
@@ -2139,6 +2139,22 @@ eu:
 - **As built** (tried on a small project): the first two forms read, and `file:` starts in the data folder. `{{key: shop.city}}` and `{{key: shop.eu.orders.first.status}}` read with the dot. A `$key` further down in a file is not found, and a `#` after a key gives nothing.
 - **Follow-up work:** code: keys at any depth, and the check for each scope on saving; the `#` after a key, and the references already written; the three settings; the pill in two parts; keys on steps, and `as` on a run. Generated docs, guide and tests.
 - **Principle wording:** none changed. `AGENTS.md` 13 has "referenced by key, never by file path", which does not fit `file:`; it is already on the list of wordings.
+
+**Part 53, a member and a conversion are two things: decided** (Dan, by voice, 2026-12-30)
+
+| | Written | Who says what it is | Example, with an element type `Date` that shows December 30 |
+|---|---|---|---|
+| a member | with a possessive | the type that has it | `the Date's days`: what `Date` defines as its `days`, here 30 |
+| a conversion | with none, right after the thing | the value type | `the Date days`: the whole date read as days, by the value type `days` |
+
+- **They are two different pieces of the grammar,** so both stay, and neither is a duplicate of the other (part 19), also where the two have the same name.
+- **A member can have any name,** the name of a value type too. Nothing is renamed for that.
+- `days` is Dan's example, and no value type that PlayBlocks ships.
+- **It settles** the held call 37 of 2026-12-18 as far as it says that text is a conversion: `the 2nd Row text` stays.
+- **Open:** whether every type has a member `text`, and `value`, where none is defined for it. Dan spoke of a default that converts. The chat suggests none, as `the 2nd Row text` says it already.
+- **As built:** `the 2nd Row text` reads. `the 2nd Row's text` is refused: "`text` is a kind of value, and no member". By the code (`src/backbone/engine.ts`), not tried, it reads where a type defines a member of that name.
+- **Follow-up work:** none in the code for the ruling itself; tests, with a member that has the name of a value type.
+- **Principle wording:** none changed. It is in `docs/principles.md` already: a part takes a possessive, and a conversion takes none.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -2604,6 +2620,8 @@ eu:
   - `log the "John Smith" Data Row`, with nothing opened, logs the one in `a.yaml`.
   - Under `using Shop:` and `for Alice's orders:`, `ensure the Data Rows' count is 2` passes.
   - A project's element type `PDF` works as any other. A second definition of the name `Alice`, of any kind, is refused on saving.
+- **A member and a conversion of one name** (part 53), with an element type `Date` that shows "12/30/2026" and defines a member `text` as "30":
+  - `log the Date text` logs "12/30/2026", and `log the Date's text` logs "30".
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
   - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.
