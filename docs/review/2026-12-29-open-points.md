@@ -42,7 +42,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.22 | How does a reference name the active tab's address? | `"Opened {{$_Browser_Tab.url}}"` is the 1st tab's | `{{$_Browser_Tab[active].url}}` | |
+| 1.22 | How does a reference name the active tab's address? | `"Opened {{$_Browser_Tab.url}}"` is the 1st tab's | `{{$_Page.url}}`, the page in view, as `the Page's url` of part 35 | |
 | 1.23 | The names of the groups of settings | PlayBlocks, Playwright Test, ReportPortal | with the names table | |
 
 **Definitions and browsers**
@@ -85,7 +85,6 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | `$USER` and `$USERS` | `log Alice's role` | both go | follows: part 49, Alice is a definition; Dan leaned to it |
 | Small letters in a built-in | `{{$_wait_time}}` | an error that offers `WAIT_TIME` | follows: part 49, reserved names |
 | Which one is `the Browser`? | `log the Browser's name` | the 1st, or the one of the context | follows: part 43, as for a tab |
-| `the Page's url` | `ensure the active Browser Tab's url is "https://shop.com"` | goes | follows: parts 44 and 54, one thing has one name |
 | `Active Element` | `the focused Element` | goes | follows: part 43 |
 | `TABS[1]` counts from 0 | `{{$_TABS[1]}}` is the 2nd | stays, as in every list there | follows: it is JSONata |
 | Plain `Browser` and `App` | `in the "Alice" Browser, …` | stay | ruled for `Browser`: part 54; follows for `App` |

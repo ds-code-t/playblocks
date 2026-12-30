@@ -2167,8 +2167,10 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - **They are element types that PlayBlocks ships,** written as any other. A browser or a tab is found, by looking at what is open now, and it can close. With no browser open, `the Browser` fails and `any Browser` is fine, as with a Row on a page.
 - **`Tab` stays the one that a page draws:** `click the 2nd Tab`, `switch to the 2nd Browser Tab`. A Browser Tab is no variant of it, so `every Tab` finds none of the browser's.
 - **The address of a tab is a member,** `the active Browser Tab's url`, and `TAB_URL` goes (Dan). It is a value within the tab, and no thing inside it. `url` is a value type as well, and the two do not meet (part 53).
+- **`Page` stays an element type,** the document that a Browser Tab shows (Dan).
 - **What is only a fact, there before the run and never to be set,** such as the operating system, is a defined type that PlayBlocks ships and that can only be read, `OS_NAME`. No fifth kind of definition is needed.
-- **Follows from it, not asked of Dan:** the title is `the active Browser Tab's title`, a browser's name `the Browser's name`, and `App` stands beside `Browser`. `the Page's url` of main would be a second name for the same, and goes.
+- **Capitals are for PlayBlocks' own defined types,** the settings and such facts (Dan). They say whose it is, and not how long it holds: `WAIT_TIME` can be set in a test.
+- **Follows from it, not asked of Dan:** the title is `the active Browser Tab's title`, a browser's name `the Browser's name`, and `App` stands beside `Browser`. A frame's Page is one of its own, so `every Page` is each document, frames included.
 
 **The settings stand under `SETTING`**
 
@@ -2185,13 +2187,15 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - `text` and `count` stand on the root without a `!`, so they are not reserved.
 - **A member can stand without its owner only where it is clear whose it is** (Dan). Elsewhere it is refused on saving, and the drop-down shows why it cannot be picked. Where the profile is a reference, `using {{which}}:`, that is only known in the run, and the step fails there and says why.
   - Read from it by the chat, for Dan to correct: a bare name that is a value type is the value type, `ensure the text contains "A"`, and never a member.
-- **`!!` is for a setting of the whole run:** it cannot be removed, and it can be set only at the top, in the root or the launch block. A project marks its own settings the same way, and the workbench shows them in a style of their own. Dan leans to `!!`, and the chat agrees: each such setting has a `!` anyway.
+- **`!!` is for a setting of the whole run:** it cannot be removed, and it can be set only at the top, in the root or the launch block. A project marks its own settings the same way, and the workbench shows them in a style of their own (Dan, confirmed later the same day).
+  - The mark stands where the name is defined. Where a project gives `LAUNCH_NAME` a value it does not repeat it, and the value still holds for the whole run.
+- **PlayBlocks gives each of its settings a default,** so a project runs with nothing set. The root block shows them in gray, as inherited, to be changed there or left (Dan). A project's own name with a `!` or `!!` can come with no value, and saving is an error until one is given.
 
 - **Open:**
-  - How a reference names the active tab's address, now that `{{$_TAB_URL}}` goes. `{{$_Browser_Tab.url}}` is that of the 1st tab. The chat's suggestion is `{{$_Browser_Tab[active].url}}`, as `{{page: elements[checked].name}}` is written on main.
+  - How a reference names the active tab's address, now that `{{$_TAB_URL}}` goes. `{{$_Browser_Tab.url}}` is that of the 1st tab. The chat's suggestion is `{{$_Page.url}}`: with nothing opened the page in view is the screen context, and part 35 has `the Page's url` as the address already. For the tab in front it is the same as `the active Browser Tab's url`.
   - The names of the groups, and whether a step ever says the group.
   - What of a shipped `Browser` can be overridden. It goes with the talk on overriding.
-- **As built:** `Browser` is a type, and `Tab` is one for the page and the browser alike, with no `url`. `the Page's url` and `the Page's title` give those of the tab in front. `active` is no word yet.
+- **As built:** `Browser` is a type, and `Tab` is one for the page and the browser alike, with no `url`. `the Page's url` and `the Page's title` give those of the tab in front, also inside a Frame, and the Pages' count is 1 with a Frame on the page. `active` is no word yet.
 - **Follow-up work:** code: `Browser Tab` apart from `Tab`, with `url` and `title`; `SETTING` with its groups; the checks for a name with a `!`; `!!` in place of the list of settings for the whole run (`refuseRunWide` in `src/settings/settings.ts`). The names table is to be gone through again with it. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
