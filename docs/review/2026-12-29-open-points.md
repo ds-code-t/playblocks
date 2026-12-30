@@ -35,7 +35,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
 | 1.19 | How are a key and a table marked in a data file? | `$key: shop` | one spelling for both | |
-| 1.20 | How is a step given its key, and how is what it saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
+| 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
 | 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
 **Browsers and settings** (part 54, 2026-12-30)
@@ -105,6 +105,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | The word for the fourth kind of definition | `Alice`, `URL`, `WAIT_TIME` | defined types | ruled: part 51, 2026-12-30 |
 | Does everything have a text? | `log the 2nd Row's text` | yes, from the root, and any type can give its own | ruled: part 53, 2026-12-30 |
 | The active tab's address in a reference | `log "Opened {{$_Page.url}}"` | the Page's, and `url` is a member of both | ruled: part 54, 2026-12-30 |
+| How a step, a test or a flow gets its key | `pb('click the "Pay" Button', { key: 'pay' })` | a block at the front, and beside its text in the file | ruled: part 52, 2026-12-30 |
 
 # 3. Parked, or for the build
 

@@ -2118,6 +2118,16 @@ eu:
 - **In the workbench** the two parts are picked one after the other and look different (Dan). The drop-down lists the keys, then what is inside the one picked. The tree of folders stands beside it, for data with no key.
 - **A step's key names the step, by where it is** (Dan), so that later on something can point at it, to skip it or to go to a certain loop. What the step saved is under it.
   - It takes the place of `as` on a run: the key of the run step names its map.
+- **How a step, a test and a flow get a key** (Dan, later the same day):
+  - In the workbench it is a small block at the front, and looks the same on every block, a step, a test or a flow.
+  - In the file it stands beside the thing it names, and not in its words: beside the step's text, a test's title or a flow's name. So the grammar never has to tell a key from the first word of a step, and a key given later changes none of its words. A test stays a plain Playwright test.
+
+```
+await pb('click the "Pay" Button', { key: 'pay' });
+```
+
+  - Several tests or flows in one file each have their own.
+  - The block of a test or a flow is the root of its own unit in the tree. It is removed there as a whole, and not out of itself.
 - **After `using` the key of a definition file stands bare,** as in part 49: `using Shop:`.
 - **Three folders to set, each with a default** (Dan):
 
@@ -2132,12 +2142,10 @@ eu:
 - **What is a table is marked as one in the data,** by a field, and not told by its name or its shape. The workbench opens it as a table.
 - **Open:**
   - How the key and the mark of a table are spelled. `$key` is what main has.
-  - How a step is given its key: a block in front of the step, as Dan thought of, or in another way.
   - How what a keyed step saved is read. In the talk it was `createOrder.id`, and by the `#` it would be `{{key: createOrder#id}}`.
   - Whether `using Shop.Checkout:` (part 49) goes by keys, as a key path does.
   - The names of the three settings.
-- **Not asked of Dan:** that a test stays the root block of its file, as Playwright has it, and that this block can carry a key and a `using`. The chat said so and Dan went on to keys.
-- **As built** (tried on a small project): the first two forms read, and `file:` starts in the data folder. `{{key: shop.city}}` and `{{key: shop.eu.orders.first.status}}` read with the dot. A `$key` further down in a file is not found, and a `#` after a key gives nothing.
+- **As built** (tried on a small project): the first two forms read, and `file:` starts in the data folder. `{{key: shop.city}}` and `{{key: shop.eu.orders.first.status}}` read with the dot. A `$key` further down in a file is not found, and a `#` after a key gives nothing. A step takes a name beside its text, `pb('return "42"', { name: 'answer' })`, and `{{key:answer}}` reads what it returned.
 - **Follow-up work:** code: keys at any depth, and the check for each scope on saving; the `#` after a key, and the references already written; the three settings; the pill in two parts; keys on steps, and `as` on a run. Generated docs, guide and tests.
 - **Principle wording:** none changed. `AGENTS.md` 13 has "referenced by key, never by file path", which does not fit `file:`; it is already on the list of wordings.
 
