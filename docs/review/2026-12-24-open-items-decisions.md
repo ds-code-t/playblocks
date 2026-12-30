@@ -1081,7 +1081,7 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Part 44, the built-ins `$BROWSER`, `$TAB` and `$URL` in a step: decided** (Dan, by voice, 2026-12-28)
 
-Read it with part 49, which is later and counts where the two differ.
+Read it with parts 49 and 54, which are later and count where they differ: `Browser` and `Browser Tab` for `$BROWSER` and `$TAB`, and a member `url` for `$URL`.
 
 - **Ruling:** what PlayBlocks itself provides is written with `$` and capitals, in a step as in a reference. One thing has one name.
 
@@ -1934,7 +1934,7 @@ using (Shop, and Bank):
 
 **Part 49, three contexts, definitions as a kind of their own, and names without `$`: decided** (Dan, by voice, 2026-12-29)
 
-It is the last word on what it covers, but for the kinds of definitions and the use of capitals: there part 51 is later and counts. Parts 44, 46, 47 and 48 are read with it: where they have a `$` in a name, or call a profile or Alice data, this part counts. Their examples are not respelled yet.
+It is the last word on what it covers, but for the kinds of definitions and the use of capitals (part 51), and for `TAB`, `BROWSER`, `TAB_URL` and what stands above the settings (part 54): those are later and count. Parts 44, 46, 47 and 48 are read with it: where they have a `$` in a name, or call a profile or Alice data, this part counts. Their examples are not respelled yet.
 
 **The three contexts**
 
@@ -2052,14 +2052,14 @@ define User:
 
 **Part 51, the kinds of definitions, and what each one matches: decided** (Dan, by voice, 2026-12-30)
 
-It is the last word on what it covers. Where part 49 has entity types and built-ins as kinds of their own, or keeps capitals for the built-ins, this part counts.
+It is the last word on what it covers, but for browsers and tabs, which are element types by part 54. Where part 49 has entity types and built-ins as kinds of their own, or keeps capitals for the built-ins, this part counts.
 
 | Kind | It matches | Example | First letter |
 |---|---|---|---|
 | element type | what is on the screen | `Row`, `Submit Button` | a capital |
 | data type | structure, in data | `Data Table`, `Data Row`, `Order` | a capital |
 | value type | text | `email`, `price` | small |
-| defined type | nothing: it is what its definition says | `Alice`, `URL`, `WAIT_TIME`, `TAB` | a capital |
+| defined type | nothing: it is what its definition says | `Alice`, `URL`, `WAIT_TIME`, `OS_NAME` | a capital |
 
 - **The fourth kind takes in** what part 49 called entity types, the settings and the other built-ins (Dan). "Entity" is taken: a run's records have business entities.
   - **They are called defined types** (Dan, later the same day): what sets one apart is that it is its definition.
@@ -2157,6 +2157,43 @@ eu:
 - **As built:** `the 2nd Row text` reads. `the 2nd Row's text` is refused: "`text` is a kind of value, and no member". By the code (`src/backbone/engine.ts`), not tried, it reads where a type defines a member of that name.
 - **Follow-up work:** code: `text` on the root. Tests, with a member that has the name of a value type.
 - **Principle wording:** none changed. It is in `docs/principles.md` already: a part takes a possessive, and a conversion takes none.
+
+**Part 54, browsers and their tabs are element types, and the settings have a parent again: decided** (Dan, by voice, 2026-12-30)
+
+It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: where they have `BROWSER`, `TAB`, `TAB_URL` or `TAB_TITLE`, and where they say that nothing stands above the settings.
+
+**`Browser` and `Browser Tab`**
+
+- **They are element types that PlayBlocks ships,** written as any other. A browser or a tab is found, by looking at what is open now, and it can close. With no browser open, `the Browser` fails and `any Browser` is fine, as with a Row on a page.
+- **`Tab` stays the one that a page draws:** `click the 2nd Tab`, `switch to the 2nd Browser Tab`. A Browser Tab is no variant of it, so `every Tab` finds none of the browser's.
+- **The address of a tab is a member,** `the active Browser Tab's url`, and `TAB_URL` goes (Dan). It is a value within the tab, and no thing inside it. `url` is a value type as well, and the two do not meet (part 53).
+- **What is only a fact, there before the run and never to be set,** such as the operating system, is a defined type that PlayBlocks ships and that can only be read, `OS_NAME`. No fifth kind of definition is needed.
+- **Follows from it, not asked of Dan:** the title is `the active Browser Tab's title`, a browser's name `the Browser's name`, and `App` stands beside `Browser`. `the Page's url` of main would be a second name for the same, and goes.
+
+**The settings stand under `SETTING`**
+
+- `WAIT_TIME` is a member of `SETTING` with a `!` (Dan). As its name is unique, `log WAIT_TIME` and `set WAIT_TIME to "20 seconds"` work with no owner said.
+- **They are in groups:** one for PlayBlocks, one for Playwright Test, and a project can add its own, as for ReportPortal (Dan).
+- **The group for Playwright Test holds only what the project overrides** (Dan). Playwright's own config file stays the base and is not edited in a run. PlayBlocks ships no value of its own in it. The tests run with these overrides in plain Playwright Test too, without the workbench.
+  - They can be set in the launch block or the root block, from environment variables too. Most hold for the whole run, since Playwright reads its config once, at the start. A few, such as the screen size, a test can change.
+- **Follows from it, not asked of Dan:** a profile that gives one setting of a group leaves the others as they are, since what has a `!` is never removed. So part 45's "a nested value is replaced whole" does not hold for settings.
+
+**A name with a `!`**
+
+- **It is defined once in the whole project,** and anywhere else it is only given a value (Dan; so was it with the `$`, part 48).
+- **No other member and no value type can have that name** (Dan), a plain member neither. It is refused on saving. Types cannot meet it, as they start with a capital.
+- `text` and `count` stand on the root without a `!`, so they are not reserved.
+- **A member can stand without its owner only where it is clear whose it is** (Dan). Elsewhere it is refused on saving, and the drop-down shows why it cannot be picked. Where the profile is a reference, `using {{which}}:`, that is only known in the run, and the step fails there and says why.
+  - Read from it by the chat, for Dan to correct: a bare name that is a value type is the value type, `ensure the text contains "A"`, and never a member.
+- **`!!` is for a setting of the whole run:** it cannot be removed, and it can be set only at the top, in the root or the launch block. A project marks its own settings the same way, and the workbench shows them in a style of their own. Dan leans to `!!`, and the chat agrees: each such setting has a `!` anyway.
+
+- **Open:**
+  - How a reference names the active tab's address, now that `{{$_TAB_URL}}` goes. `{{$_Browser_Tab.url}}` is that of the 1st tab. The chat's suggestion is `{{$_Browser_Tab[active].url}}`, as `{{page: elements[checked].name}}` is written on main.
+  - The names of the groups, and whether a step ever says the group.
+  - What of a shipped `Browser` can be overridden. It goes with the talk on overriding.
+- **As built:** `Browser` is a type, and `Tab` is one for the page and the browser alike, with no `url`. `the Page's url` and `the Page's title` give those of the tab in front. `active` is no word yet.
+- **Follow-up work:** code: `Browser Tab` apart from `Tab`, with `url` and `title`; `SETTING` with its groups; the checks for a name with a `!`; `!!` in place of the list of settings for the whole run (`refuseRunWide` in `src/settings/settings.ts`). The names table is to be gone through again with it. Generated docs, guide and tests.
+- **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
 
@@ -2625,6 +2662,14 @@ eu:
 - **A member and a conversion of one name** (part 53), with an element type `Date` that shows "12/30/2026" and defines a member `text` as "30":
   - `log the Date text` logs "12/30/2026", and `log the Date's text` logs "30".
   - With a 2nd Row that shows "Bo guest" and nothing defined for its text, `log the 2nd Row's text` and `log the 2nd Row text` both log "Bo guest".
+- **Browsers and tabs** (part 54), in a browser with two tabs, the 2nd in front, and a page there that draws two Tabs of its own:
+  - `ensure the Browser Tabs' count is 2` and `ensure the Tabs' count is 2` pass, each for its own.
+  - `log the active Browser Tab's url` logs the address of the 2nd, and `log the Browser Tab's url` that of the 1st. `log TAB_URL` is refused, and the message offers the member.
+- **Settings and names with a `!`** (part 54):
+  - A profile that gives only `WAIT_TIME` leaves every other setting as it was.
+  - With `companyId!` on `User`, a member `companyId` on `Order`, and a value type `companyId`, are each refused on saving.
+  - `log companyId` logs Alice's under `for Alice:`, and is refused on saving where nothing says whose it is.
+  - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
   - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.

@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.22 and 1.23.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -38,6 +38,13 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.20 | How is a step given its key, and how is what it saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
 | 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
+**Browsers and settings** (part 54, 2026-12-30)
+
+| # | Question | Example | Recommendation | Check |
+|---|---|---|---|---|
+| 1.22 | How does a reference name the active tab's address? | `"Opened {{$_Browser_Tab.url}}"` is the 1st tab's | `{{$_Browser_Tab[active].url}}` | |
+| 1.23 | The names of the groups of settings | PlayBlocks, Playwright Test, ReportPortal | with the names table | |
+
 **Definitions and browsers**
 
 | # | Question | Example | Recommendation | Check |
@@ -65,7 +72,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A field of the project's own called `count` | `log the Order's count` | its own counts | follows: part 41, any type can give its own |
 | A count inside a filter | `with at least {{(n + 1)}} Cells` | needs no wording of its own | follows: part 10 |
 | Can any definition inherit, or only a profile? | VIP Alice from Alice | any | ruled: part 46 |
-| The title of a tab | `log TAB_TITLE` | as `TAB_URL` | follows: part 49 |
+| The title of a tab | `log the active Browser Tab's title` | a member, as `url` | follows: part 54 |
 | Settings inside a setting | `TIMELINE` with only `DIAGNOSIS` given | the others stay | follows: part 49, a built-in is never removed |
 | A setting inside another, in a step | `set DIAGNOSIS to "full"` | by its own name, which is unique | follows: part 44 |
 | Does a value type find its variants? | `the date` | yes, and `epoch-seconds` stands beside it | follows: parts 48 and 49, one form for all |
@@ -76,13 +83,12 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A setting that a step has set, under `using` | `set WAIT_TIME to "20 seconds"`, then `using Shop:` | it stays, unless Shop gives one; what is pinned always stays | follows: part 49, built-ins come through; `AGENTS.md` 18 |
 | A definition that starts afresh | Bank's Alice without Shop's | Bank does not inherit from Shop | follows: part 49 |
 | `$USER` and `$USERS` | `log Alice's role` | both go | follows: part 49, Alice is a definition; Dan leaned to it |
-| The active tab in a reference | `{{$_TAB_TITLE}}` | with no tab named it is the active one | ruled: part 44 |
-| Small letters in a built-in | `{{$_browser}}` | an error that offers `BROWSER` | follows: part 49, reserved names |
-| Which one is `BROWSER`? | `log the BROWSER's BROWSER_NAME` | the 1st, or the one of the context | follows: part 43, as for a tab |
-| `the Page's url` | `ensure TAB_URL is "https://shop.com"` | goes | follows: part 44, one thing has one name |
+| Small letters in a built-in | `{{$_wait_time}}` | an error that offers `WAIT_TIME` | follows: part 49, reserved names |
+| Which one is `the Browser`? | `log the Browser's name` | the 1st, or the one of the context | follows: part 43, as for a tab |
+| `the Page's url` | `ensure the active Browser Tab's url is "https://shop.com"` | goes | follows: parts 44 and 54, one thing has one name |
 | `Active Element` | `the focused Element` | goes | follows: part 43 |
 | `TABS[1]` counts from 0 | `{{$_TABS[1]}}` is the 2nd | stays, as in every list there | follows: it is JSONata |
-| Plain `Browser` and `App` | `in the "Alice" BROWSER, …` | `BROWSER` and `APP` | ruled for `BROWSER`: part 49; follows for `APP` |
+| Plain `Browser` and `App` | `in the "Alice" Browser, …` | stay | ruled for `Browser`: part 54; follows for `App` |
 | PlayBlocks' small names | `{{$_LOOP}}`, `{{$_STATUS}}` | capitals; functions keep theirs, `$count(…)` | follows: part 49 |
 | How long one line took | `{{Pay.$took}}` | is to work | ruled: 2026-12-05 |
 | `any` with a place word in a context phrase | `in any 3rd "Contact" Section, click at least 3 Checkboxes` | none is fine; each one found needs its 3 | follows: parts 9 and 27, and Dan's first yes |
