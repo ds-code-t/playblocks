@@ -2019,6 +2019,15 @@ define User:
 **A list after `in` and `for`**
 
 - **With no how-many word it is one place, made of all in the list** (Dan): `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` looks for one Button in the two together.
+- **It is so for data as well** (Dan, 2026-12-30): `for (Alice, and Bob):` opens one context made of both, and a name that both have is that of the first in the list, with no error:
+
+```
+for (Alice, and Bob):
+    log "{{companyId}}"
+```
+
+  - It logs Alice's. A Button in two Sections is counted in the order of the list in the same way.
+  - **After `using` it is the other way round** (Dan): definitions override each other. In `using (Shop, and Slow):` the last one that has a name counts, and the other is gone there. Alice and Bob in one Shop have two names, so neither overrides the other, and each has a `companyId` of its own.
 - **A how-many word decides whether it loops** (Dan). After `every` the list is one flat list of all that match, in the order of the list and each once: `in every ("Contact" Section, and "Address" Section), click the "Go" Button` goes through all the Contact Sections and then all the Address Sections.
   - It settles, for a context phrase, what part 14 had parked. For an action and an assertion, `click every (Button, and Checkbox)`, it was not asked.
 
@@ -2195,8 +2204,18 @@ It is later than parts 43, 44, 46, 49 and 51, and counts where they differ: wher
 - **It is defined once in the whole project,** and anywhere else it is only given a value (Dan; so was it with the `$`, part 48).
 - **No other member and no value type can have that name** (Dan), a plain member neither. It is refused on saving. Types cannot meet it, as they start with a capital.
 - `text` and `count` stand on the root without a `!`, so they are not reserved.
-- **A member can stand without its owner only where it is clear whose it is** (Dan). Elsewhere it is refused on saving, and the drop-down shows why it cannot be picked. Where the profile is a reference, `using {{which}}:`, that is only known in the run, and the step fails there and says why.
-  - Read from it by the chat, for Dan to correct: a bare name that is a value type is the value type, `ensure the text contains "A"`, and never a member.
+- **Any other member always has its owner said** (Dan, 2026-12-30, later the same day). It replaces "without its owner where it is clear whose it is" of a few hours before. So no member ever stands where a value type can, and two open contexts never compete for one:
+
+| Written | With `for Alice:` around it |
+|---|---|
+| `log Alice's companyId` | hers, and so anywhere else |
+| `log its companyId` | hers |
+| `log "{{companyId}}"` | hers: a reference takes the nearest context that has it |
+| `log role`, with no owner | refused on saving |
+
+  - A possessive reads a direct member, and goes deeper step by step, `Alice's address's city`. It never looks for one further down.
+  - A name with a `!` stands alone however deep it is defined, as `WAIT_TIME` in a group of `SETTING`.
+  - **Not closed:** a name with a `!` that several have a value for, as `companyId` with Alice and Bob. The chat suggests that it stands alone only where it has one value, and is refused on saving elsewhere. Dan leans to it and wants to come back to it.
 - **`!!` is for a setting of the whole run:** it cannot be removed, and it can be set only at the top, in the root or the launch block. A project marks its own settings the same way, and the workbench shows them in a style of their own (Dan, confirmed later the same day).
   - The mark stands where the name is defined. Where a project gives `LAUNCH_NAME` a value it does not repeat it, and the value still holds for the whole run.
 - **PlayBlocks gives each of its settings a default,** so a project runs with nothing set. The root block shows them in gray, as inherited, to be changed there or left (Dan). A project's own name with a `!` or `!!` can come with no value, and saving is an error until one is given.
@@ -2689,7 +2708,8 @@ log "We're now at {{$_(Page's url)}}"
 - **Settings and names with a `!`** (part 54):
   - A profile that gives only `WAIT_TIME` leaves every other setting as it was.
   - With `companyId!` on `User`, a member `companyId` on `Order`, and a value type `companyId`, are each refused on saving.
-  - `log companyId` logs Alice's under `for Alice:`, and is refused on saving where nothing says whose it is.
+  - Under `for Alice:`, `log its companyId`, `log Alice's companyId` and `log "{{companyId}}"` log "200". `log role` is refused on saving, and the message offers `its role`.
+  - Under `for (Alice, and Bob):`, `log "{{companyId}}"` logs "200", and under `for (Bob, and Alice):` "100".
   - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
