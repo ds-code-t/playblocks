@@ -2019,15 +2019,22 @@ define User:
 **A list after `in` and `for`**
 
 - **With no how-many word it is one place, made of all in the list** (Dan): `in (the "Contact" Section, and the "Address" Section), click the "Go" Button` looks for one Button in the two together.
-- **It is so for data as well** (Dan, 2026-12-30): `for (Alice, and Bob):` opens one context made of both, and a name that both have is that of the first in the list, with no error:
+- **For data it is one context too, with no error** (Dan, 2026-12-30). **What a name gives that both have is not closed.** Dan first took the first in the list, then the talk went on to both as a list, and he wants to see it written out before he decides. With 200 for Alice and 100 for Bob:
 
 ```
 for (Alice, and Bob):
     log "{{companyId}}"
 ```
 
-  - It logs Alice's. A Button in two Sections is counted in the order of the list in the same way.
-  - **After `using` it is the other way round** (Dan): definitions override each other. In `using (Shop, and Slow):` the last one that has a name counts, and the other is gone there. Alice and Bob in one Shop have two names, so neither overrides the other, and each has a `companyId` of its own.
+| It gives | Because |
+|---|---|
+| 200 | the two are looked through in the order of the list, as two Sections are for a Button |
+| 200 and 100, as a list | the two are taken as one list, and a path over a list gives every match |
+| 100 | the two are merged, and the last one counts, as after `using` |
+
+  - The chat's suggestion is the first row. Whoever wants both goes through them, `for every (Alice, and Bob):`.
+  - As built, no list of them reads after `for`. `for {{users}}`, one reference to a list, goes through its items one by one, and `{{users.companyId}}` gives them all.
+  - **After `using` definitions override each other** (Dan). In `using (Shop, and Slow):` the last one that has a name counts, and the other is gone there. Alice and Bob in one Shop have two names, so neither overrides the other, and each has a `companyId` of its own.
 - **A how-many word decides whether it loops** (Dan). After `every` the list is one flat list of all that match, in the order of the list and each once: `in every ("Contact" Section, and "Address" Section), click the "Go" Button` goes through all the Contact Sections and then all the Address Sections.
   - It settles, for a context phrase, what part 14 had parked. For an action and an assertion, `click every (Button, and Checkbox)`, it was not asked.
 
@@ -2709,7 +2716,6 @@ log "We're now at {{$_(Page's url)}}"
   - A profile that gives only `WAIT_TIME` leaves every other setting as it was.
   - With `companyId!` on `User`, a member `companyId` on `Order`, and a value type `companyId`, are each refused on saving.
   - Under `for Alice:`, `log its companyId`, `log Alice's companyId` and `log "{{companyId}}"` log "200". `log role` is refused on saving, and the message offers `its role`.
-  - Under `for (Alice, and Bob):`, `log "{{companyId}}"` logs "200", and under `for (Bob, and Alice):` "100".
   - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
