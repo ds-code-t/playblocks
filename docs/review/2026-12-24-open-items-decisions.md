@@ -2248,13 +2248,27 @@ log "We're now at {{$_(Page's url)}}"
 - **A copy keeps only what was changed,** and reads the rest from the file (Dan), as with a shipped definition (part 48). The workbench shows in gray what it inherits. A full copy, which no longer follows the file, is a choice of its own, made on purpose.
   - When copying, the test or the flow comes first in the list, and a new file second (Dan).
 - **The workbench tells it in both directions** (Dan):
-  - Whoever changes a file that others depend on is shown which ones, before it is saved, and can let some of them not follow the change. It is the one confirmation of held call 8, "Used in N places", for data too.
+  - Whoever changes a file that others depend on is shown which ones, before it is saved. It is the one confirmation of held call 8, "Used in N places", for data too.
+  - **All of them follow by default** (Dan), as that is what a shared file is for. One that is unticked gets the value from before this save written into it, as its own change, and follows the file in everything else.
+  - **One that has changed the same thing itself keeps its own value** (Dan). It is not asked about.
   - Whoever has something that depends on a file is told when the file has changed.
-- **A data file can hold references to other data,** and the editor lets one be picked there (Dan; part 51 has that data can hold a reference).
+- **A data file can hold references to other data,** and the editor lets one be picked there (Dan; part 51 has that data can hold a reference). So can data kept in a test or a flow.
+- **How such a reference is written: Dan's idea, being talked about, not decided.** It is an object of its own in the place of the value, with a member name that nothing else has, so the file stays valid as it is. More members say what it has to come out as (a text, a number, an object, anything), and what happens where it finds nothing: it may never be empty, or the property is left out. The names here are the chat's:
+
+```
+{
+  "name": "Ada",
+  "role": { "~key~": "users.alice.role" },
+  "age": { "~key~": "users.alice.age", "~as~": "number", "~empty~": "remove" }
+}
+```
+
+  - It would settle what part 37 left open: only such an object is a reference, and brackets that happen to be in data stay text.
+  - Not talked about: a reference inside a longer text, `"Hi {{name}}"`, in a data file.
+  - As built (tried): `"{{refs.alice.age}}"` in a JSON file is filled in, and always as text. The number 42 comes out as "42", an object as JSON text that cannot be read into any further, and what is not found as nothing.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
 - **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
 - **Open:**
-  - What a dependent keeps when it is not to follow a change: the old value of what changed, as its own change (the chat's suggestion), or a full copy.
   - The keys of one's own for things opened together (part 49). A map can give them. An element in a map waits for 0.4.
 - **As built:** a step takes data of its own, `pb(…, { with: { users: table([...]) } })`, and a table can stand in a test file. The data view opens a file locked and warns when it is unlocked.
 - **Follow-up work:** workbench: the choice, with the test or the flow first; "make this a file"; the same editors for both. Generated docs, guide and tests.
@@ -2740,6 +2754,7 @@ log "We're now at {{$_(Page's url)}}"
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
   - Alice's role changed to "guest" from a step, and saved in the test: this test reads "guest", every other one "admin", and `users.yaml` is as it was.
+  - Then "admin" becomes "owner" in the file: that test still reads "guest", and the others "owner". One that was unticked reads "admin", and a new email of Bob's in the file.
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
   - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.

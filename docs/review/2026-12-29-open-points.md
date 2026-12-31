@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.26. That makes 24 left to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27. That makes 24 left to ask.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -30,7 +30,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.26 | A file changes, and one test is not to follow: what does the test keep? (part 55) | Alice's role goes from "admin" to "owner" in the file | the old value as the test's own change, and no full copy | |
+| 1.27 | How is a reference written inside data? (Dan's idea, 2026-12-31, part 55; it settles what part 37 left open) | `"role": { "~key~": "users.alice.role" }` | Dan's: an object with a member name that nothing else has | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
@@ -112,6 +112,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A name that two have, after `for` with a list | `for (Alice, and Bob):`, `{{companyId}}` | the last one, Bob's | ruled: part 49, 2026-12-30 |
 | A map for one test, with no file for it | a table or JSON in the test's own file | the same editors, and the usual choice when data is changed from a step | ruled: part 55, 2026-12-31 |
 | A test changes something of a data file: all of it, or only the change? | Alice's role in a file of 50 users | only the change; a full copy on purpose | ruled: part 55, 2026-12-31 |
+| A file changes: who follows? | Alice's role goes from "admin" to "owner" | all by default; one with a change of its own keeps it, one that is unticked keeps the old value | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 
