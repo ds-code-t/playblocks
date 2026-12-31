@@ -33,14 +33,14 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
-| 1.27 | A reference inside data: the names, of its one property and of the value that leaves a property out (part 55) | `~value~` is not valid in XML; `$_OMIT` | `__value__`, which JSON, YAML and XML all take; `OMIT` with the names table | |
+| 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.19 | How are a key and a table marked in a data file? | `$key: shop` | one spelling for both | |
+| 1.19 | How are a key and a table marked in a data file? A `$` is not valid in an XML name either (part 52) | `$key: shop` on main | as `__value__`: `__key__`, `__table__` | |
 | 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
 | 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
@@ -116,12 +116,13 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A map for one test, with no file for it | a table or JSON in the test's own file | the same editors, and the usual choice when data is changed from a step | ruled: part 55, 2026-12-31 |
 | A test changes something of a data file: all of it, or only the change? | Alice's role in a file of 50 users | only the change; a full copy on purpose | ruled: part 55, 2026-12-31 |
 | A file changes: who follows? | Alice's role goes from "admin" to "owner" | all by default; one with a change of its own keeps it, one that is unticked keeps the old value | ruled: part 55, 2026-12-31 |
-| A reference written on purpose in a data file | `"role": { "~value~": "{{users.alice.role}}" }` | an object with one property, which holds the value as in a step | ruled: part 55, 2026-12-31 |
+| A reference written on purpose in a data file | `"role": { "__value__": "{{users.alice.role}}" }` | an object with one property, which holds the value as in a step | ruled: part 55, 2026-12-31 |
 | A property that is to be left out where nothing is found | `{{$default(users.alice.nickname, $_OMIT)}}` | a value that means "not written", in data only; the name `OMIT` is a placeholder | ruled: part 55, 2026-12-31 |
 | Can a reference in data run a step? | `{{step: run "Log in"}}` | yes, as in a step; a defined type is what is suggested | ruled: part 55, 2026-12-31 |
 | Has the prefix `PLAYBLOCKS_` a meaning? | `PLAYBLOCKS_DIALOG_WAIT=5000` | no, a habit; each setting reads its variable through a reference, and there is no warning | ruled: part 55, 2026-12-31 |
 | The root block and the launch block: what works in a way of its own with no good reason | references refused in the launch block; `HEADED` in no block | becomes ordinary; 5000 from outside counts over 8000 in the root block | ruled: part 55, 2026-12-31 |
 | How is something changed for one run? | `PLAYBLOCKS_HEADED` set in the workbench | in the table of variables in the root block, as a copy with only the change; saved to the repo only on purpose | ruled: part 55, 2026-12-31 |
+| The name in a reference inside data | `{ "__value__": "{{users.alice.role}}" }` | two underscores on each side, the same in JSON, YAML and XML | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 
