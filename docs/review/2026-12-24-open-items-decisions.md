@@ -2282,8 +2282,20 @@ log "We're now at {{$_(Page's url)}}"
   - `{{env: ACCOUNT_NAME}}` reads any environment variable, in a step, in data and in a definition, whatever its name. As built (tried).
   - The habit is as for data files: a definition reads it once, `URL: {{env: SHOP_URL}}`, and the steps use `URL`. Suggested by the chat, and Dan had the same pattern in mind.
   - **The prefix `PLAYBLOCKS_` is a habit and has no meaning of its own** (Dan). A setting of PlayBlocks reads its variable through a reference like any other, which a project can see and change. A project names its variables as it likes, with this prefix too, and nobody is warned of one. So a misspelled name does nothing, and nothing says so.
-    - **Not confirmed by Dan:** where the reference stands. The chat suggests the launch block, `DIALOG_WAIT: {{env: $default(PLAYBLOCKS_DIALOG_WAIT, $_OMIT)}}`. As the shipped default, a value of the project's own in the root block would replace the reference, and the variable would do nothing.
-    - As built: the launch block stands between the root block and every test. The variables override the root block, the choices made in the workbench override those, and a value on a test or a step overrides all. An unknown name with the prefix gives a warning, with the nearest known name.
+    - A project can put a plain value in place of the reference, and then nothing from outside changes it (Dan).
+    - **Not confirmed by Dan:** where the reference stands. The chat suggests the launch block, `DIALOG_WAIT: {{env: $default(PLAYBLOCKS_DIALOG_WAIT, $_OMIT)}}`. That block stands inside the root block, so the nearest wins there as everywhere: with 8000 in the root block and 5000 from outside it is 5000. The chat's other idea, that a value typed in the editor lands in the fallback of the reference, is withdrawn: it would be an exception (Dan).
+  - **The root block and the launch block are to be ordinary blocks, with nothing of their own that needs no reason** (Dan). He asked for a review of the two, and what the chat found on 2026-12-31, by reading the code, is for him to go through:
+
+| Works in a way of its own | As built | By the rules |
+|---|---|---|
+| the variables with the prefix | read by code of their own, `envLayer` | references that can be seen (ruled above) |
+| a reference in the launch block | refused: "it is given from outside the run already, so write the value itself" (tried) | takes one, as every block does |
+| settings for the whole run | a list in the code, `when: 'run'` and `refuseRunWide` | `!!` in the definition (ruled, part 54) |
+| a definition file that the launch block switches on | stands over that of the root block, and both hold | an inner `using` replaces the outer one (part 49) |
+| a run from the workbench | `timeline: dense` and `localDashboard: true` set by a rule in the settings table | values in the launch block |
+| 73 `PLAYBLOCKS_` variables that are no settings | read where they are needed, such as `HEADED`, `BASE_URL`, `TAGS`; many are only for PlayBlocks' own parts | what a person sets is a setting on a block (`AGENTS.md` 18) |
+
+    - With a reason, so to stay: the launch block is saved in no file, as it is for one run; a setting with `!!` is set only at the top, as it is read before any test starts; Playwright's config file is the base (part 54).
 - **Keeping a result, so that it is not worked out again: Dan's question, 2026-12-31, not decided.** He asks for an easy way, as a block, to say that something is worked out the first time it is read in a test, or in the whole run, and again after a time or on a condition.
   - As built, in code only and with no block in the workbench: a value of a definition is kept for a round of a loop, a step, a test, or a time (`cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime` in `src/data/definitions.ts`). A named step can be kept for the run, for every worker, with a check that has to hold or it runs again (`reuse: 'run'` and `check` in `src/steps/run.ts`).
   - The chat's suggestion: one choice in place of the two, on whatever gives a value, with a block for it: how long it is kept, and what makes it run again.
