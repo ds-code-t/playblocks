@@ -2283,18 +2283,19 @@ log "We're now at {{$_(Page's url)}}"
   - The habit is as for data files: a definition reads it once, `URL: {{env: SHOP_URL}}`, and the steps use `URL`. Suggested by the chat, and Dan had the same pattern in mind.
   - **The prefix `PLAYBLOCKS_` is a habit and has no meaning of its own** (Dan). A setting of PlayBlocks reads its variable through a reference like any other, which a project can see and change. A project names its variables as it likes, with this prefix too, and nobody is warned of one. So a misspelled name does nothing, and nothing says so.
     - A project can put a plain value in place of the reference, and then nothing from outside changes it (Dan).
-    - **Not confirmed by Dan:** where the reference stands. The chat suggests the launch block, `DIALOG_WAIT: {{env: $default(PLAYBLOCKS_DIALOG_WAIT, $_OMIT)}}`. That block stands inside the root block, so the nearest wins there as everywhere: with 8000 in the root block and 5000 from outside it is 5000. The chat's other idea, that a value typed in the editor lands in the fallback of the reference, is withdrawn: it would be an exception (Dan).
-  - **The root block and the launch block are to be ordinary blocks, with nothing of their own that needs no reason** (Dan). He asked for a review of the two, and what the chat found on 2026-12-31, by reading the code, is for him to go through:
+    - The reference stands in the launch block, `DIALOG_WAIT: {{env: $default(PLAYBLOCKS_DIALOG_WAIT, $_OMIT)}}`. That block stands inside the root block, so the nearest wins there as everywhere: with 8000 in the root block and 5000 from outside it is 5000. The chat's other idea, that a value typed in the editor lands in the fallback of the reference, is withdrawn: it would be an exception (Dan).
+  - **The root block and the launch block are to be ordinary blocks, with nothing of their own that needs no reason** (Dan). What the chat found on 2026-12-31, by reading the code. What has no good reason is to be corrected (Dan, the same day), all but the definition files, which are open:
 
 | Works in a way of its own | As built | By the rules |
 |---|---|---|
 | the variables with the prefix | read by code of their own, `envLayer` | references that can be seen (ruled above) |
 | a reference in the launch block | refused: "it is given from outside the run already, so write the value itself" (tried) | takes one, as every block does |
 | settings for the whole run | a list in the code, `when: 'run'` and `refuseRunWide` | `!!` in the definition (ruled, part 54) |
-| a definition file that the launch block switches on | stands over that of the root block, and both hold | an inner `using` replaces the outer one (part 49) |
+| a definition file that the launch block switches on | stands over that of the root block, and both hold | **open, for Dan:** an inner `using` replaces the outer one (part 49), so with Shop in the root block and Slow for one run, Shop would be gone. The chat suggests the same rule there, with both listed where both are wanted: `using (Shop, and Slow)`. The workbench fills in Shop |
 | a run from the workbench | `timeline: dense` and `localDashboard: true` set by a rule in the settings table | values in the launch block |
 | 73 `PLAYBLOCKS_` variables that are no settings | read where they are needed, such as `HEADED`, `BASE_URL`, `TAGS`; many are only for PlayBlocks' own parts | what a person sets is a setting on a block (`AGENTS.md` 18) |
 
+    - Which of the 73 a person sets, and which only pass something between PlayBlocks' own parts, is sorted out with the build. The second kind stays as it is.
     - With a reason, so to stay: the launch block is saved in no file, as it is for one run; a setting with `!!` is set only at the top, as it is read before any test starts; Playwright's config file is the base (part 54).
 - **Keeping a result, so that it is not worked out again: Dan's question, 2026-12-31, not decided.** He asks for an easy way, as a block, to say that something is worked out the first time it is read in a test, or in the whole run, and again after a time or on a condition.
   - As built, in code only and with no block in the workbench: a value of a definition is kept for a round of a loop, a step, a test, or a time (`cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime` in `src/data/definitions.ts`). A named step can be kept for the run, for every worker, with a check that has to hold or it runs again (`reuse: 'run'` and `check` in `src/steps/run.ts`).

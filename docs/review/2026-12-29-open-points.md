@@ -30,7 +30,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.30 | The root block and the launch block as ordinary blocks: the six things that work in a way of their own (part 55) | `PLAYBLOCKS_DIALOG_WAIT=5000`, and 8000 in the root block | all six go; 5000 counts, as the launch block is the inner one | |
+| 1.30 | A definition file for one run: beside that of the root block, or in its place? (part 55) | Shop in the root block, Slow in the launch block | in its place, as everywhere; `using (Shop, and Slow)` for both, and the workbench fills in Shop | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | A reference inside data: the names, of its one property and of the value that leaves a property out (part 55) | `~value~`, `$_OMIT` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
@@ -119,6 +119,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A property that is to be left out where nothing is found | `{{$default(users.alice.nickname, $_OMIT)}}` | a value that means "not written", in data only; the name `OMIT` is a placeholder | ruled: part 55, 2026-12-31 |
 | Can a reference in data run a step? | `{{step: run "Log in"}}` | yes, as in a step; a defined type is what is suggested | ruled: part 55, 2026-12-31 |
 | Has the prefix `PLAYBLOCKS_` a meaning? | `PLAYBLOCKS_DIALOG_WAIT=5000` | no, a habit; each setting reads its variable through a reference, and there is no warning | ruled: part 55, 2026-12-31 |
+| The root block and the launch block: what works in a way of its own with no good reason | references refused in the launch block; `HEADED` in no block | becomes ordinary; 5000 from outside counts over 8000 in the root block | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 
