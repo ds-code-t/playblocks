@@ -30,7 +30,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.27 | A reference inside data: the name of its one property, and whether it can run a step, as `{{step: …}}` does in a step on main (part 55) | `"token": { "~value~": "{{step: run \"Log in\"}}" }` | no: it names a defined type that runs it, `{{$_Token}}` | |
+| 1.27 | A reference inside data: the names, of its one property and of the value that leaves a property out (part 55) | `~value~`, `$_OMIT` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
@@ -115,6 +115,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A file changes: who follows? | Alice's role goes from "admin" to "owner" | all by default; one with a change of its own keeps it, one that is unticked keeps the old value | ruled: part 55, 2026-12-31 |
 | A reference written on purpose in a data file | `"role": { "~value~": "{{users.alice.role}}" }` | an object with one property, which holds the value as in a step | ruled: part 55, 2026-12-31 |
 | A property that is to be left out where nothing is found | `{{$default(users.alice.nickname, $_OMIT)}}` | a value that means "not written", in data only; the name `OMIT` is a placeholder | ruled: part 55, 2026-12-31 |
+| Can a reference in data run a step? | `{{step: run "Log in"}}` | yes, as in a step; a defined type is what is suggested | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 

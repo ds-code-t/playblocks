@@ -2083,7 +2083,7 @@ It is the last word on what it covers, but for browsers and tabs, which are elem
   - A Data Row is found inside a Data Table, at any depth, as a Row in a Table. It is no member of it.
 - **Members, for every kind** (Dan): only what the definition of a type names. Whatever else is in the data is read by its path in a reference, `{{order.lines}}`, so the names of a project's data never fill up the names of the grammar.
 - **The data context when nothing is opened is all of the project's data** (Dan), as the page is for the screen. With no how-many word it is the first in the context's own order: on a page the order of the page, in the data the file paths from A to Z.
-- **Data is only values,** and at most a reference written in one (Dan). What runs code, or keeps a result, is a defined type.
+- **Data is only values,** and at most a reference written in one (Dan). What runs code, or keeps a result, is a defined type. Since part 55 a reference in data can run a step as well, so the second sentence is the habit and no rule.
 - **A plain file never becomes a definition by itself** (Dan). A definition can take its values from one.
 - **A defined type can hold any structure,** a tree or a table, edited as a data file is (Dan). It is read as data once a step opens it:
 
@@ -2270,9 +2270,10 @@ log "We're now at {{$_(Page's url)}}"
     - The chat's suggestion for how it is written: one more of PlayBlocks' own defined types, `OMIT` as a placeholder, `{{$default(users.alice.nickname, $_OMIT)}}`. So no new function is needed. JSONata does the same by itself in an object and in a list it makes, where something is not found (tried).
     - **It is for data only** (Dan, the same day). It takes away the key together with its value, and a step has nothing like it. So the workbench does not offer it in a step.
     - Read from it by the chat, for Dan to correct: written by hand in a step, it is refused by the grammar, which is where the drop-down gets it from. An item of a list in data that gets it is not there either. And it never reaches a step through a reference: the property is not there, so part 36 counts.
-  - **Not closed: a step that runs inside data and gives back a value.** Two things Dan has said meet here: that whatever a reference can do in a step can be done in data, and that data is only values, and what runs code is a defined type (part 51).
-    - In a step it is there on main, as Dan said: `save {{step: return "42"}} as "a"` saves 42, and `save {{step: ensure the "Go" Button is visible}} as "ok"` saves `true` (tried). The chat had told him that there is no such thing, which was wrong. In a data file it is refused as built: "is read where a step runs, not in a value on its own".
-    - The chat's suggestion: not in data. Reading a value would then act on the page, each time it is read and in whatever test reads it. A defined type runs it and can keep the result, and the data names it, `{{$_Token}}`.
+  - **A step can run inside data too,** `{{step: …}}`, as in a step (Dan, 2026-12-31): no exception where none is needed, and a project may make its own choice. It is the same blocks in the workbench, with steps and flows dragged into the reference. `$_OMIT` is the only thing that data has and a step has not.
+    - What is suggested is a defined type that runs it and can keep the result, with the data only naming it, `{{$_Token}}`. That is a habit and no rule.
+    - Read from it by the chat, for Dan to correct: it runs when a step reads that very value, each time, and never when the file is only looked at, in the workbench or by an agent.
+    - As built (tried): in a step `save {{step: return "42"}} as "a"` saves 42, and `save {{step: ensure the "Go" Button is visible}} as "ok"` saves `true`. In a data file it is refused: "is read where a step runs, not in a value on its own".
   - As built (tried): `"{{refs.alice.age}}"` in a JSON file is filled in, and always as text. The number 42 comes out as "42", an object as JSON text that cannot be read into any further, and what is not found as nothing.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
 - **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
@@ -2762,6 +2763,7 @@ log "We're now at {{$_(Page's url)}}"
 - **A reference inside data** (part 55), with Alice's age 42 as a number in `users.json`:
   - `{ "age": { "~value~": "{{users.alice.age}}" } }` gives the number 42, and with a whole object behind the reference its parts can be read, `{{order.address.city}}`.
   - With `{{$default(users.alice.nickname, $_OMIT)}}` and no nickname, the object has no `nickname` at all: `'{{user.nickname}}' is not resolved` passes. `log $_OMIT` and `log OMIT` are refused.
+  - With `{{step: return "42"}}` as the value of `token`, `log "{{user.token}}"` logs `42`. With a click in it, reading another property of the same object clicks nothing.
   - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside the one in tildes stay as it is.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
