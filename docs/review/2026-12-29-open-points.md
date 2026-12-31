@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. On 2026-12-30 at the end of the day 23 are left to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.26. That makes 24 left to ask.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -29,7 +29,8 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.10 | Where do the members stand? | `count` and `text` on everything (ruled: part 53), `label` on element types, `key` on data types | as in the example | 13, 32 |
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
-| 1.25 | A map made on the spot, with keys of one's own, to open with `for` (Dan's idea, paused by him on 2026-12-30; part 49) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | a map block in the workbench, stored as a reference that makes an object; elements in it after 0.4 | |
+| 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
+| 1.26 | A test changes something of a data file and keeps it for itself: all of it, or only the change? (part 55) | Alice's role in a file of 50 users | only the change, the rest from the file | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
@@ -109,6 +110,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | The active tab's address in a reference | `log "Opened {{$_Page.url}}"` | the Page's, and `url` is a member of both | ruled: part 54, 2026-12-30 |
 | How a step, a test or a flow gets its key | `pb('click the "Pay" Button', { key: 'pay' })` | a block at the front, and beside its text in the file | ruled: part 52, 2026-12-30 |
 | A name that two have, after `for` with a list | `for (Alice, and Bob):`, `{{companyId}}` | the last one, Bob's | ruled: part 49, 2026-12-30 |
+| A map for one test, with no file for it | a table or JSON in the test's own file | the same editors, and the usual choice when data is changed from a step | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 

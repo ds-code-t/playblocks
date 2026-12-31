@@ -2028,7 +2028,7 @@ for (Alice, and Bob):
 
   - It is what a name does wherever data comes together: the newest of the values saved under it, `for Bob:` inside `for Alice:`, and a list after `using`. Only what is found by its type, as a Button in two Sections, starts from the first.
   - Whose it is can always be said, inside the block too: `{{$_Alice.companyId}}` is 200. It names her definition and reads nothing from the `for`. A step can only write `for (Alice, and Bob):` where the two are in effect, so the name is there whenever the list is.
-  - **Talked about and paused by Dan, not decided:** a way to give what is opened keys of one's own, so that nothing meets. He thinks of a block for it, a map made on the spot, with no file for it, that can hold a defined type, data or an element type.
+  - **A way to give what is opened keys of one's own, so that nothing meets:** a map kept in the test or the flow (part 55) can hold a defined type or data under any key. How it is written and opened is not decided.
     - The chat's suggestion: no new syntax, since a reference can make an object, `for {{({"a": $_Alice, "b": $_Bob})}}:` and then `{{a.companyId}}`, and a map block in the workbench that writes it. An element in such a map waits for 0.4, whether it is held as it was or as it is now. Not tried.
   - As built, no list of them reads after `for`. `for {{users}}`, one reference to a list, goes through its items one by one, and `{{users.companyId}}` gives them all.
   - **After `using` definitions override each other** (Dan). In `using (Shop, and Slow):` the last one that has a name counts, and the other is gone there. Alice and Bob in one Shop have two names, so neither overrides the other, and each has a `companyId` of its own.
@@ -2236,6 +2236,22 @@ log "We're now at {{$_(Page's url)}}"
   - What of a shipped `Browser` can be overridden. It goes with the talk on overriding.
 - **As built:** `Browser` is a type, and `Tab` is one for the page and the browser alike, with no `url`. `the Page's url` and `the Page's title` give those of the tab in front, also inside a Frame, and the Pages' count is 1 with a Frame on the page. `active` is no word yet.
 - **Follow-up work:** code: `Browser Tab` apart from `Tab`, with `url` and `title`; `SETTING` with its groups; the checks for a name with a `!`; `!!` in place of the list of settings for the whole run (`refuseRunWide` in `src/settings/settings.ts`). The names table is to be gone through again with it. Generated docs, guide and tests.
+- **Principle wording:** none changed.
+
+**Part 55, data kept in a test or a flow, and how data is reached: decided** (Dan, by voice, 2026-12-31)
+
+- **A one-off map is plain data, kept in the file of the test or the flow** that needs it, with no data file for it (Dan). It is nothing of its own kind: a table, JSON, XML or YAML, in the same editors as a data file.
+  - A table keeps the same number of cells in every row. A map with other shapes is JSON or the like.
+  - It can be made into a file later, to be referenced from elsewhere, or become part of a definition.
+- **The editor has one more choice, and it is the usual one** (Dan): what is changed from inside a step is saved in the test or the flow. Saving it to the data file is there as well, as is making a copy.
+  - Read from it by the chat, for Dan to correct: a data file opened from the tree is saved to that file, as no test or flow is involved.
+- **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
+- **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
+- **Open:**
+  - Whether a test that changes something of a data file keeps the whole piece as its own, or only what was changed and the rest from the file. The chat suggests only what was changed, as part 48 has it for a shipped definition.
+  - The keys of one's own for things opened together (part 49). A map can give them. An element in a map waits for 0.4.
+- **As built:** a step takes data of its own, `pb(…, { with: { users: table([...]) } })`, and a table can stand in a test file. The data view opens a file locked and warns when it is unlocked.
+- **Follow-up work:** workbench: the choice, with the test or the flow first; "make this a file"; the same editors for both. Generated docs, guide and tests.
 - **Principle wording:** none changed.
 
 **To come back to at the end: the how-many words as a whole** (Dan, by voice, 2026-12-28). Parked, nothing decided. Until then all the parts above stand as they are.
@@ -2715,6 +2731,9 @@ log "We're now at {{$_(Page's url)}}"
   - Under `for Alice:`, `log its companyId`, `log Alice's companyId` and `log "{{companyId}}"` log "200". `log role` is refused on saving, and the message offers `its role`.
   - Under `for (Alice, and Bob):`, `log "{{companyId}}"` logs "100", and `log "{{$_Alice.companyId}}"` logs "200".
   - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
+- **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
+  - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
+  - Alice's role changed to "guest" from a step, and saved in the test: this test reads "guest", every other one "admin", and `users.yaml` is as it was.
 - **Keys** (part 52), with `data/stores/shop.yaml` as in part 52:
   - `log "{{key: shop.orders#first.status}}"` and `log "{{file: stores/shop.yaml#eu.orders.first.status}}"` log `paid`, and `log "{{key: shop#city}}"` logs `Oslo`.
   - With `orders` moved out of `eu`, the line with the key still logs `paid`, and the one with the file does not.
