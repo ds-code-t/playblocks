@@ -2253,18 +2253,20 @@ log "We're now at {{$_(Page's url)}}"
   - **One that has changed the same thing itself keeps its own value** (Dan). It is not asked about.
   - Whoever has something that depends on a file is told when the file has changed.
 - **A data file can hold references to other data,** and the editor lets one be picked there (Dan; part 51 has that data can hold a reference). So can data kept in a test or a flow.
-- **How such a reference is written: Dan's idea, being talked about, not decided.** It is an object of its own in the place of the value, with a member name that nothing else has, so the file stays valid as it is. More members say what it has to come out as (a text, a number, an object, anything), and what happens where it finds nothing: it may never be empty, or the property is left out. The names here are the chat's:
+- **How such a reference is written: Dan's version** (2026-12-31), and the chat agrees. An object of its own stands in the place of the value, so the file stays valid as it is. In it is a quoted text with the same `{{…}}` as in a step. The names of the members are placeholders, and Dan has not picked them:
 
 ```
 {
-  "name": "Ada",
-  "role": { "~key~": "users.alice.role" },
-  "age": { "~key~": "users.alice.age", "~as~": "number", "~empty~": "remove" }
+  "role": { "~value~": "{{users.alice.role}}" },
+  "greeting": { "~value~": "Hi {{name}}" },
+  "age": { "~value~": "{{users.alice.age}}", "~as~": "number", "~empty~": "remove" }
 }
 ```
 
-  - It would settle what part 37 left open: only such an object is a reference, and brackets that happen to be in data stay text.
-  - Not talked about: a reference inside a longer text, `"Hi {{name}}"`, in a data file.
+  - **Whatever a reference can do in a step, it can do there** (Dan): a path, a key, a file, an expression, and a text with a reference in the middle of it.
+  - More members, where they are wanted, say what it has to come out as (a text, a number, an object, anything) and what happens where it finds nothing: it may never be empty, or the property is left out.
+  - It settles what part 37 left open: only such an object is filled in, and brackets that happen to be in data stay text.
+  - **Not closed:** Dan would also have a step that runs and returns a value. A reference does not run a step, in a step neither. By part 51 what runs code is a defined type, and a reference in data can name one, `{{$_Token}}`. The chat suggests that this stays.
   - As built (tried): `"{{refs.alice.age}}"` in a JSON file is filled in, and always as text. The number 42 comes out as "42", an object as JSON text that cannot be read into any further, and what is not found as nothing.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
 - **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
