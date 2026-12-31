@@ -741,7 +741,20 @@ save ("", "Shop", and "Slow") that is not empty as "names"
     - **It takes the place of the functions made for such things** (Dan): `$default`, `$ifEmpty`, `$firstNonNull`, `$firstNonBlank`, `$lastNonEmpty` and `$required` go. The references come first in the list, and a value written out stands last, so there is always one to fall back on: `{{step: get ('{{env: DIALOG_WAIT}}', or 8000) that is not null}}`. It is longer, and in the workbench it is built and not typed.
       - A reference in such a list stands in single quotes, since by part 36 a bare one that finds nothing stops the step. The workbench writes them.
       - The examples of part 55 that have `$default` are not respelled yet.
-    - **Asked of Dan, not decided:** `OMIT` as the last item of such a list, `get ('{{users.alice.nickname}}', or OMIT) that is not null`. By part 55 it is refused in a step, but for `save`. The chat suggests that `get` may hand it on as well, since it does nothing with it itself.
+    - **`using` can take what `get` gives back,** all of a list (Dan): one item from outside that is missing is dropped by the filter, so `OMIT` has nothing to do in a list. `OMIT` takes a property away, key and all.
+    - **What a save does with a value that is not there** (Dan, 2026-12-31), with `nickname` as "Al" before it:
+
+| What is saved | `nickname` after it |
+|---|---|
+| the reference itself, and it finds nothing | `null`, as it is saved as it is |
+| what is left after a filter such as `that is not null`, and nothing is left | "Al" still: as if nothing had been saved. With no `nickname` before, there is none |
+| `OMIT` | none |
+
+    - **How the second row comes about is being talked about, not decided.** Dan's thoughts, in the order they came: a value of its own beside `OMIT` (`SKIP`); that `get` turns an empty result into it; that the key it is saved to decides, by its own definition, what it takes. He leans to the last, and asks whether the key throws an error, filters or converts.
+      - The chat agrees with the last. A key that says what it takes, a number for example, converts what it can, `"8000"` to 8000, stops with an error at what it cannot, "abc", and stays as it is where nothing is left. It does not filter by itself, since a wrong value would then go unseen. A key that takes a list takes an empty one.
+      - As built (tried): each of PlayBlocks' own settings says what it takes. `PLAYBLOCKS_DIALOG_WAIT` as "5000" becomes 5000, "abc" and "null" stop with "is a number of ms", and an empty text counts as not given. A project's own names have no such limits. A saved one can be converted where it is saved, `save "5x" number as "a"` fails, and `save any Checkbox that is checked as "a"` with none leaves the old value.
+      - The workbench shows an inherited value in gray with its source, and one of the project's own otherwise. It is there for settings and definitions.
+      - Open: how a member says what it takes, for a project's own. And a name with no definition: that the old value stays there, as built, can be taken for a new one.
     - As built (tried): `get every Checkbox that is checked`, `get the 2nd to last Checkbox` and `save {{step: get every Checkbox that is checked}} as "a"` work. `get any "Nope" Button` gives an empty list, `get the "Nope" Button` and `get every "Nope" Button` fail, by parts 6 and 7. `click {{step: get the "OK" Button}}` is refused.
     - Open: one thing or nothing, with no failure.
   - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
