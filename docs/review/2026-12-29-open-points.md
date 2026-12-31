@@ -30,7 +30,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.26 | A test changes something of a data file and keeps it for itself: all of it, or only the change? (part 55) | Alice's role in a file of 50 users | only the change, the rest from the file | |
+| 1.26 | A file changes, and one test is not to follow: what does the test keep? (part 55) | Alice's role goes from "admin" to "owner" in the file | the old value as the test's own change, and no full copy | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
@@ -111,6 +111,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | How a step, a test or a flow gets its key | `pb('click the "Pay" Button', { key: 'pay' })` | a block at the front, and beside its text in the file | ruled: part 52, 2026-12-30 |
 | A name that two have, after `for` with a list | `for (Alice, and Bob):`, `{{companyId}}` | the last one, Bob's | ruled: part 49, 2026-12-30 |
 | A map for one test, with no file for it | a table or JSON in the test's own file | the same editors, and the usual choice when data is changed from a step | ruled: part 55, 2026-12-31 |
+| A test changes something of a data file: all of it, or only the change? | Alice's role in a file of 50 users | only the change; a full copy on purpose | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 

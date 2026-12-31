@@ -2245,10 +2245,16 @@ log "We're now at {{$_(Page's url)}}"
   - It can be made into a file later, to be referenced from elsewhere, or become part of a definition.
 - **The editor has one more choice, and it is the usual one** (Dan): what is changed from inside a step is saved in the test or the flow. Saving it to the data file is there as well, as is making a copy.
   - Read from it by the chat, for Dan to correct: a data file opened from the tree is saved to that file, as no test or flow is involved.
+- **A copy keeps only what was changed,** and reads the rest from the file (Dan), as with a shipped definition (part 48). The workbench shows in gray what it inherits. A full copy, which no longer follows the file, is a choice of its own, made on purpose.
+  - When copying, the test or the flow comes first in the list, and a new file second (Dan).
+- **The workbench tells it in both directions** (Dan):
+  - Whoever changes a file that others depend on is shown which ones, before it is saved, and can let some of them not follow the change. It is the one confirmation of held call 8, "Used in N places", for data too.
+  - Whoever has something that depends on a file is told when the file has changed.
+- **A data file can hold references to other data,** and the editor lets one be picked there (Dan; part 51 has that data can hold a reference).
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
 - **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
 - **Open:**
-  - Whether a test that changes something of a data file keeps the whole piece as its own, or only what was changed and the rest from the file. The chat suggests only what was changed, as part 48 has it for a shipped definition.
+  - What a dependent keeps when it is not to follow a change: the old value of what changed, as its own change (the chat's suggestion), or a full copy.
   - The keys of one's own for things opened together (part 49). A map can give them. An element in a map waits for 0.4.
 - **As built:** a step takes data of its own, `pb(…, { with: { users: table([...]) } })`, and a table can stand in a test file. The data view opens a file locked and warns when it is unlocked.
 - **Follow-up work:** workbench: the choice, with the test or the flow first; "make this a file"; the same editors for both. Generated docs, guide and tests.
