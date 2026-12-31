@@ -32,7 +32,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
-| 1.33 | Does the key decide what it takes: convert, stop with an error, or stay as it is? And how does a project's own member say it? (Dan's idea, being talked about, part 32) | `DIALOG_WAIT` gets "8000", "abc", or nothing | converts, stops, stays as it is | |
+| 1.33 | The limits of a key, kept by its map: does a value of the wrong kind stop with an error, or is it dropped as now? (Dan's idea, being talked about, part 32) | `keeping numbers only`, and then "abc" | an error; nothing found leaves the old value | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
