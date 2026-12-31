@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. That makes 26 left to ask, with 1.19 answered since.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left to ask.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -32,6 +32,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
+| 1.33 | A step that finds and gives back, one thing or nothing (Dan's idea `find`, 2026-12-31, part 32) | `get the "Nope" Button`, with none there | `get` as on main, and no new word | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |

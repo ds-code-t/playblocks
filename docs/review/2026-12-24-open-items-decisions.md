@@ -735,6 +735,11 @@ save ("", "Shop", and "Slow") that is not empty as "names"
 ```
 
   - The first saves "Shop", the second "Shop" and "Slow". In the workbench it is in the right-click menu of the list, from the grammar.
+  - **A step that only finds and gives back, `find`: Dan's idea, the same day, being talked about, not decided.** It takes every how-many word, place and filter, can come out with nothing, and is nested in another step. He would have it in place of a filter on the list.
+    - The chat's answer: main has it as `get`. "Reads what it names and keeps nothing", and gives back what it read. So one more word for it would be a second name for one thing.
+    - The filter on the list stays needed, since it is what `get` reads: `get ("", "Shop", or "Slow") that is not empty`.
+    - As built (tried): `get every Checkbox that is checked`, `get the 2nd to last Checkbox` and `save {{step: get every Checkbox that is checked}} as "a"` work. `get any "Nope" Button` gives an empty list, `get the "Nope" Button` and `get every "Nope" Button` fail, by parts 6 and 7. `click {{step: get the "OK" Button}}` is refused.
+    - Open with it: one thing or nothing, with no failure.
   - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
 - **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
   - Refused: `(click the "Save" Button, or click the "OK" Button) containing "A"`
