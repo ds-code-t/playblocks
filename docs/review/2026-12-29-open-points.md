@@ -32,7 +32,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
-| 1.33 | Does `get` take the place of `$default` and the other functions for what is missing or empty? And how does it give one thing or nothing? (Dan's idea, 2026-12-31, part 32) | `{{step: get ('{{env: DIALOG_WAIT}}', or 8000) that is not null}}` | of all but `$default`, the short form | |
+| 1.33 | Can `OMIT` stand in a list that `get` reads? And how does `get` give one thing or nothing? (part 32) | `get ('{{users.alice.nickname}}', or OMIT) that is not null` | yes, `get` only hands it on | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
@@ -125,6 +125,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | The name in a reference inside data | `{ "__value__": "{{users.alice.role}}" }` | two underscores on each side, the same in JSON, YAML and XML | ruled: part 55, 2026-12-31 |
 | How are a key and a table marked in a data file? | `__key__: shop` | `__key__` and `__table__`, the same pattern as `__value__` | ruled: part 52, 2026-12-31 |
 | A step that finds and gives back | `get every Checkbox that is checked` | `get`, as on main; no word `find` | ruled: part 32, 2026-12-31 |
+| `$default` and the other functions for what is missing or empty | `{{step: get ('{{env: DIALOG_WAIT}}', or 8000) that is not null}}` | they go, `get` with a list takes their place | ruled: part 32, 2026-12-31 |
 
 # 3. Parked, or for the build
 
