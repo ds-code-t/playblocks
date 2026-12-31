@@ -30,7 +30,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.27 | A reference inside data: the name of its one property, and whether it can run a step (part 55) | `"role": { "~value~": "{{users.alice.role}}" }` | it runs nothing itself, and names a defined type that does, `{{$_Token}}` | |
+| 1.27 | A reference inside data: the name of its one property, and whether it can run a step, as `{{step: …}}` does in a step on main (part 55) | `"token": { "~value~": "{{step: run \"Log in\"}}" }` | no: it names a defined type that runs it, `{{$_Token}}` | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
