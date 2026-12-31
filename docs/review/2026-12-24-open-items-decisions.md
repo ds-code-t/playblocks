@@ -723,6 +723,19 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   - `click (the "Save" Button, or the "OK" Button) containing "A"`: the first of the two that contains "A".
   - `click (the 2nd Row, and the 7th Row) containing "A"`: each of the two that contains "A".
   - `click (the 2nd Row) containing "A"`: fails where the 2nd Row does not contain "A", since nothing is left.
+- **So may a list of values, with every filter there is** (Dan, by voice, 2026-12-31): the same words as for things, and the same as in an assertion, a comparison, a pattern and "is not empty" among them. States such as `displayed` and `checked` go with things only.
+  - No words of their own for "the first that is not empty" and the like. As with things, `or` gives the first item that fits, and `and` all that fit. Read from the ruling above by the chat, for Dan to confirm:
+
+```
+save ("", "Shop", or "Slow") that is not empty as "name"
+```
+
+```
+save ("", "Shop", and "Slow") that is not empty as "names"
+```
+
+  - The first saves "Shop", the second "Shop" and "Slow". In the workbench it is in the right-click menu of the list, from the grammar.
+  - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
 - **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
   - Refused: `(click the "Save" Button, or click the "OK" Button) containing "A"`
 - **No first how-many word inside a list of things** (part 28 stands):
@@ -2808,6 +2821,7 @@ log "We're now at {{$_(Page's url)}}"
   - With `{{$default(users.alice.nickname, $_OMIT)}}` and no nickname, the object has no `nickname` at all: `'{{user.nickname}}' is not resolved` passes. `log $_OMIT` and `log OMIT` are refused.
   - With `{{step: return "42"}}` as the value of `token`, `log "{{user.token}}"` logs `42`. With a click in it, reading another property of the same object clicks nothing.
   - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside `__value__` stay as it is.
+- **A filter after a list of values** (part 32): `save ("", "Shop", or "Slow") that is not empty as "name"` saves "Shop", the same with `and` saves both, and `("", or "") that is not empty` fails, since nothing is left. `("A", or "B") that is displayed` is refused.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
   - Alice's role changed to "guest" from a step, and saved in the test: this test reads "guest", every other one "admin", and `users.yaml` is as it was.
