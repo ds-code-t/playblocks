@@ -2253,19 +2253,20 @@ log "We're now at {{$_(Page's url)}}"
   - **One that has changed the same thing itself keeps its own value** (Dan). It is not asked about.
   - Whoever has something that depends on a file is told when the file has changed.
 - **A data file can hold references to other data,** and the editor lets one be picked there (Dan; part 51 has that data can hold a reference). So can data kept in a test or a flow.
-- **How such a reference is written: Dan's version** (2026-12-31), and the chat agrees. An object of its own stands in the place of the value, so the file stays valid as it is. In it is a quoted text with the same `{{…}}` as in a step. The names of the members are placeholders, and Dan has not picked them:
+- **How such a reference is written** (Dan, 2026-12-31): an object with one single property stands in the place of the value, and the name of that property is in tildes. PlayBlocks looks for exactly such an object and puts what it gives in its place. The file stays valid as it is, and it is not met by accident. The name is a placeholder here:
 
 ```
 {
   "role": { "~value~": "{{users.alice.role}}" },
-  "greeting": { "~value~": "Hi {{name}}" },
-  "age": { "~value~": "{{users.alice.age}}", "~as~": "number", "~empty~": "remove" }
+  "age": { "~value~": "'number: {{users.alice.age}}'" },
+  "nickname": { "~value~": "{{$default(users.alice.nickname, 'Guest')}}" }
 }
 ```
 
-  - **Whatever a reference can do in a step, it can do there** (Dan): a path, a key, a file, an expression, and a text with a reference in the middle of it.
-  - More members, where they are wanted, say what it has to come out as (a text, a number, an object, anything) and what happens where it finds nothing: it may never be empty, or the property is left out.
+  - **No logic and no syntax of its own** (Dan). What a value has to be, what stands in for it, and that it may not be empty are said as in a step, `'number: {{x}}'`, `$default`, `$required`. So whatever a reference can do in a step, it can do there. The workbench uses the same editor for it.
+  - Read from it by the chat, for Dan to correct: the property holds the value as it is written in a step, with its quotes. So a text with a reference in it is `"\"Hi {{name}}\""` in JSON. Without that, `{{x}} number` could be a number or a text that ends in "number". Nobody types it, as the workbench writes it.
   - It settles what part 37 left open: only such an object is filled in, and brackets that happen to be in data stay text.
+  - **Open:** leaving a property out where its reference finds nothing. Dan named it as wanted, and a step has nothing for it. The chat suggests one function beside `$default`, for references everywhere.
   - **Not closed:** Dan would also have a step that runs and returns a value. A reference does not run a step, in a step neither. By part 51 what runs code is a defined type, and a reference in data can name one, `{{$_Token}}`. The chat suggests that this stays.
   - As built (tried): `"{{refs.alice.age}}"` in a JSON file is filled in, and always as text. The number 42 comes out as "42", an object as JSON text that cannot be read into any further, and what is not found as nothing.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
@@ -2753,6 +2754,9 @@ log "We're now at {{$_(Page's url)}}"
   - Under `for Alice:`, `log its companyId`, `log Alice's companyId` and `log "{{companyId}}"` log "200". `log role` is refused on saving, and the message offers `its role`.
   - Under `for (Alice, and Bob):`, `log "{{companyId}}"` logs "100", and `log "{{$_Alice.companyId}}"` logs "200".
   - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
+- **A reference inside data** (part 55), with Alice's age 42 as a number in `users.json`:
+  - `{ "age": { "~value~": "{{users.alice.age}}" } }` gives the number 42, and with a whole object behind the reference its parts can be read, `{{order.address.city}}`.
+  - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside the one in tildes stay as it is.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
   - Alice's role changed to "guest" from a step, and saved in the test: this test reads "guest", every other one "admin", and `users.yaml` is as it was.
