@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. That makes 27 left to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. That makes 26 left to ask, with 1.19 answered since.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -40,7 +40,6 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.19 | How are a key and a table marked in a data file? A `$` is not valid in an XML name either (part 52) | `$key: shop` on main | as `__value__`: `__key__`, `__table__` | |
 | 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
 | 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
@@ -123,6 +122,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | The root block and the launch block: what works in a way of its own with no good reason | references refused in the launch block; `HEADED` in no block | becomes ordinary; 5000 from outside counts over 8000 in the root block | ruled: part 55, 2026-12-31 |
 | How is something changed for one run? | `PLAYBLOCKS_HEADED` set in the workbench | in the table of variables in the root block, as a copy with only the change; saved to the repo only on purpose | ruled: part 55, 2026-12-31 |
 | The name in a reference inside data | `{ "__value__": "{{users.alice.role}}" }` | two underscores on each side, the same in JSON, YAML and XML | ruled: part 55, 2026-12-31 |
+| How are a key and a table marked in a data file? | `__key__: shop` | `__key__` and `__table__`, the same pattern as `__value__` | ruled: part 52, 2026-12-31 |
 
 # 3. Parked, or for the build
 

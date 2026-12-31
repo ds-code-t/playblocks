@@ -2110,11 +2110,11 @@ using Shop:
 - **After a `#` comes the path inside the data,** the same for a key as for a file. With `data/stores/shop.yaml`:
 
 ```
-$key: shop
+__key__: shop
 city: Oslo
 eu:
   orders:
-    $key: orders
+    __key__: orders
     first:
       status: paid
 ```
@@ -2152,9 +2152,11 @@ await pb('click the "Pay" Button', { key: 'pay' });
 
   - A test, or some of its steps, can have others. `file:` can be opened up to the root of the project or to another folder. Nothing in it depends on Git.
   - The definition path only says where they are found. What puts them into effect is `using`, around a test too.
+- **PlayBlocks' own names inside data have two underscores on each side** (Dan, 2026-12-31): `__key__` gives a thing its key, `__table__` marks a table, `__value__` holds a reference (part 55). One pattern for all of them, so a name that looks so is read by PlayBlocks, and every other name is the project's own data.
+  - It is so for the names alone. In a reference the `$_` stays, `{{$_Alice.companyId}}`.
+  - It holds in every kind of file. In XML a name can start with a letter or a `_` only, so `$key` of main is not valid there, neither as an element nor as an attribute (tried in Chrome). There the key is one more element inside what it names, `<__key__>shop</__key__>`.
 - **What is a table is marked as one in the data,** by a field, and not told by its name or its shape. The workbench opens it as a table.
 - **Open:**
-  - How the key and the mark of a table are spelled. `$key` is what main has.
   - How what a keyed step saved is read. In the talk it was `createOrder.id`, and by the `#` it would be `{{key: createOrder#id}}`.
   - Whether `using Shop.Checkout:` (part 49) goes by keys, as a key path does.
   - The names of the three settings.
