@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.28. That makes 25 left to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27. That makes 24 left to ask.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -31,7 +31,6 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
 | 1.27 | A reference inside data: the name of its one property, and whether it can run a step (part 55) | `"role": { "~value~": "{{users.alice.role}}" }` | it runs nothing itself, and names a defined type that does, `{{$_Token}}` | |
-| 1.28 | The value that means "not written": its name, and where it can stand in a step (Dan's idea, part 55) | `{{$default(users.alice.nickname, $_OMIT)}}` | in data and for an item of a list; not for a filter or a place | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
@@ -115,6 +114,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | A test changes something of a data file: all of it, or only the change? | Alice's role in a file of 50 users | only the change; a full copy on purpose | ruled: part 55, 2026-12-31 |
 | A file changes: who follows? | Alice's role goes from "admin" to "owner" | all by default; one with a change of its own keeps it, one that is unticked keeps the old value | ruled: part 55, 2026-12-31 |
 | A reference written on purpose in a data file | `"role": { "~value~": "{{users.alice.role}}" }` | an object with one property, which holds the value as in a step | ruled: part 55, 2026-12-31 |
+| A property that is to be left out where nothing is found | `{{$default(users.alice.nickname, $_OMIT)}}` | a value that means "not written", in data only; the name `OMIT` is a placeholder | ruled: part 55, 2026-12-31 |
 
 # 3. Parked, or for the build
 

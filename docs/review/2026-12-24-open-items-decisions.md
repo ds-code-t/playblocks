@@ -2268,7 +2268,8 @@ log "We're now at {{$_(Page's url)}}"
   - It settles what part 37 left open: only such an object is filled in, and brackets that happen to be in data stay text.
   - **Leaving a property out** (Dan, 2026-12-31): a value of PlayBlocks' own that is neither `null` nor empty, and stands for "as if it were not written". The property that gets it is not there at all.
     - The chat's suggestion for how it is written: one more of PlayBlocks' own defined types, `OMIT` as a placeholder, `{{$default(users.alice.nickname, $_OMIT)}}`. So no new function is needed. JSONata does the same by itself in an object and in a list it makes, where something is not found (tried).
-    - Dan thinks it may be of use in the text of a step too, where the piece would be left out of the grammar. Not decided. The chat suggests it for an item of a list, and not for a filter or a place: `click every Row with "{{name}}"` with the filter gone clicks every Row.
+    - **It is for data only** (Dan, the same day). It takes away the key together with its value, and a step has nothing like it. So the workbench does not offer it in a step.
+    - Read from it by the chat, for Dan to correct: written by hand in a step, it is refused by the grammar, which is where the drop-down gets it from. An item of a list in data that gets it is not there either. And it never reaches a step through a reference: the property is not there, so part 36 counts.
   - **Not closed:** Dan would also have a step that runs and returns a value. A reference does not run a step, in a step neither. By part 51 what runs code is a defined type, and a reference in data can name one, `{{$_Token}}`. The chat suggests that this stays.
   - As built (tried): `"{{refs.alice.age}}"` in a JSON file is filled in, and always as text. The number 42 comes out as "42", an object as JSON text that cannot be read into any further, and what is not found as nothing.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
@@ -2758,6 +2759,7 @@ log "We're now at {{$_(Page's url)}}"
   - A setting with `!!` given in a test, a flow or a step is refused, and the message names the root and the launch block.
 - **A reference inside data** (part 55), with Alice's age 42 as a number in `users.json`:
   - `{ "age": { "~value~": "{{users.alice.age}}" } }` gives the number 42, and with a whole object behind the reference its parts can be read, `{{order.address.city}}`.
+  - With `{{$default(users.alice.nickname, $_OMIT)}}` and no nickname, the object has no `nickname` at all: `'{{user.nickname}}' is not resolved` passes. `log $_OMIT` and `log OMIT` are refused.
   - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside the one in tildes stay as it is.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
