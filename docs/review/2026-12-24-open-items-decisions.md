@@ -791,6 +791,16 @@ save ("", "Shop", and "Slow") that is not empty as "names"
       - A filter covers only what its parentheses hold (parts 14 and 17), so a value to fall back on that does not fit the filter stands outside them: `{{step: get (("abc", or 42) that is a number, or "none")}}` gives 42, and "none" where no number is there. Gone through with Dan, and built with the filter on a list of values.
       - As built (tried): with a thing of the page it works, `if the "Middle" Textbox has a value, return it, else return "NMN"`, in `{{step: …}}` too. **With data `it` fails:** `if {{alice.middleName}} has a value, return it` says "the phrase before returned nothing, so there is no "it" here". After `get {{alice.middleName}}, then if it has a value, return it` the answer is `true`, which is what the `if` found out. An empty list and an empty map count as having a value, and an empty map is not `is empty`, as the table above has it. 0 and `false` are values, and stay so: whether one is there and whether it is true are two questions (the chat's recommendation, told to Dan).
       - Follow-up work: code: `it` after an `if` is what it asked about, for data as for things; `has a value` and `is empty` by one rule with the bare `if`, for an empty list and an empty map. Generated docs, guide and tests.
+      - **It is the same for every kind** (Dan, 2026-12-31): an element type, a data type, a defined type, a saved value or one written out. **`it` is the subject of the condition**, as the line names it, and never the answer yes or no. So where the line asks about a part, `it` is that part: after `if the 1st Row's label is "Ada"` it is the label, as it is the middle name and not Alice above.
+
+        | after this `if`, `return it` gives | ruled | main |
+        | --- | --- | --- |
+        | `if the "Middle" Textbox has a value` | the Textbox, which reads "Lee" | the same |
+        | `if the "Middle" Textbox's label is "Middle"` | the label, "Middle" | `true` |
+        | `if the 1st Data Row in {{users}} exists` | that Data Row | `true` |
+        | `if the Page's url contains "about"` | the url | `true` |
+        | `if {{alice.middleName}} is "Lee"`, `if "abc" is "abc"` | the value | fails, there is no "it" |
+      - Open, from the chat: what `click it` does after a condition on a part, as a label can't be clicked (an older call of the chats' takes the thing that it belongs to, open-items 405). With 0.4.
       - Open: which one is `it` where the `if` asks about two (`if {{a}} has a value or {{b}} has a value`).
   - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
 - **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
@@ -2881,6 +2891,7 @@ log "We're now at {{$_(Page's url)}}"
 - **`it` after an `if`** (part 32), with Alice's middle name "Lee", Bob's `null`, and a saved empty list `none`:
   - `if {{alice.middleName}} has a value, return it, else return "NMN"` gives "Lee", and the same line with Bob gives "NMN".
   - `save {{step: if {{alice.middleName}} has a value, return it, else return "NMN"}} as "middle"` saves "Lee".
+  - `if the "Middle" Textbox's label is "Middle", return it` gives "Middle", `if the 1st Data Row in {{users}} exists, return it` the Data Row, and `if 5 is greater than 3, return it` gives 5. None of them gives `true`.
   - `if {{none}} has a value, return "yes", else return "no"` gives "no", the same for an empty map, and "yes" for 0 and for `false`. `if {{none}} is empty` holds for both.
 - **A filter after a list of values** (part 32): `save ("", "Shop", or "Slow") that is not empty as "name"` saves "Shop", the same with `and` saves both, and `("", or "") that is not empty` fails, since nothing is left. `("A", or "B") that is displayed` is refused.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
