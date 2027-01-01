@@ -2,13 +2,13 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left, of which 12 are core and 15 wait since 2027-01-01.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left, of which 12 are core for now, 13 are core for later and 2 are experimental, since 2027-01-01.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
 # 1. Left to ask: the core
 
-Sorted on 2027-01-01 by Dan's direction (the head of Category 0 in the record): here is what would be taken back later, or what a project needs at least. What waits is in section 1b. The sort is the chat's, for Dan to correct.
+Sorted on 2027-01-01 by Dan's direction (the head of Category 0 in the record): here is what would be taken back later, or what a project needs at least. What comes later is in section 1b, and the extras in 1c. The sort is the chat's, for Dan to correct.
 
 **How-many words and what is missing.** Dan wants these looked at as a whole, so that no rule goes against another.
 
@@ -47,9 +47,9 @@ Sorted on 2027-01-01 by Dan's direction (the head of Category 0 in the record): 
 |---|---|---|---|---|
 | 1.17 | The principle wordings, also of `AGENTS.md` 13 and 20 and "displayed" | "A variant … may only be stricter" | all in one go, each shown before and after | 20 to 28 |
 
-# 1b. Waits: experimental
+# 1b. Core, later
 
-Not asked for the working copy. It adds to the core and changes nothing in it, so it is out of the docs and the consumer projects until it is taken up.
+It belongs to the core, adds work, and breaks nothing when it comes later.
 
 | # | Question | Example | Recommendation | Check | Why it can wait |
 |---|---|---|---|---|---|
@@ -60,8 +60,6 @@ Not asked for the working copy. It adds to the core and changes nothing in it, s
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | | adds to the data of a test, and needs 0.4 |
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | | only how the editor looks |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | | adds a way to start a run |
-| 1.33 | How is a key rule written in a definition, and which one has a key that names none? (part 32) | `nickname` keeps its old value on a `null` | | | adds a kind of definition |
-| 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | | the caching block (Dan) |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | | an error for now |
 | 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | | adds a reference |
 | 1.13 | A `using` with nothing in it | a block with every pill taken out | allowed; the project's default stays | | refused for now |
@@ -69,19 +67,28 @@ Not asked for the working copy. It adds to the core and changes nothing in it, s
 | 1.15 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a definition | keep, only as a note of who did it | | changes nothing in what a step does |
 | 1.16 | `BROWSERS`: this test's, or the whole run's? | Dan's ruling of 2026-12-06 has the whole run, main this test | ask | | a built-in that few need |
 
+# 1c. Experimental
+
+Extras, out of the docs and the consumer projects until they are taken up.
+
+| # | Question | Example | Recommendation | Check | Why it can wait |
+|---|---|---|---|---|---|
+| 1.33 | How is a key rule written in a definition, and which one has a key that names none? (part 32) | `nickname` keeps its old value on a `null` | | | adds a kind of definition |
+| 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | | the caching block (Dan) |
+
 **The sections below, by the same sort**
 
 | Section | | Why |
 |---|---|---|
 | 3: how a definition is saved in its file (held call 86) | core | it is the form of a project's files |
-| 3: the rest | waits | |
+| 3: the rest | core, later | |
 | 4, the names table | core | a new name breaks each test that has the old one |
 | 5, unnecessary forms | core | a form can be added later, and not taken away |
-| 6, what can be overridden | waits | opening something up later breaks nothing; how settings are given is ruled |
+| 6, what can be overridden | core | Dan, 2027-01-01. When it is talked through is his to say (parked) |
 | 7, the editor | core | it can write a line that means something else |
 | 0.3, 0.4 and 0.5 | core | they decide what a line finds and compares |
-| 0.6 | half | what a flow sees of its test is core; the ledger waits |
-| 0.7 | waits | main hides rather too much than too little, and no step is written otherwise for it; a secret that can be read is a bug, and does not wait |
+| 0.6 | half | what a flow sees of its test is core; the ledger is experimental |
+| 0.7 | core, later | main hides rather too much than too little, and no step is written otherwise for it; a secret that can be read is a bug, and does not wait |
 | 0.8 | before the build | it is about how the work is proved, and no project sees it |
 
 # 2. Answered

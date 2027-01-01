@@ -8,11 +8,14 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 **Dan's direction, by voice, 2027-01-01.** He wants a working copy of PlayBlocks first.
 
-- **Settled now, the core:** what would have to be taken back and thought over again if it changed later, and what a project needs as its basic minimum. By name: the grammar, the how-many words, and how settings are given.
+- **Settled now, the core:** what would have to be taken back and thought over again if it changed later, and what a project needs as its basic minimum. By name: the grammar with its verbs, the how-many words, what a step asserts without saying so, how settings are given, that everything can be overridden, and the guiding principles.
 - **Waits:** what is not needed right now and adds to the core without changing it, such as the caching block.
-- **What waits is experimental,** also where part of it is there on main. It is left out of the main documentation, of the consumer projects and of what they are told.
+- **Three piles** (Dan, the same day), for order more than anything else:
+  1. **Core, built now.**
+  2. **Core, later:** it belongs to the core, but adds work, and coming later it breaks nothing.
+  3. **Experimental:** extras such as the caching block, also where part of one is there on main. They are left out of the main documentation, of the consumer projects and of what they are told.
 - **The chat's addition, told to Dan, not ruled:** the workbench does not suggest it either. And where the core meets a question that waits, the line is refused for now, since allowing it later breaks no test and forbidding it later does.
-- The open points are sorted by it in `2026-12-29-open-points.md`. The sort is the chat's, for Dan to correct. What is ruled already is not sorted yet.
+- The open points are sorted by it in `2026-12-29-open-points.md`. Which point is in which pile is the chat's sort, for Dan to correct. What is ruled already is not sorted yet.
 
 ### 0.1 When a check cannot be sure
 
