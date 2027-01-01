@@ -766,9 +766,19 @@ save ("", "Shop", and "Slow") that is not empty as "names"
         - **A value of the wrong kind stops with an error by default.** That can be changed, for one name too, so that it is dropped with no error.
         - **To take only some of several values, the step has the filter,** and not the key: `save every value that is a number as "prices"`. So what is dropped is seen in the step. The line is the chat's, and is not checked against the grammar.
         - Nothing found leaves the old value. There is no `SKIP`.
-      - **Dan's question, not decided:** can such a rule be anything, a defined type with code of its own that says what happens with an empty result? The chat's answer: the part that needs code has its place already, the value type a key takes, which a project defines, with how it is read and what it refuses. What a map does with a second save (constant, one value, nothing in place of a `null`) is a small number of words, each to be changed. So no rule with code of its own is needed.
-      - **Dan's idea** (2026-12-31, the chat agrees, not ruled as a whole): what a key does with a `null` is one more such choice, said on the key and not in the value: it keeps the old value, **it removes itself** as a save of `OMIT` does (part 55), or it stops with an error. Which is the default for a key that takes no `null` is not said.
-      - Open: how a member of a definition says it. And a name with no limit: that the old value stays where nothing was found, as built, can be taken for a new one.
+      - **A key rule** (Dan, 2026-12-31) says what a key does when something is saved to it. It is about the key and not about its value, so it is no defined type, and it is not called a definition. Nickname is "Al", and a `null` is saved to it:
+
+        | the key rule says | nickname after it |
+        | --- | --- |
+        | keep the old value | "Al" |
+        | remove itself, as a save of `OMIT` does (part 55) | is not there, key and all |
+        | stop with an error | "Al", and the step fails |
+
+        - **It can hold any code,** and a project can override a shipped one or write its own, as with everything that PlayBlocks ships. The chat's view that a few fixed words do is withdrawn: a value read can run anything too.
+        - What is there on main becomes shipped key rules: a constant, one value, and what is kept, with the rest dropped (`keeping non-null only`, and so for numbers, texts and blanks) or refused (`requiring non-null`). So of the table only "remove itself" is new. Now they are fixed words of the grammar (`src/backbone/definitions.ts`).
+        - Follow-up work: code: key rules as a kind a project can add to and override, the same for a saved name, a setting and a member of a definition, with the word `OMIT` and the error as shipped ones. The `!` of part 54 is a rule of a key as well: to be looked at whether it is one of them. Generated docs, guide and tests.
+        - Open: "key" is also the name for what part 52 puts on a step, a file or data (`{{key: shop.orders}}`), so the word has two meanings. With the names table.
+      - Open: how a key rule is written in a definition, and which one a `null` gets where a key names none: that the old value stays where nothing was found, as built, can be taken for a new one.
     - As built (tried): `get every Checkbox that is checked`, `get the 2nd to last Checkbox` and `save {{step: get every Checkbox that is checked}} as "a"` work. `get any "Nope" Button` gives an empty list, `get the "Nope" Button` and `get every "Nope" Button` fail, by parts 6 and 7. `click {{step: get the "OK" Button}}` is refused.
     - Open: one thing or nothing, with no failure.
     - **What a filter can't say is said with `if` and `else`, and `it` stands for what the `if` asked about** (Dan, by voice, 2026-12-31), so that it is not written twice:
@@ -2888,6 +2898,7 @@ log "We're now at {{$_(Page's url)}}"
   - With `{{$default(users.alice.nickname, $_OMIT)}}` and no nickname, the object has no `nickname` at all: `'{{user.nickname}}' is not resolved` passes. `log $_OMIT` and `log OMIT` are refused.
   - With `{{step: return "42"}}` as the value of `token`, `log "{{user.token}}"` logs `42`. With a click in it, reading another property of the same object clicks nothing.
   - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside `__value__` stay as it is.
+- **A key rule** (part 32), on `nickname`, which is "Al", with a `null` saved to it: "Al" stays with the rule that keeps the old value, the key is gone with the one that removes it, and the step fails with the one that stops. A rule of the project's own, with code, is used in the same way, and an override of a shipped one holds for every key that has it.
 - **`it` after an `if`** (part 32), with Alice's middle name "Lee", Bob's `null`, and a saved empty list `none`:
   - `if {{alice.middleName}} has a value, return it, else return "NMN"` gives "Lee", and the same line with Bob gives "NMN".
   - `save {{step: if {{alice.middleName}} has a value, return it, else return "NMN"}} as "middle"` saves "Lee".

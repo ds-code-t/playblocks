@@ -32,7 +32,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
-| 1.33 | Can the limit of a key be a rule with code of its own? And how does a definition say a limit, and what the key does with a `null`? (Dan's question, part 32) | a `null`: keep the old value, remove the key, or an error | no: the value type it takes has the code, and the map's own limits are a few words | |
+| 1.33 | How is a key rule written in a definition, and which one has a key that names none? (part 32) | `nickname` keeps its old value on a `null` | | |
 | 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
@@ -126,6 +126,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | How are a key and a table marked in a data file? | `__key__: shop` | `__key__` and `__table__`, the same pattern as `__value__` | ruled: part 52, 2026-12-31 |
 | A step that finds and gives back | `get every Checkbox that is checked` | `get`, as on main; no word `find` | ruled: part 32, 2026-12-31 |
 | `$default` and the other functions for what is missing or empty | `{{step: get ('{{env: DIALOG_WAIT}}', or 8000) that is not null}}` | they go, `get` with a list takes their place | ruled: part 32, 2026-12-31 |
+| What a key does when something is saved to it | nickname is "Al", and a `null` is saved | a key rule, with any code, shipped ones to be overridden: keep the old value, remove itself, or an error | ruled: part 32, 2026-12-31 |
 | What a filter can't say | `if Alice's middleName has a value, return it, else return "NMN"` | `if` and `else`, with `it` for what the `if` asked about; nothing found is a no, an empty list or map too | ruled: part 32, 2026-12-31 |
 | A value of the wrong kind for a key that has a limit | a name for numbers, and then "abc" | an error, to be changed for one name too; nothing found leaves the old value | ruled: part 32, 2026-12-31 |
 
@@ -142,6 +143,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 
 - The proposals are in `/mnt/project-files/review/built-in-names.md`, the shared folder of this project, not in the repo.
 - To ask from it: `$OS_NAME` alone is the machine where the action takes place; `$TITLE` is the tab's and `$APP_TITLE` the app's; the setting `machines` becomes `$KNOWN_MACHINES`.
+- "Key" has two meanings since 2026-12-31: what a step, a file or data is given in part 52 (`{{key: shop.orders}}`), and the property a key rule is about (part 32).
 
 ```
 log $OS_NAME
