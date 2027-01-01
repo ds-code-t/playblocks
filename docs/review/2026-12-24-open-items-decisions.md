@@ -15,7 +15,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   2. **Core, later:** it belongs to the core, but adds work, and coming later it breaks nothing.
   3. **Experimental:** extras such as the caching block, also where part of one is there on main. They are left out of the main documentation, of the consumer projects and of what they are told.
 - **The sort** of all that is ruled and all that is open is in `2027-01-01-piles.md`. It is the chat's, for Dan to correct.
-- **Not ruled:** whether the editor's menu shows what waits, with a tag or not at all (Dan asked, and wants no work undone), and whether a line that meets something from the second pile is refused for now (the chat's recommendation).
+- **What waits stands in no menu, by a tag in the grammar** (Dan, 2027-01-01). The tag is part of the one source, and the editor only reads it. Main has it for single words (`menus: false` of a tag, which `reserved` carries, `src/backbone/definitions.ts`). Follow-up work: code: a whole form of the grammar can carry one too, as it can't now.
+- **Not ruled:** whether such a line is refused when it is typed by hand, and whether a line that meets something from the second pile is refused for now (the chat's recommendation for the second).
 
 ### 0.1 When a check cannot be sure
 
