@@ -2449,7 +2449,7 @@ log "We're now at {{$_(Page's url)}}"
 
 - **The third is this chat's suggestion,** not Dan's.
 - **The three hardly differ after `with` and `containing`:** `click every Section with at least 2 Checkboxes` stays the same in each.
-- **As built:** `click every Checkbox in every "Contact" Section` finds none, though the line with `the 1st` finds two. Of the lines already written, 12 in 7 files have `in every` in the middle of a phrase, and none has `with every`.
+- **As built:** `click every Checkbox in every "Contact" Section` finds none, though the line with `the 1st` finds two. So does `click the Checkbox in every "Contact" Section` (tried on 2027-01-01). Where the 2nd Section has no Checkbox, `click the 1st Checkbox in every "Contact" Section` clicks the one and passes without a word, and `in every "Contact" Section, click the 1st Checkbox` clicks it and then fails. Of the lines already written, 12 in 7 files have `in every` in the middle of a phrase, and none has `with every`.
 - **Goes with it:** `every` in what an assertion says, `ensure "One, Go now" contains every Cell`; and whether a plural further along needs two, `click every Section with Checkboxes`.
 
 **To come back to at the end: members of the whole set** (Dan, by voice, 2026-12-28). Parked, nothing decided.
