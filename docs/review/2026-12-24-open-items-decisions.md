@@ -800,7 +800,7 @@ save ("", "Shop", and "Slow") that is not empty as "names"
         | `if the 1st Data Row in {{users}} exists` | that Data Row | `true` |
         | `if the Page's url contains "about"` | the url | `true` |
         | `if {{alice.middleName}} is "Lee"`, `if "abc" is "abc"` | the value | fails, there is no "it" |
-      - Open, from the chat: what `click it` does after a condition on a part, as a label can't be clicked (an older call of the chats' takes the thing that it belongs to, open-items 405). With 0.4.
+      - Open, from the chat: what `click it` does after a condition on a part, as a label can't be clicked. On main it fails, "it" has nothing to refer to. After a `get` of a value, a press goes to the thing from before it (a call of the chats, open-items 405). With 0.4.
       - Open: which one is `it` where the `if` asks about two (`if {{a}} has a value or {{b}} has a value`).
   - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
 - **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
