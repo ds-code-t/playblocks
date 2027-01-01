@@ -4,6 +4,16 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
 
 ## Category 0: the cornerstones
 
+### What is settled now, and what waits
+
+**Dan's direction, by voice, 2027-01-01.** He wants a working copy of PlayBlocks first.
+
+- **Settled now, the core:** what would have to be taken back and thought over again if it changed later, and what a project needs as its basic minimum. By name: the grammar, the how-many words, and how settings are given.
+- **Waits:** what is not needed right now and adds to the core without changing it, such as the caching block.
+- **What waits is experimental,** also where part of it is there on main. It is left out of the main documentation, of the consumer projects and of what they are told.
+- **The chat's addition, told to Dan, not ruled:** the workbench does not suggest it either. And where the core meets a question that waits, the line is refused for now, since allowing it later breaks no test and forbidding it later does.
+- The open points are sorted by it in `2026-12-29-open-points.md`. The sort is the chat's, for Dan to correct. What is ruled already is not sorted yet.
+
 ### 0.1 When a check cannot be sure
 
 **Part 1, the place is missing: decided** (Dan, by voice, 2026-12-25)
@@ -2405,9 +2415,15 @@ log "We're now at {{$_(Page's url)}}"
 
     - Which of the 73 a person sets, and which only pass something between PlayBlocks' own parts, is sorted out with the build. The second kind stays as it is.
     - With a reason, so to stay: the launch block is saved in no file, as it is for one run; a setting with `!!` is set only at the top, as it is read before any test starts; Playwright's config file is the base (part 54).
-- **Keeping a result, so that it is not worked out again: Dan's question, 2026-12-31, not decided.** He asks for an easy way, as a block, to say that something is worked out the first time it is read in a test, or in the whole run, and again after a time or on a condition.
+- **Keeping a result, so that it is not worked out again: Dan's question, 2026-12-31. It waits, as experimental** (Dan, 2027-01-01). He asks for an easy way, as a block, to say that something is worked out the first time it is read in a test, or in the whole run, and again after a time or on a condition.
   - As built, in code only and with no block in the workbench: a value of a definition is kept for a round of a loop, a step, a test, or a time (`cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime` in `src/data/definitions.ts`). A named step can be kept for the run, for every worker, with a check that has to hold or it runs again (`reuse: 'run'` and `check` in `src/steps/run.ts`).
-  - The chat's suggestion: one choice in place of the two, on whatever gives a value, with a block for it: how long it is kept, and what makes it run again.
+  - **Nothing is there only in code** (Dan, 2026-12-31): PlayBlocks is no library of functions to program against, and whatever can be done has a block. A block is the code, drawn. So what is above is a gap.
+  - Where the talk stands, for when it is taken up again. None of it is ruled:
+    - It can be said with what is there: if the key has a value that is not too old, return it, else work it out and save it. A block for it is a shortcut (Dan).
+    - The kept value belongs to the key, as a static property does, and not to the one time a block runs (Dan). So it is a key rule (part 32).
+    - How long it holds is a condition like any other, which can ask where the step stands: inside a step above it, named by its key, or a state of the page (Dan). "Keep it for" and "run again if" are then one.
+    - A key named there that is not above it gives a warning in the workbench at most, and no refusal (Dan). In the run nothing is kept then, and it is worked out each time (the chat; Dan: "I think so", and a pin on it).
+  - Another idea of Dan's, parked by him the same day: several blocks made into one block of its own, closed, beside what a flow does now.
 - **Data is read directly, with no definition needed** (Dan): `{{users.alice.role}}` from any step, wherever the data path and the setting for `file:` reach.
 - **The usual pattern, a habit and no rule** (Dan): definitions reference the data, and the steps go through the definitions, `Alice's role`. When a file moves or changes its shape, only her definition changes.
 - **Open:**

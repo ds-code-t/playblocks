@@ -2,11 +2,13 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left to ask.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left, of which 12 are core and 15 wait since 2027-01-01.
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
-# 1. Left to ask
+# 1. Left to ask: the core
+
+Sorted on 2027-01-01 by Dan's direction (the head of Category 0 in the record): here is what would be taken back later, or what a project needs at least. What waits is in section 1b. The sort is the chat's, for Dan to correct.
 
 **How-many words and what is missing.** Dan wants these looked at as a whole, so that no rule goes against another.
 
@@ -18,30 +20,19 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | 1.5 | Where the other words may stand, and `at most` in an action | `in at least 2 Rows, …`, `in 3 Rows, …`, `click no Checkbox`, `click at most 3 Checkboxes` and `click between 1 and 3 Checkboxes` with 8 | the first may, the second and third may not; the fourth fails | |
 | 1.6 | One goes away before its turn, with `every` or a plural | `click every "Pick" Button` | clicks the rest and passes, as on main | |
 | 1.7 | In a list of steps, does a hidden thing count as not there? | `(click the "Save" Button, or click the "OK" Button)` | yes, as on main | |
-| 1.8 | From the 2nd to the one before the last | `click the 2nd through 2nd to last Checkboxes` | leave it, it is rare | |
 
 **Members and names**
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a mark in the definition, as the `!` is | |
 | 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | a conversion, as text is (part 53). On main `with a value between 9 and 20` and `with a value that is between 9 and 20` both read; by part 50 only the second stays | 32 |
 | 1.10 | Where do the members stand? | `count` and `text` on everything (ruled: part 53), `label` on element types, `key` on data types | as in the example | 13, 32 |
-| 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 |
-| 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | |
-| 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | |
-| 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | |
-| 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | |
-| 1.33 | How is a key rule written in a definition, and which one has a key that names none? (part 32) | `nickname` keeps its old value on a `null` | | |
-| 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | |
 | 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
-| 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | |
 
 **Keys** (part 52, 2026-12-30)
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
-| 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | |
 | 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
 **Browsers and settings** (part 54, 2026-12-30)
@@ -50,20 +41,48 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 |---|---|---|---|---|
 | 1.23 | The names of the groups of settings | PlayBlocks, Playwright Test, ReportPortal | with the names table | |
 
-**Definitions and browsers**
-
-| # | Question | Example | Recommendation | Check |
-|---|---|---|---|---|
-| 1.13 | A `using` with nothing in it | a block with every pill taken out | allowed; the project's default stays | |
-| 1.14 | Reading which profiles are on | `{{$_PROFILES}}` | yes, in the order of the list | |
-| 1.15 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a definition | keep, only as a note of who did it | |
-| 1.16 | `BROWSERS`: this test's, or the whole run's? | Dan's ruling of 2026-12-06 has the whole run, main this test | ask | |
-
 **At the end**
 
 | # | Question | Example | Recommendation | Check |
 |---|---|---|---|---|
 | 1.17 | The principle wordings, also of `AGENTS.md` 13 and 20 and "displayed" | "A variant … may only be stricter" | all in one go, each shown before and after | 20 to 28 |
+
+# 1b. Waits: experimental
+
+Not asked for the working copy. It adds to the core and changes nothing in it, so it is out of the docs and the consumer projects until it is taken up.
+
+| # | Question | Example | Recommendation | Check | Why it can wait |
+|---|---|---|---|---|---|
+| 1.8 | From the 2nd to the one before the last | `click the 2nd through 2nd to last Checkboxes` | leave it, it is rare | | adds a wording |
+| 1.9 | How does a project write a member of its own for the whole set? | `total` on `Order`: `log the Orders' total` | a mark in the definition, as the `!` is | | adds a mark |
+| 1.11 | A word for any one thing, now that the level `Thing` is gone | `for every Thing in {{orders}}:` | `Thing` stays as that word | 29 | adds a word |
+| 1.12 | How is the round of a loop read? (`{{pass}}` and `{{$LOOP}}` on main; talked about on 2026-12-30, not decided) | `if LOOP's round is greater than 5, click the "Stop" Button` | `LOOP`, a defined type that can only be read, is the nearest loop, and `round` a member of it. The current row needs no name of its own: it is the data context, and `it` (Dan) | | adds a name |
+| 1.25 | How is a map with keys of one's own written and opened? (parts 49 and 55) | `a` for Alice and `b` for Bob, then `{{a.companyId}}` | as any data kept in the test; elements in it after 0.4 | | adds to the data of a test, and needs 0.4 |
+| 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | | only how the editor looks |
+| 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | | adds a way to start a run |
+| 1.33 | How is a key rule written in a definition, and which one has a key that names none? (part 32) | `nickname` keeps its old value on a `null` | | | adds a kind of definition |
+| 1.29 | How long is a result kept, and what makes it run again? (Dan's question, 2026-12-31, part 55) | a login that runs once in the whole run | one choice for a definition and a step alike, with a block for it | | the caching block (Dan) |
+| 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | | an error for now |
+| 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | | adds a reference |
+| 1.13 | A `using` with nothing in it | a block with every pill taken out | allowed; the project's default stays | | refused for now |
+| 1.14 | Reading which profiles are on | `{{$_PROFILES}}` | yes, in the order of the list | | adds a built-in |
+| 1.15 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a definition | keep, only as a note of who did it | | changes nothing in what a step does |
+| 1.16 | `BROWSERS`: this test's, or the whole run's? | Dan's ruling of 2026-12-06 has the whole run, main this test | ask | | a built-in that few need |
+
+**The sections below, by the same sort**
+
+| Section | | Why |
+|---|---|---|
+| 3: how a definition is saved in its file (held call 86) | core | it is the form of a project's files |
+| 3: the rest | waits | |
+| 4, the names table | core | a new name breaks each test that has the old one |
+| 5, unnecessary forms | core | a form can be added later, and not taken away |
+| 6, what can be overridden | waits | opening something up later breaks nothing; how settings are given is ruled |
+| 7, the editor | core | it can write a line that means something else |
+| 0.3, 0.4 and 0.5 | core | they decide what a line finds and compares |
+| 0.6 | half | what a flow sees of its test is core; the ledger waits |
+| 0.7 | waits | main hides rather too much than too little, and no step is written otherwise for it; a secret that can be read is a bug, and does not wait |
+| 0.8 | before the build | it is about how the work is proved, and no project sees it |
 
 # 2. Answered
 
