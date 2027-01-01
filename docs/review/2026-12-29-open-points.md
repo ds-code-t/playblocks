@@ -126,6 +126,7 @@ Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that th
 | How are a key and a table marked in a data file? | `__key__: shop` | `__key__` and `__table__`, the same pattern as `__value__` | ruled: part 52, 2026-12-31 |
 | A step that finds and gives back | `get every Checkbox that is checked` | `get`, as on main; no word `find` | ruled: part 32, 2026-12-31 |
 | `$default` and the other functions for what is missing or empty | `{{step: get ('{{env: DIALOG_WAIT}}', or 8000) that is not null}}` | they go, `get` with a list takes their place | ruled: part 32, 2026-12-31 |
+| What a filter can't say | `if Alice's middleName has a value, return it, else return "NMN"` | `if` and `else`, with `it` for what the `if` asked about; nothing found is a no | ruled: part 32, 2026-12-31 |
 | A value of the wrong kind for a key that has a limit | a name for numbers, and then "abc" | an error, to be changed for one name too; nothing found leaves the old value | ruled: part 32, 2026-12-31 |
 
 # 3. Parked, or for the build

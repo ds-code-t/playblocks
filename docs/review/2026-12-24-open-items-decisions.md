@@ -770,6 +770,19 @@ save ("", "Shop", and "Slow") that is not empty as "names"
       - Open: how a member of a definition says it. And a name with no limit: that the old value stays where nothing was found, as built, can be taken for a new one.
     - As built (tried): `get every Checkbox that is checked`, `get the 2nd to last Checkbox` and `save {{step: get every Checkbox that is checked}} as "a"` work. `get any "Nope" Button` gives an empty list, `get the "Nope" Button` and `get every "Nope" Button` fail, by parts 6 and 7. `click {{step: get the "OK" Button}}` is refused.
     - Open: one thing or nothing, with no failure.
+    - **What a filter can't say is said with `if` and `else`, and `it` stands for what the `if` asked about** (Dan, by voice, 2026-12-31), so that it is not written twice:
+
+      | line | "Lee" is there | nothing is there |
+      | --- | --- | --- |
+      | `if Alice's middleName has a value, return it, else return "NMN"` | "Lee" | "NMN" |
+      | `save {{step: if Alice's middleName has a value, return it, else return "NMN"}} as "middle"` | saves "Lee" | saves "NMN" |
+
+      - No new syntax and no `get` around it: the reference takes the `if` itself (`get (if …)` is refused on main). "NMN" is a value as any other.
+      - **Nothing found is a no,** an empty list too (Dan: "an empty set would be a false").
+      - A filter covers only what its parentheses hold (parts 14 and 17), so a value to fall back on that does not fit the filter stands outside them: `{{step: get (("abc", or 42) that is a number, or "none")}}` gives 42, and "none" where no number is there. Gone through with Dan, and built with the filter on a list of values.
+      - As built (tried): with a thing of the page it works, `if the "Middle" Textbox has a value, return it, else return "NMN"`, in `{{step: …}}` too. **With data `it` fails:** `if {{alice.middleName}} has a value, return it` says "the phrase before returned nothing, so there is no "it" here". After `get {{alice.middleName}}, then if it has a value, return it` the answer is `true`, which is what the `if` found out. **An empty list counts as having a value,** while an empty text, a `null` and a name that is not there count as none. 0 and `false` are values, and stay so.
+      - Follow-up work: code: `it` after an `if` is what it asked about, for data as for things; `has a value` is a no for an empty list. Generated docs, guide and tests.
+      - Open: which one is `it` where the `if` asks about two (`if {{a}} has a value or {{b}} has a value`).
   - As built (tried): for things it works, `click (the "Save" Button or the "OK" Button) that is displayed` clicks "OK" where "Save" is hidden. A list of values with a filter is refused: "what is said here describes a thing, and this is a value". In a reference there are `$firstNonBlank` and `$firstNonNull`.
 - **A list of steps or of assertions may not.** It holds no things, so there is nothing to filter:
   - Refused: `(click the "Save" Button, or click the "OK" Button) containing "A"`
@@ -2856,6 +2869,10 @@ log "We're now at {{$_(Page's url)}}"
   - With `{{$default(users.alice.nickname, $_OMIT)}}` and no nickname, the object has no `nickname` at all: `'{{user.nickname}}' is not resolved` passes. `log $_OMIT` and `log OMIT` are refused.
   - With `{{step: return "42"}}` as the value of `token`, `log "{{user.token}}"` logs `42`. With a click in it, reading another property of the same object clicks nothing.
   - `{ "text": "Hi {{name}}" }`, with no such object around it, stays the text `Hi {{name}}`. So does an object with a second property beside `__value__` stay as it is.
+- **`it` after an `if`** (part 32), with Alice's middle name "Lee", Bob's `null`, and a saved empty list `none`:
+  - `if {{alice.middleName}} has a value, return it, else return "NMN"` gives "Lee", and the same line with Bob gives "NMN".
+  - `save {{step: if {{alice.middleName}} has a value, return it, else return "NMN"}} as "middle"` saves "Lee".
+  - `if {{none}} has a value, return "yes", else return "no"` gives "no", and "yes" for 0 and for `false`.
 - **A filter after a list of values** (part 32): `save ("", "Shop", or "Slow") that is not empty as "name"` saves "Shop", the same with `and` saves both, and `("", or "") that is not empty` fails, since nothing is left. `("A", or "B") that is displayed` is refused.
 - **Data kept in a test** (part 55), with a data file `users.yaml` where Alice's role is "admin":
   - A map in the test file, with no data file for it, is read as any other data, by a reference and after `for`, and no other test sees it.
