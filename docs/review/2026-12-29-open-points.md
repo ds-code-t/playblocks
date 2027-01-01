@@ -2,7 +2,7 @@
 
 One point at a time. Each has one example and the chat's recommendation, which is a suggestion and no ruling. The numbers under "Check" are those of `2026-12-29-plan-check.md`; parts are those of 0.2 in `2026-12-24-open-items-decisions.md`.
 
-Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left, of which 12 are core for now, 13 are core for later and 2 are experimental, since 2027-01-01.
+Gone through on 2026-12-29 at Dan's request, after part 49. Of 61 points on 0.2, 38 are answered (section 2), 5 are parked or for the build (section 3), and 18 are left, two of which ask the same. So 17 were to ask, and one of them is answered since. Parts 51 and 52 of 2026-12-30 added 1.19 to 1.21, and part 54 added 1.23 to 1.25. Part 55 of 2026-12-31 added 1.27 and 1.29 to 1.31. 1.19 is answered since, and 1.33 came with part 32. That makes 27 left, of which 10 are core for now, 15 are core for later and 2 are experimental, since 2027-01-01 (`2027-01-01-piles.md`).
 
 Parked by Dan, 2026-12-30: 1.4, and the two tables of the how-many words that the chat drew on 2026-12-29 (with no Checkbox, with five, and in a click with and without `that is checked`). He wants to take a close look at them later.
 
@@ -27,13 +27,6 @@ Sorted on 2027-01-01 by Dan's direction (the head of Category 0 in the record): 
 |---|---|---|---|---|
 | 1.10a | Is `value` a member, so that a filter can name it? (Dan's question, 2026-12-29, not to be lost) | `click every Cell with a value between 9 and 20`, beside `every Cell that is between 9 and 20` | a conversion, as text is (part 53). On main `with a value between 9 and 20` and `with a value that is between 9 and 20` both read; by part 50 only the second stays | 32 |
 | 1.10 | Where do the members stand? | `count` and `text` on everything (ruled: part 53), `label` on element types, `key` on data types | as in the example | 13, 32 |
-| 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | |
-
-**Keys** (part 52, 2026-12-30)
-
-| # | Question | Example | Recommendation | Check |
-|---|---|---|---|---|
-| 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | |
 
 **Browsers and settings** (part 54, 2026-12-30)
 
@@ -61,7 +54,9 @@ It belongs to the core, adds work, and breaks nothing when it comes later.
 | 1.30 | Does a setting show its variable in a column beside the value? (part 55) | `DIALOG_WAIT`, 8000, `PLAYBLOCKS_DIALOG_WAIT` | yes | | only how the editor looks |
 | 1.31 | A definition file for one run: beside that of the root block, or in its place? (parked by Dan with 1.30) | Shop in the root block, Slow for one run | a list in the table that takes one more from outside | | adds a way to start a run |
 | 1.24 | A name with a `!` that several have a value for, on its own (Dan wants to come back to it) | `log companyId`, with Alice and Bob | refused on saving: it stands alone only with one value | | an error for now |
+| 1.27 | The name of the value that leaves a property out (part 55) | `{{$_OMIT}}` | with the names table | | it waits with `OMIT` itself |
 | 1.20 | How is what a keyed step saved read? | `{{key: createOrder#id}}` | as any other key, with the `#` | | adds a reference |
+| 1.21 | Does `using Shop.Checkout:` go by keys? | Checkout deep inside Shop | yes, as a key path | | adds a way to open a part of a file |
 | 1.13 | A `using` with nothing in it | a block with every pill taken out | allowed; the project's default stays | | refused for now |
 | 1.14 | Reading which profiles are on | `{{$_PROFILES}}` | yes, in the order of the list | | adds a built-in |
 | 1.15 | Who acts | `Bob clicks the "Go" Button`, now that Bob is a definition | keep, only as a note of who did it | | changes nothing in what a step does |

@@ -14,8 +14,8 @@ Dan's rulings on `docs/review/2026-12-24-open-items-triage.md`, one heading per 
   1. **Core, built now.**
   2. **Core, later:** it belongs to the core, but adds work, and coming later it breaks nothing.
   3. **Experimental:** extras such as the caching block, also where part of one is there on main. They are left out of the main documentation, of the consumer projects and of what they are told.
-- **The chat's addition, told to Dan, not ruled:** the workbench does not suggest it either. And where the core meets a question that waits, the line is refused for now, since allowing it later breaks no test and forbidding it later does.
-- The open points are sorted by it in `2026-12-29-open-points.md`. Which point is in which pile is the chat's sort, for Dan to correct. What is ruled already is not sorted yet.
+- **The sort** of all that is ruled and all that is open is in `2027-01-01-piles.md`. It is the chat's, for Dan to correct.
+- **Not ruled:** whether the editor's menu shows what waits, with a tag or not at all (Dan asked, and wants no work undone), and whether a line that meets something from the second pile is refused for now (the chat's recommendation).
 
 ### 0.1 When a check cannot be sure
 
